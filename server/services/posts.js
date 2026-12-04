@@ -5,12 +5,14 @@ import { newId, now, text, badRequest, notFound, oneOf, parseJson, HttpError, HE
 import { polish } from './reels/rules.js';
 import { markIdeaUsed, IDEA_FORMATS, IDEA_CATEGORIES } from './ideas.js';
 
-export const POST_KINDS = { carousel: 'Carousel', post: 'Tek görsel post', afis: 'Afiş', story: 'Story', kapak: 'Reels kapağı', reklam: 'Reklam', grafik: 'Bilgi grafiği', youtube: 'YouTube kapağı', linkedin: 'LinkedIn belgesi' };
+export const POST_KINDS = { carousel: 'Carousel', post: 'Tek görsel post', afis: 'Afiş', seri: 'Seri / ızgara', story: 'Story', kapak: 'Reels kapağı', reklam: 'Reklam', grafik: 'Bilgi grafiği', youtube: 'YouTube kapağı', linkedin: 'LinkedIn belgesi' };
 // Türün varsayılan boyutu ve takvimdeki içerik türü
-export const KIND_DEFAULTS = { carousel: { format: '4:5', content: 'carousel' }, post: { format: '4:5', content: 'post' }, afis: { format: 'A4', content: 'reklam' }, story: { format: '9:16', content: 'story' },
+export const KIND_DEFAULTS = { carousel: { format: '4:5', content: 'carousel' }, post: { format: '4:5', content: 'post' }, afis: { format: 'A4', content: 'reklam' }, seri: { format: 'S1x3', content: 'post' }, story: { format: '9:16', content: 'story' },
   kapak: { format: '9:16', content: 'reels' }, reklam: { format: '4:5', content: 'reklam' }, grafik: { format: '4:5', content: 'grafik' },
   youtube: { format: '16:9', content: 'youtube' }, linkedin: { format: '4:5', content: 'linkedin_belge' } };
-export const POST_FORMATS = { '4:5': { w: 1080, h: 1350, label: 'Dikey 4:5' }, 'A4': { w: 1080, h: 1528, label: 'Afiş A4 (210×297)' }, '1:1': { w: 1080, h: 1080, label: 'Kare 1:1' }, '9:16': { w: 1080, h: 1920, label: 'Story 9:16' }, '16:9': { w: 1280, h: 720, label: 'YouTube 16:9' } };
+export const POST_FORMATS = { '4:5': { w: 1080, h: 1350, label: 'Dikey 4:5' }, 'A4': { w: 1080, h: 1528, label: 'Afiş A4 (210×297)' },
+  // Seri panoları: profil ızgarasında yan yana / alt alta gelen 4:5 postların tek tuvali (kare = 1080×1350)
+  S1x3: { w: 3240, h: 1350, label: 'Seri 1×3 (3 post)', cols: 3, rows: 1 }, S2x3: { w: 3240, h: 2700, label: 'Seri 2×3 (6 post)', cols: 3, rows: 2 }, S3x3: { w: 3240, h: 4050, label: 'Seri 3×3 (9 post)', cols: 3, rows: 3 }, '1:1': { w: 1080, h: 1080, label: 'Kare 1:1' }, '9:16': { w: 1080, h: 1920, label: 'Story 9:16' }, '16:9': { w: 1280, h: 720, label: 'YouTube 16:9' } };
 const MAX_SLIDES = 10;
 const MAX_LAYERS = 80;
 const LAYER_TYPES = ['text', 'image', 'shape', 'qr', 'vector'];
@@ -258,7 +260,7 @@ export function cleanGradient(g) {
 function cleanLayer(l) {
   if (!l || typeof l !== 'object' || !LAYER_TYPES.includes(l.type)) throw badRequest('Geçersiz katman.');
   const num = (v, min, max, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : d; };
-  const out = { id: String(l.id || newId().slice(0, 8)).slice(0, 16), type: l.type, x: num(l.x, -2000, 4000, 0), y: num(l.y, -2000, 4000, 0) };
+  const out = { id: String(l.id || newId().slice(0, 8)).slice(0, 16), type: l.type, x: num(l.x, -2000, 5000, 0), y: num(l.y, -2000, 5000, 0) }; // 5000: 3×3 seri panosu 3240×4050
   if (l.opacity != null && Number(l.opacity) < 100) out.opacity = num(l.opacity, 0, 100, 100);
   // Katmanlar paneli: gizli, kilitli, özel ad
   if (l.hidden) out.hidden = true;
@@ -324,6 +326,14 @@ function cleanLayer(l) {
   return out;
 }
 
+// Seri bilgisi: panoda bölünen postların kimlikleri; postta panosu ve karesi
+function cleanSeries(v) {
+  const ID = /^[\w-]{1,64}$/;
+  if (Array.isArray(v.children)) return { children: v.children.filter(x => ID.test(String(x || ''))).slice(0, 9).map(String) };
+  const n = (x, max) => Math.max(0, Math.min(max, Math.round(Number(x) || 0)));
+  return ID.test(String(v.boardId || '')) ? { boardId: String(v.boardId), index: n(v.index, 9), row: n(v.row, 2), col: n(v.col, 2), rows: n(v.rows, 3), cols: n(v.cols, 3) } : {};
+}
+
 export function cleanData(data, brandId) {
   if (!data || typeof data !== 'object') throw badRequest('Geçersiz post verisi.');
   const format = POST_FORMATS[data.format] ? data.format : '4:5';
@@ -353,6 +363,7 @@ export function cleanData(data, brandId) {
       return out;
     }),
     ...(data.bgPin ? { bgPin: true } : {}),
+    ...(data.series && typeof data.series === 'object' ? { series: cleanSeries(data.series) } : {}),
     ...(data.mascotSpot && Number.isFinite(Number(data.mascotSpot.x)) ? { mascotSpot: { x: Math.round(Number(data.mascotSpot.x)), y: Math.round(Number(data.mascotSpot.y) || 0), w: Math.max(10, Math.round(Number(data.mascotSpot.w) || 300)), h: Math.max(10, Math.round(Number(data.mascotSpot.h) || 300)) } } : {}),
     caption: String(data.caption || '').slice(0, 3000),
     hashtags: (Array.isArray(data.hashtags) ? data.hashtags : []).map(h => polish(h).replace(/^#?/, '#')).filter(h => h.length > 1).slice(0, 10)
@@ -727,6 +738,7 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
 
     async create(brandId, { topic, kind = 'carousel', format = null, slides = 6, modelRef = null, templateId = null, templateVersion = null, mascot = 'auto', notes = '' } = {}) {
       const b = brands.get(brandId);
+      if (kind === 'seri') throw badRequest('Seri panosu "Yeni tasarım → Seri / ızgara" adımlarından oluşturulur.');
       notes = text(notes, { field: 'Notlar', max: 3000 }) || '';
       const mm = MASCOT_MODES.includes(mascot) ? mascot : 'auto';
       // 11.10: konudan üretirken şablon seçildiyse metin o şablona yerleşir
@@ -766,6 +778,7 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
       const body = [subInField ? '' : f('subtitle'), f('body'), details, f('contact')].filter(Boolean).join('\n');
       const texts = [{ title, body, cta: f('cta'), items: [], fields: extra }];
       let k = tpl ? tpl.kind : oneOf(kind, Object.keys(POST_KINDS), 'Tür');
+      if (k === 'seri') throw badRequest('Seri panosu "Yeni tasarım → Seri / ızgara" adımlarından oluşturulur.');
       let data;
       if (tpl) {
         const clean = cleanData(tpl.data, b.id);
@@ -792,15 +805,24 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
       return toPost(Object.assign(r, { model: '', updated_at: r.created_at }));
     },
 
-    createBlank(brandId, { title = 'Yeni post', kind = 'post', format = null, templateId = null, editTemplate = false, bgAsset = null, texts = null } = {}) {
+    createBlank(brandId, { title = 'Yeni post', kind = 'post', format = null, templateId = null, editTemplate = false, bgAsset = null, texts = null, link = 'bagli' } = {}) {
       const b = brands.get(brandId);
       if (templateId) return fromTemplate(b, templateId, title, { edit: Boolean(editTemplate) });
       oneOf(kind, Object.keys(POST_KINDS), 'Tür');
       format = format || KIND_DEFAULTS[kind].format;
       if (!POST_FORMATS[format]) throw badRequest('Geçersiz boyut.');
+      if (Boolean(POST_FORMATS[format].cols) !== (kind === 'seri')) throw badRequest(kind === 'seri' ? 'Seri panosu için 1×3, 2×3 ya da 3×3 seç.' : 'Seri boyutları yalnız seri panosunda kullanılır.');
       const t = text(title, { field: 'Ad', max: 120, required: true });
       let slides;
-      if (bgAsset && bgAsset.url && Array.isArray(texts) && texts[0] && texts[0].title === false) {
+      if (POST_FORMATS[format].cols) {
+        // Boş seri panosu: markanın zemini, 1. karede başlık; bağlı seride kareleri birleştiren bir çizgi (sonra değiştirilir)
+        const F = POST_FORMATS[format];
+        const bg = (b.colors.backgrounds || []).find(c => HEX.test(c)) || '#ffffff';
+        const accent = HEX.test(b.colors.primary || '') ? b.colors.primary : readableOn(bg);
+        const layers = [{ id: newId().slice(0, 12), type: 'text', role: 'title', text: t, x: 90, y: 110, w: 900, size: 72, color: readableOn(bg), font: b.fonts.heading || 'Inter', weight: 800, align: 'left' }];
+        if (link === 'bagli') layers.push({ id: newId().slice(0, 12), type: 'shape', shape: 'rect', x: 0, y: Math.round(F.h * 0.78), w: F.w, h: 8, color: accent, radius: 0 });
+        slides = [{ bg, layers }];
+      } else if (bgAsset && bgAsset.url && Array.isArray(texts) && texts[0] && texts[0].title === false) {
         slides = [{ bg: '#ffffff', layers: [] }];
       } else {
         const srcTexts = Array.isArray(texts) && texts.length
@@ -1009,9 +1031,56 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
       if (!r.changes) throw notFound('Şablon bulunamadı.');
     },
 
+    // Seri panosu → kare kare postlar. Kare k (soldan sağa, yukarıdan aşağı 1..n) panodaki katmanların o kareye düşen
+    // hâlidir (katman x/y kareye göre kaydırılır, kareyle kesişmeyen atlanır; sınırdan geçen öğe her kareye kendi parçasıyla
+    // düşer). Yeniden bölmede aynı karenin postu güncellenir (takvim bağı korunur). Profilde en yeni paylaşım solda üstte
+    // durduğu için paylaşım sırası kare sırasının tersidir (n … 1).
+    split(brandId, id) {
+      const b = brands.get(brandId);
+      const p = row(b.id, id);
+      const data = parseJson(p.data, {});
+      const F = POST_FORMATS[data.format];
+      if (!F || !F.cols) throw badRequest('Bu tasarım bir seri panosu değil.');
+      const W = F.w / F.cols; const H = F.h / F.rows;
+      const board = (data.slides || [])[0] || { layers: [] };
+      if (board.bgImage) throw badRequest('Panonun tamamına yayılan zemin görseli henüz bölünemiyor; görseli katman olarak ekle.');
+      // Önceki kareler: panoda kayıtlı liste; yoksa (pano seri bilgisi olmadan kaydedildiyse) karelerin kendi bağından bulunur
+      let prev = (data.series && Array.isArray(data.series.children)) ? data.series.children : [];
+      if (!prev.length) {
+        for (const x of db.prepare("SELECT id, json_extract(data, '$.series.index') AS k FROM posts WHERE brand_id = ? AND json_extract(data, '$.series.boardId') = ?").all(b.id, p.id)) prev[Number(x.k) - 1] = x.id;
+        prev = Array.from(prev, x => x || null);
+      }
+      const children = [];
+      const t = now();
+      for (let r = 0; r < F.rows; r++) for (let c = 0; c < F.cols; c++) {
+        const k = r * F.cols + c + 1;
+        const layers = (board.layers || []).filter(l => {
+          const lw = l.w || 0; const lh = l.h || (l.type === 'text' ? (l.size || 40) * 3 : 0);
+          return l.x < (c + 1) * W && l.x + lw > c * W && l.y < (r + 1) * H && l.y + lh > r * H;
+        }).map(l => Object.assign({}, l, { id: `${String(l.id).slice(0, 12)}s${k}`, x: l.x - c * W, y: l.y - r * H }));
+        const slide = Object.assign({}, board, { layers });
+        const cdata = { format: '4:5', slides: [slide], caption: '', hashtags: [], series: { boardId: p.id, index: k, row: r, col: c, rows: F.rows, cols: F.cols } };
+        const title = `${p.title} · ${k}/${F.rows * F.cols}`;
+        const old = prev[k - 1] && db.prepare('SELECT id FROM posts WHERE id = ? AND brand_id = ?').get(prev[k - 1], b.id);
+        if (old) db.prepare('UPDATE posts SET title = ?, data = ?, updated_at = ? WHERE id = ?').run(title, JSON.stringify(cleanData(cdata, b.id)), t, old.id);
+        else {
+          const nid = newId();
+          db.prepare("INSERT INTO posts (id, brand_id, title, kind, data, model, created_at, updated_at) VALUES (?, ?, ?, 'post', ?, '', ?, ?)").run(nid, b.id, title, JSON.stringify(cleanData(cdata, b.id)), t, t);
+          children[k - 1] = nid; continue;
+        }
+        children[k - 1] = old.id;
+      }
+      data.series = { children };
+      db.prepare('UPDATE posts SET data = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(data), t, p.id);
+      brands.logActivity(b.id, 'post.created', `Seri ${children.length} posta bölündü: ${p.title}`);
+      const posts = children.map(cid => toPost(row(b.id, cid)));
+      return { board: toPost(row(b.id, p.id)), posts, postingOrder: [...posts].reverse().map(x => x.id) };
+    },
+
     schedule(brandId, id, { scheduledAt = null } = {}) {
       const b = brands.get(brandId);
       const p = row(b.id, id);
+      if (p.kind === 'seri') throw badRequest('Seri panosu takvime eklenmez; önce "Böl ve paylaş" ile postlara böl.');
       const content = workspace.createContent({ brandId: b.id, title: p.title, type: (KIND_DEFAULTS[p.kind] || KIND_DEFAULTS.post).content, status: 'hazirlaniyor', scheduledAt, notes: 'Post stüdyosundan oluşturuldu.', caption: String((parseJson(p.data, {}).caption) || '').slice(0, 2200), hashtags: parseJson(p.data, {}).hashtags || [] });
       db.prepare('UPDATE contents SET post_id = ? WHERE id = ?').run(p.id, content.id);
       return Object.assign(content, { postId: p.id });

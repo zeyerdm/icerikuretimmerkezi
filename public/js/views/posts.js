@@ -437,8 +437,8 @@ export async function renderPosts(view, brand, sub) {
         title: 'Konudan üret', submitLabel: 'Üret',
         body: `<div class="form-grid">
           <div class="field full"><label for="pc-topic">Konu *</label><textarea class="textarea" id="pc-topic" name="topic" required maxlength="1000" placeholder="Ör. Sınav haftasında odaklanmak için 5 ipucu"></textarea></div>
-          <div class="field"><label for="pc-kind">Tür</label><select class="select" id="pc-kind" name="kind">${Object.entries(meta.kinds).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></div>
-          <div class="field"><label for="pc-format">Boyut</label><select class="select" id="pc-format" name="format">${Object.entries(meta.formats).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('')}</select></div>
+          <div class="field"><label for="pc-kind">Tür</label><select class="select" id="pc-kind" name="kind">${Object.entries(meta.kinds).filter(([k]) => k !== 'seri').map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></div>
+          <div class="field"><label for="pc-format">Boyut</label><select class="select" id="pc-format" name="format">${Object.entries(meta.formats).filter(([, v]) => !v.cols).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('')}</select></div>
           <div class="field" data-slides-field><label for="pc-slides">Slayt sayısı (carousel)</label><input class="input" id="pc-slides" name="slides" type="number" min="3" max="10" value="6"></div>
           ${templates.length ? `<div class="field full"><label for="pc-tpl">Şablon (isteğe bağlı)</label><select class="select" id="pc-tpl" name="templateId"><option value="">Şablonsuz (marka yerleşimi)</option>${templates.filter(t => !t.match.frame).map(t => `<option value="${esc(t.id)}">${esc(t.name)} · ${esc(t.kindLabel)}</option>`).join('')}</select><span class="hint">Seçersen metin bu şablonun yerleşimine, renklerine ve görsellerine yazılır.</span></div>` : ''}
           <div class="field"><label for="pc-model">Model</label>${modelSelect(models, 'yazim', { id: 'pc-model' })}</div>
@@ -460,8 +460,8 @@ export async function renderPosts(view, brand, sub) {
         body: `<div class="form-grid">
           <div class="field full"><label for="ud-file">Tasarım görseli (PNG, JPG, WebP) *</label><input class="input" id="ud-file" name="file" type="file" accept="image/png,image/jpeg,image/webp" required></div>
           <div class="field full"><label for="ud-title">Tasarım adı *</label><input class="input" id="ud-title" name="title" required maxlength="120" placeholder="Ör. Bahar kampanyası afişi"></div>
-          <div class="field"><label for="ud-kind">Tür</label><select class="select" id="ud-kind" name="kind">${Object.entries(meta.kinds).map(([k, v]) => `<option value="${k}" ${k === 'afis' ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
-          <div class="field"><label for="ud-format">Boyut</label><select class="select" id="ud-format" name="format">${Object.entries(meta.formats).map(([k, v]) => `<option value="${k}" ${k === 'A4' ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></div>
+          <div class="field"><label for="ud-kind">Tür</label><select class="select" id="ud-kind" name="kind">${Object.entries(meta.kinds).filter(([k]) => k !== 'seri').map(([k, v]) => `<option value="${k}" ${k === 'afis' ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
+          <div class="field"><label for="ud-format">Boyut</label><select class="select" id="ud-format" name="format">${Object.entries(meta.formats).filter(([, v]) => !v.cols).map(([k, v]) => `<option value="${k}" ${k === 'A4' ? 'selected' : ''}>${esc(v.label)}</option>`).join('')}</select></div>
           <div class="field full"><label class="check"><input type="checkbox" name="addTexts" id="ud-add-texts" checked> Üzerine düzenlenebilir metin katmanları ekle</label></div>
           <div class="field full" id="ud-texts-box">
             <label for="ud-t1">Başlık</label><input class="input mb-2" id="ud-t1" name="t1" maxlength="200" placeholder="Afiş / post başlığı (boş bırakırsan tasarım adı yazılır)">
@@ -500,8 +500,8 @@ export async function renderPosts(view, brand, sub) {
         title: 'Boş tasarım', submitLabel: 'Oluştur',
         body: `<div class="form-grid">
           <div class="field full"><label for="pb-title">Ad *</label><input class="input" id="pb-title" name="title" required maxlength="120" placeholder="Ör. Yeni menü duyurusu"></div>
-          <div class="field"><label for="pb-kind">Tür</label><select class="select" id="pb-kind" name="kind">${Object.entries(meta.kinds).map(([k, v]) => `<option value="${k}" ${k === 'post' ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
-          <div class="field"><label for="pb-format">Boyut</label><select class="select" id="pb-format" name="format">${Object.entries(meta.formats).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('')}</select></div>
+          <div class="field"><label for="pb-kind">Tür</label><select class="select" id="pb-kind" name="kind">${Object.entries(meta.kinds).filter(([k]) => k !== 'seri').map(([k, v]) => `<option value="${k}" ${k === 'post' ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
+          <div class="field"><label for="pb-format">Boyut</label><select class="select" id="pb-format" name="format">${Object.entries(meta.formats).filter(([, v]) => !v.cols).map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`).join('')}</select></div>
           ${templates.length ? `<div class="field full"><label for="pb-tpl">Şablon (isteğe bağlı)</label><select class="select" id="pb-tpl" name="templateId"><option value="">Marka şablonuyla boş başla</option>${templates.map(t => `<option value="${esc(t.id)}">${esc(t.name)} · ${esc(t.kindLabel)}</option>`).join('')}</select></div>` : ''}
         </div>`,
         onSubmit: async fd => { const { post } = await api.createPost(brand.id, { blank: true, title: fd.get('title'), kind: fd.get('kind'), format: fd.get('format'), templateId: fd.get('templateId') || null }); go(base(brand) + '/' + post.id); }
@@ -610,7 +610,7 @@ async function renderGrid(view, brand) {
   const [{ posts }, { reels }, { contents }, logos] = await Promise.all([api.posts(brand.id), api.reelsList(brand.id), api.contents({ brandId: brand.id }), api.assets(brand.id, 'logo')]);
   const logo = logos.assets[0];
   // YouTube kapakları Instagram ızgarasına girmez
-  const igPosts = posts.filter(p => p.kind !== 'youtube' && p.kind !== 'linkedin');
+  const igPosts = posts.filter(p => p.kind !== 'youtube' && p.kind !== 'linkedin' && p.kind !== 'seri');
   const postById = new Map(igPosts.map(p => [p.id, p]));
   const reelsById = new Map(reels.map(r => [r.id, r]));
 
@@ -907,17 +907,18 @@ async function renderEditor(view, brand, id, models) {
               ${data.template ? `<button type="button" data-act="template-update">${icon('refresh')}Şablonu bu tasarımla güncelle <span class="ed-hint">${esc(data.template.name)} · yeni versiyon</span></button>` : ''}
               <button type="button" data-act="autosave">${icon('check')}Otomatik kayıt <span class="ed-hint" id="ed-autosave-state">${autoSaveOn() ? 'Açık' : 'Kapalı'}</span></button>
               <button type="button" data-act="share-template">${icon('grid')}Ortak şablon kütüphanesine kaydet <span class="ed-hint">bütün markalar</span></button>
-              ${post.content ? `<a href="#/m/${esc(brand.id)}/takvim">${icon('calendar')}Takvimde gör</a>` : `<button type="button" data-act="schedule">${icon('calendar')}Takvime ekle</button>`}
+              ${post.kind === 'seri' ? `<button type="button" data-act="split">${icon('grid')}Böl ve paylaş <span class="ed-hint">kare kare postlar, paylaşım sırası</span></button>` : post.content ? `<a href="#/m/${esc(brand.id)}/takvim">${icon('calendar')}Takvimde gör</a>` : `<button type="button" data-act="schedule">${icon('calendar')}Takvime ekle</button>`}
               <a href="${base(brand)}">${icon('plus')}Yeni tasarım oluştur</a>
               <hr><button type="button" class="danger" data-act="delete">${icon('trash')}Tasarımı sil</button>
             </div></div>
           <div class="ed-menu"><button type="button" class="ed-top-btn" data-menu="boyut" aria-haspopup="true">Yeniden boyutlandır</button>
-            <div class="ed-drop" data-drop="boyut" hidden>${Object.entries(meta.formats).map(([k, v]) => `<button type="button" data-format="${k}" class="${k === data.format ? 'on' : ''}">${esc(v.label)} <span class="ed-hint">${v.w}×${v.h}</span></button>`).join('')}</div></div>
+            <div class="ed-drop" data-drop="boyut" hidden>${Object.entries(meta.formats).filter(([, v]) => Boolean(v.cols) === (post.kind === 'seri')).map(([k, v]) => `<button type="button" data-format="${k}" class="${k === data.format ? 'on' : ''}">${esc(v.label)} <span class="ed-hint">${v.w}×${v.h}</span></button>`).join('')}</div></div>
           <button type="button" class="ed-top-btn icon-only" data-act="undo" title="Geri al (Ctrl+Z)" aria-label="Geri al">${icon('undo')}</button>
           <button type="button" class="ed-top-btn icon-only" data-act="redo" title="Yinele (Ctrl+Shift+Z)" aria-label="Yinele">${icon('redo')}</button>
           <span class="spacer"></span>
           ${post.editingTemplate ? `<span class="ed-tpl-badge" title="Kaydet'e basınca şablonun üzerine, yeni şablon ya da yeni tasarım olarak kaydetmeyi seçersin">Şablon düzenleniyor</span>` : ''}<h1 class="ed-title" title="${esc(post.title)}${data.topic ? ` · Konu: ${esc(data.topic)}` : ''}">${esc(post.title)}</h1>${data.topic ? `<span class="ed-topic xsmall" title="${esc(data.topic)}">${esc(data.topic.length > 48 ? data.topic.slice(0, 48) + '…' : data.topic)}</span>` : ''}
           <button type="button" class="ed-top-btn ed-save" data-act="save">${dirty ? 'Kaydet •' : 'Kaydet'}</button>
+          ${post.kind === 'seri' ? `<button type="button" class="ed-top-btn ed-save" data-act="split">Böl ve paylaş</button>` : ''}
           <div class="ed-menu"><button type="button" class="ed-share" data-menu="paylas" aria-haspopup="true">Paylaş</button>
             <div class="ed-drop right" data-drop="paylas" hidden>
               <div class="ed-drop-head"><b>Tasarımı paylaş</b></div>
@@ -928,7 +929,7 @@ async function renderEditor(view, brand, id, models) {
                 ${data.slides.length > 1 ? `<button type="button" data-zip>${icon('download')}<span>Bütün slaytları ZIP indir</span></button>` : ''}
                 <button type="button" data-pdf>${icon('download')}<span>${data.slides.length > 1 ? 'PDF olarak indir (bütün slaytlar)' : 'PDF olarak indir'}</span></button>
                 <button type="button" data-drive="one">${icon('upload')}<span>Bu slaytı Drive'a gönder</span></button>${data.slides.length > 1 ? `<button type="button" data-drive="all">${icon('upload')}<span>Bütün slaytları Drive'a gönder</span></button>` : ''}
-                ${post.content ? '' : `<button type="button" data-act="schedule">${icon('calendar')}<span>Takvime ekle</span></button>`}
+                ${post.kind === 'seri' ? `<button type="button" data-act="split">${icon('grid')}<span>Böl ve paylaş</span></button>` : post.content ? '' : `<button type="button" data-act="schedule">${icon('calendar')}<span>Takvime ekle</span></button>`}
                 <button type="button" data-act="template">${icon('grid')}<span>Marka şablonu</span></button>
                 <button type="button" data-act="share-template">${icon('grid')}<span>Ortak kütüphane</span></button>
               </div>
@@ -990,6 +991,46 @@ async function renderEditor(view, brand, id, models) {
     lockOk[kind] = true; return true;
   }
   // Dışa aktarma kapısı: denetim politikası "engelle" ise hata/uyarı varken dışa aktarılmaz; "uyar" ise sorar
+  // Seri panosu → kare kare postlar. Profilde en yeni paylaşım sol üstte durduğu için paylaşım sırası kare sırasının tersidir.
+  async function splitDialog() {
+    if (!exportGate()) return;
+    if (dirty) { post = (await api.savePost(brand.id, post.id, { data })).post; data = JSON.parse(JSON.stringify(post.data)); dirty = false; }
+    const r = await api.splitSeries(brand.id, post.id);
+    data = JSON.parse(JSON.stringify(r.board.data));
+    const F = format(); const n = r.posts.length; const cell = meta.formats['4:5'];
+    const order = r.postingOrder.map(id => r.posts.find(p => p.id === id));
+    const start = new Date(); start.setDate(start.getDate() + 1); start.setHours(12, 0, 0, 0);
+    const local = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    const m = openModal({ title: `Böl ve paylaş: ${post.title}`, submitLabel: 'Takvime sırayla ekle', body: `
+      <p class="small muted">Pano ${n} posta bölündü (her biri 1080×1350). Kareler ayrı tasarım olarak Post stüdyosunda da durur; panoyu değiştirip yeniden bölersen aynı postlar güncellenir.</p>
+      <div class="sr-profile" style="--cols:${F.cols}">${r.posts.map((p, i) => `<div class="sr-cell"><canvas data-sr-c="${i}"></canvas><span class="sr-badge">${n - i}. paylaşım</span></div>`).join('')}</div>
+      <p class="notice small mt-2"><b>Sıra önemli:</b> Instagram'da en yeni paylaşım sol üstte durur. Bu yüzden önce ${n}. kareyi, en son 1. kareyi paylaş. Seri bitene kadar araya başka paylaşım girerse ya da profilde sabitlenmiş gönderi varsa dizilim kayar.</p>
+      <ol class="sr-order">${order.map(p => `<li><b>${esc(p.title)}</b>${p.content ? ` <span class="badge">takvimde</span>` : ''}</li>`).join('')}</ol>
+      <div class="form-grid mt-2">
+        <div class="field"><label for="sr-start">İlk paylaşım</label><input class="input" type="datetime-local" id="sr-start" name="start" value="${local(start)}" required></div>
+        <div class="field"><label for="sr-gap">Aralık</label><select class="select" id="sr-gap" name="gap"><option value="5">5 dakika arayla (aynı gün)</option><option value="60">1 saat arayla</option><option value="1440">Günde bir</option></select></div>
+      </div>
+      <div class="sr-dl mt-2"><button type="button" class="btn btn-sm" data-sr-png>${icon('download')}Kareleri PNG indir</button><button type="button" class="btn btn-sm" data-sr-zip>${icon('download')}ZIP indir</button><a class="btn btn-sm btn-ghost" href="${base(brand)}/izgara">${icon('grid')}Izgara önizlemesi</a></div>`,
+      onSubmit: async fd => {
+        const t0 = new Date(String(fd.get('start'))); const gap = Number(fd.get('gap')) || 5;
+        if (Number.isNaN(t0.getTime())) throw new Error('İlk paylaşım zamanını seç.');
+        let added = 0;
+        for (let i = 0; i < order.length; i++) {
+          if (order[i].content) continue; // zaten takvimde olan kare yeniden eklenmez
+          await api.schedulePost(brand.id, order[i].id, new Date(t0.getTime() + i * gap * 60000).toISOString()); added++;
+        }
+        toast(added ? `${added} kare takvime paylaşım sırasıyla eklendi.` : 'Bütün kareler zaten takvimde.', 'success', 5000);
+      } });
+    const blobs = async () => { const out = []; for (const p of r.posts) out.push(await slideBlob(p.data.slides[0], cell)); return out; };
+    r.posts.forEach((p, i) => { const c = m.form.querySelector(`[data-sr-c="${i}"]`); resolveImages(p.data.slides[0]).then(() => { if (c && c.isConnected) drawSlide(c, p.data.slides[0], cell); }); });
+    m.form.querySelector('[data-sr-png]').onclick = e => busy(e.currentTarget, async () => { (await blobs()).forEach((bl, i) => downloadBlob(bl, `${String(i + 1).padStart(2, '0')}-${safeName(post.title)}.png`)); }).catch(err => toast(err.message, 'error'));
+    m.form.querySelector('[data-sr-zip]').onclick = e => busy(e.currentTarget, async () => {
+      const files = []; const bl = await blobs();
+      for (let i = 0; i < bl.length; i++) files.push({ name: `${String(i + 1).padStart(2, '0')}-${safeName(post.title)}.png`, bytes: new Uint8Array(await bl[i].arrayBuffer()) });
+      downloadBlob(filesToZip(files), `${safeName(post.title)}.zip`);
+    }).catch(err => toast(err.message, 'error'));
+  }
+
   function exportGate() {
     const lock = brand.designLock || {};
     if (lock.policy === 'off') return true;
@@ -2417,6 +2458,7 @@ async function renderEditor(view, brand, id, models) {
           if (panel === 'sablonlar') drawPanelBody();
           return;
         }
+        if (a === 'split') { closeMenus(); return splitDialog(); }
         if (a === 'schedule') {
           const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(12, 0, 0, 0);
           await api.schedulePost(brand.id, post.id, d.toISOString());

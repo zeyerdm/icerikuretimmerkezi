@@ -807,6 +807,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.delete('/brands/:brandId/post-templates/:tid', (req, res) => { posts.removeTemplate(req.brand.id, req.params.tid); res.status(204).end(); });
   api.post('/brands/:brandId/posts/ai-edit', route(async (req, res) => { const b = req.body || {}; res.json(await posts.aiEdit(req.brand.id, { command: b.command, instruction: b.instruction, texts: b.texts, topic: b.topic, kind: b.kind, modelRef: mr(b) })); }));
   api.post('/brands/:brandId/posts/:id/rewrite', route(async (req, res) => res.json({ post: await posts.rewrite(req.brand.id, req.params.id, { modelRef: mr(req.body), enrich: Boolean(req.body && req.body.enrich) }) })));
+  api.post('/brands/:brandId/posts/:id/split', (req, res) => res.json(posts.split(req.brand.id, req.params.id)));
   api.post('/brands/:brandId/posts/:id/schedule', (req, res) => res.status(201).json({ content: posts.schedule(req.brand.id, req.params.id, { scheduledAt: (req.body && req.body.scheduledAt) || null }) }));
 
   // --- AI içerik denetçisi ---

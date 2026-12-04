@@ -9,8 +9,11 @@ import { drawSlide, resolveImages } from '../postCanvas.js';
 
 const MAIN_KINDS = [
   ['afis', 'Afiş', 'A4 dikey', [54, 76]], ['post', 'Post', 'tek görsel', [62, 62]],
-  ['carousel', 'Carousel', 'kapak sayfası', [72, 54]], ['story', 'Story', '9:16', [40, 72]]
+  ['carousel', 'Carousel', 'kapak sayfası', [72, 54]], ['story', 'Story', '9:16', [40, 72]], ['seri', 'Seri / ızgara', 'profilde bütün', [84, 35]]
 ];
+// Seri panosu boyutları: [biçim, ad, açıklama, sütun, satır]
+const SERIES_SIZES = [['S1x3', '1×3', '3 post · bir sıra', 3, 1], ['S2x3', '2×3', '6 post · iki sıra', 3, 2], ['S3x3', '3×3', '9 post · tam ekran', 3, 3]];
+const SERIES_LINKS = [['bagli', 'Bağlı', 'Bir motif (çizgi, yay, görsel) kare sınırlarından geçer; yan yana gelince tek tasarım olur.'], ['tutarli', 'Tutarlı', 'Kareler birbirine değmez; aynı renk, yazı ve düzenle seri olduğu anlaşılır.']];
 const OTHER_KINDS = [['kapak', 'Reels kapağı'], ['reklam', 'Reklam'], ['grafik', 'Bilgi grafiği'], ['youtube', 'YouTube kapağı'], ['linkedin', 'LinkedIn belgesi']];
 const LABEL = Object.fromEntries([...MAIN_KINDS.map(k => [k[0], k[1]]), ...OTHER_KINDS]);
 // Türe özel alanlar: [anahtar, etiket, örnek]
@@ -55,18 +58,39 @@ function firstSentence(t) { const s = String(t || '').split(/(?<=[.!?])\s/)[0]; 
 
 export async function renderDesignWizard(view, brand) {
   view.onclick = view.oninput = null;
-  const st = { step: 1, kind: null, source: null, brief: {}, list: null };
+  const st = { step: 1, kind: null, source: null, brief: {}, list: null, size: 'S1x3', link: 'bagli' };
   const base = `#/m/${esc(brand.id)}/post`;
   const fields = () => FIELDS[st.kind] || DEFAULT_FIELDS;
-  const dots = () => `<div class="wz-dots" aria-label="Adım ${st.step} / 4">${[1, 2, 3, 4].map(i => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('')}</div>`;
+  const steps = () => (st.kind === 'seri' ? [1, 2, 3] : [1, 2, 3, 4]);
+  const dots = () => `<div class="wz-dots" aria-label="Adım ${st.step} / ${steps().length}">${steps().map(i => `<i class="${i <= st.step ? 'on' : ''}"></i>`).join('')}</div>`;
   const top = () => `<div class="wz-top">${st.step > 1 ? `<button type="button" class="btn btn-ghost" data-wz-back>${icon('chevronLeft')}Geri</button>` : `<a class="btn btn-ghost" href="${base}">${icon('chevronLeft')}Post stüdyosu</a>`}${dots()}</div>`;
 
   async function draw() {
     let body = '';
     if (st.step === 1) {
       body = `<h2 class="wz-h">Bugün ne tasarlıyoruz?</h2><p class="muted">Birini seç; sonraki ekran yalnız ona göre gelir.</p>
-        <div class="wz-grid wz-g4">${MAIN_KINDS.map(([k, l, s, [w, h]]) => `<button type="button" class="wz-card" data-wz-kind="${k}"><span class="wz-shape" style="width:${w}px;height:${h}px"></span><b>${l}</b><small>${s}</small></button>`).join('')}</div>
+        <div class="wz-grid wz-g5">${MAIN_KINDS.map(([k, l, s, [w, h]]) => `<button type="button" class="wz-card" data-wz-kind="${k}"><span class="wz-shape" style="width:${w}px;height:${h}px"></span><b>${l}</b><small>${s}</small></button>`).join('')}</div>
         <div class="wz-more">Diğer: ${OTHER_KINDS.map(([k, l]) => `<button type="button" class="btn btn-sm btn-ghost" data-wz-kind="${k}">${l}</button>`).join('')}</div>`;
+    } else if (st.kind === 'seri' && st.step === 2) {
+      const mini = (c, r) => `<span class="wz-mini" style="grid-template-columns:repeat(${c},1fr)">${'<i></i>'.repeat(c * r)}</span>`;
+      body = `<h2 class="wz-h">Seri kaç post olsun?</h2><p class="muted">Profilde yan yana gelen postları tek panoda tasarlarsın; sonra "Böl ve paylaş" ile kare kare postlara bölünür.</p>
+        <div class="wz-grid wz-g3">${SERIES_SIZES.map(([k, l, s, c, r]) => `<button type="button" class="wz-card ${st.size === k ? 'on' : ''}" data-wz-size="${k}" aria-pressed="${st.size === k}">${mini(c, r)}<b>${l}</b><small>${s}</small></button>`).join('')}</div>
+        <h3 class="wz-h3">Kareler nasıl bağlansın?</h3>
+        <div class="wz-grid wz-g2">${SERIES_LINKS.map(([k, l, s]) => `<button type="button" class="wz-way ${st.link === k ? 'on' : ''}" data-wz-link="${k}" aria-pressed="${st.link === k}"><b>${l}</b><span class="muted">${s}</span></button>`).join('')}</div>
+        <p class="small muted mt-2">Her kare tek başına da anlamlı olmalı: takipçi akışta tek kareyi görür, profilde bütünü.</p>
+        <div class="wz-next"><button type="button" class="btn btn-primary" data-wz-snext>Devam ${icon('chevronRight')}</button></div>`;
+    } else if (st.kind === 'seri') {
+      const [{ templates: own }, { templates: shared }] = await Promise.all([api.postTemplates(brand.id), api.sharedTemplates(brand.id)]);
+      const fit = t => t.kind === 'seri' && t.data && t.data.format === st.size;
+      const mine = own.filter(fit); const ready = shared.filter(fit);
+      const size = SERIES_SIZES.find(s => s[0] === st.size);
+      const card = (t, attr, tag) => `<button type="button" class="wz-tpl wz-tpl-wide" ${attr}><canvas class="wz-thumb" data-wz-canvas="${esc(t.id)}"></canvas><b>${esc(t.name)}</b><span class="xsmall muted">${tag}</span></button>`;
+      body = `<h2 class="wz-h">${size[1]} seri: şablon seç</h2><p class="muted">Şablon markanın renk ve yazı tipleriyle gelir; metinleri düzenleyicide değiştirirsin.</p>
+        <div class="field mt-2" style="max-width:420px"><label for="wz-stitle">Serinin adı</label><input class="input" id="wz-stitle" maxlength="120" autocomplete="off" placeholder="Örn. Lansman serisi" value="${esc(st.brief.title || '')}"></div>
+        ${mine.length || ready.length ? `<div class="wz-grid wz-g2">${mine.map(t => card(t, `data-wz-stpl="${esc(t.id)}"`, 'Markamın')).join('')}${ready.map(t => card(t, `data-wz-sshared="${esc(t.id)}"`, t.builtin ? 'Hazır' : 'Ortak kütüphane')).join('')}</div>`
+          : `<p class="notice mt-2">Bu boyutta henüz seri şablonu yok. Boş panoyla başla; beğendiğin seriyi düzenleyicide "Şablon olarak kaydet" ile şablon yapabilirsin.</p>`}
+        <div class="wz-next"><button type="button" class="btn" data-wz-sblank>Boş panoyla başla (${size[1]}, ${st.link === 'bagli' ? 'bağlı' : 'tutarlı'})</button></div>`;
+      st.thumbs = [...mine, ...ready];
     } else if (st.step === 2) {
       body = `<h2 class="wz-h">${esc(LABEL[st.kind])} içeriği nereden gelsin?</h2><p class="muted">Birini seç.</p>
         <div class="wz-grid wz-g3">
@@ -106,7 +130,7 @@ export async function renderDesignWizard(view, brand) {
     }
     // Sihirbaz yazılanları kendi durumunda tutar; ortak "yarım yazıyı geri koy" özelliği (drafts.js) burada kapalı
     view.innerHTML = `<div class="wz" data-no-draft>${top()}${body}</div>`;
-    if (st.step === 4) for (const t of st.thumbs || []) {
+    if (st.step === 4 || (st.kind === 'seri' && st.step === 3)) for (const t of st.thumbs || []) {
       const c = view.querySelector(`[data-wz-canvas="${CSS.escape(t.id)}"]`);
       const slide = t.data && t.data.slides && t.data.slides[0];
       const F = ((state.meta.posts || {}).formats || {})[t.data && t.data.format] || { w: 1080, h: 1350 };
@@ -139,6 +163,23 @@ export async function renderDesignWizard(view, brand) {
       return draw();
     }
     if (d.wzKind) { st.kind = d.wzKind; st.step = 2; return draw(); }
+    if (d.wzSize) { st.size = d.wzSize; return draw(); }
+    if (d.wzLink) { st.link = d.wzLink; return draw(); }
+    if ('wzSnext' in d) { st.step = 3; return draw(); }
+    // Seri: şablondan (markanın kimliğiyle) ya da boş panodan oluşturulur, düzenleyici açılır
+    if (d.wzStpl || d.wzSshared || 'wzSblank' in d) {
+      const title = (view.querySelector('#wz-stitle') || {}).value?.trim() || '';
+      st.brief.title = title;
+      try {
+        const id = await busy(t, async () => {
+          if (d.wzSshared) return (await api.useSharedTemplate(brand.id, d.wzSshared, title)).post.id;
+          return (await api.createPost(brand.id, d.wzStpl ? { blank: true, templateId: d.wzStpl, title: title || undefined } : { blank: true, kind: 'seri', format: st.size, link: st.link, title: title || 'Yeni seri' })).post.id;
+        });
+        toast('Seri panosu hazır. Kesik çizgiler kareleri, gölgeli kenarlar profilde kırpılan kısmı gösterir.', 'success', 6000);
+        go(`${base}/${id}`);
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
     // Aynı yol yeniden seçilirse yazılanlar kalır; başka yol seçilirse yeni başlangıç
     if (d.wzSrc) { if (d.wzSrc !== st.source) st.brief = {}; st.source = d.wzSrc; st.step = 3; return draw(); }
     if (d.wzIdea) {
