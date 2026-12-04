@@ -251,6 +251,7 @@ test('10.3b menü sırası; 10.9 YouTube kapağı çekim seçimi (en çok 3); 11
     assert.match(await page.locator('#yt-shot-n').innerText(), /3\/3/);
     // Hazır seçenek çipi: Profil'de sektöre eklenir
     await page.goto(`${srv.base}/#/m/${b.id}/kimlik/profil`);
+    await page.locator('#f-sector').focus(); // çipler yalnız alan odaktayken açılır
     await page.locator('[data-suggest-for="f-sector"] [data-suggest="Kafe / restoran"]').click();
     assert.equal(await page.locator('#f-sector').inputValue(), 'Kafe / restoran');
     await page.locator('#dirty-note', { hasText: 'Kaydedilmemiş' }).waitFor();

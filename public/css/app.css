@@ -1894,7 +1894,11 @@ body.editor-mode .radial-fab { display: none; }
 .ob-links { justify-content: flex-start; }
 
 /* 11.6 Hazır seçenek çipleri */
-.suggest { display: none; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+/* Yalnız alan odaktayken görünür; alanın altında açılan kutu olarak (sayfayı itmez). Önceden display ile açılıp kapanınca
+   sayfa kayıyor, "Kaydet" gibi düğmelere basınca fare bırakıldığında düğme yerinden oynamış oluyor ve tıklama kayboluyordu. */
+.field:has(> .suggest) { position: relative; }
+.suggest { display: none; flex-wrap: wrap; gap: 6px; position: absolute; left: 0; right: 0; top: 100%; z-index: 30; margin-top: 4px;
+  padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm, 10px); box-shadow: 0 8px 24px rgba(20, 24, 40, .12); }
 .field:focus-within .suggest, .suggest:focus-within { display: flex; }
 .chip.chip-sm { height: 26px; padding: 0 10px; font-size: var(--t-xs); }
 .suggest .chip.is-on { background: var(--brand-soft); color: var(--brand-ink); border-color: transparent; }

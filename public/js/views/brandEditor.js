@@ -45,7 +45,7 @@ export async function renderBrandEditor(view, brandId, initialTab) {
   function shell() {
     view.innerHTML = isNew
       ? `${pageHead({ title: 'Yeni marka', desc: 'Kimliği bir kez tanımla; bütün üretimler buna göre yapılsın.' })}<div id="tab-body"></div>`
-      : `${identityHead(brand, 'ozet', `${esc(brand.name)} kimliğini tek sayfada düzenle: profil, web sitesi ve Drive, logo, renk ve font. Kaydedince bütün üretimlere girer. <a href="#/m/${esc(brand.id)}/kimlik">Marka dosyasına dön</a>`)}<div id="tab-body"></div>`;
+      : `${identityHead(brand, String(tab).startsWith('gorsel') ? 'gorsel' : 'profil', `${esc(brand.name)} kimliğini tek sayfada düzenle: profil, web sitesi ve Drive, logo, renk ve font. Kaydedince bütün üretimlere girer. <a href="#/m/${esc(brand.id)}/kimlik">Marka dosyasına dön</a>`)}<div id="tab-body"></div>`;
     if (!isNew) bindIdentityActions(view, brand);
     renderTab();
   }

@@ -182,21 +182,20 @@ test('kurulum arayüzü: yeni marka → adım adım (dallanma, yükleme) → Mar
     await page.getByLabel('Sloganı var mı?').waitFor();
     await page.goto(`${srv.base}/#/m/${brandId}/kimlik`);
 
-    // Sekmeler ve eski adresler
-    await page.getByRole('link', { name: 'Ses ve hafıza' }).click();
+    // Sekmeler (üst: Genel · Görsel & Marka · AI Dili & Hafıza · Bağlantılar · Marka Kılavuzu; alt sekmeler) ve eski adresler
+    await page.locator('.id-tabs').getByRole('link', { name: 'AI Dili & Hafıza' }).click();
     await page.getByRole('heading', { name: 'Kullanılmaması gereken kelimeler' }).waitFor();
     await page.goto(`${srv.base}/#/m/${brandId}/hafiza`);
     await page.waitForURL(/\/kimlik\/ses$/);
     await page.goto(`${srv.base}/#/m/${brandId}/prompt-kimligi`);
     await page.waitForURL(/\/kimlik\/prompt$/);
     assert.equal(await page.locator('[data-q="mascotName"]').count(), 0, 'maskot soruları Maskot sekmesinde');
-    await page.getByRole('link', { name: 'Maskot', exact: true }).click();
+    await page.locator('.id-tabs').getByRole('link', { name: 'Görsel & Marka' }).click();
+    await page.locator('.tabs-sub').getByRole('link', { name: 'Maskot', exact: true }).click();
     await page.locator('#cb-card').waitFor();
     assert.match(await page.locator('.dossier-dl').innerText(), /Çekirdek/);
-    // O4.5: Profil ve Görsel kimlik ayrı sekme değil; Marka dosyasındaki Düzenle tek düzenleme sayfasını açar
-    assert.equal(await page.locator('.id-tabs').getByRole('link', { name: 'Profil', exact: true }).count(), 0);
-    assert.equal(await page.locator('.id-tabs').getByRole('link', { name: 'Görsel kimlik' }).count(), 0);
-    await page.getByRole('link', { name: 'Marka dosyası' }).click();
+    // Profil ve görsel kimlik tek düzenleme sayfası; Genel'deki kartların Düzenle'si oraya açılır
+    await page.locator('.id-tabs').getByRole('link', { name: 'Genel' }).click();
     await page.locator('#ds-kitle').getByRole('link', { name: 'Düzenle' }).click();
     await page.waitForURL(/\/kimlik\/profil$/);
     // Profil ve görsel aynı sayfada: kaydedilmemiş yazı görsel bölüme inince kaybolmaz
