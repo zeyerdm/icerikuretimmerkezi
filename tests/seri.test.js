@@ -71,6 +71,16 @@ test('Seri: boş pano, bölme geometrisi, paylaşım sırası, yeniden bölme, t
     assert.equal(r3.posts.length, 3);
     assert.ok(r3.posts[1].data.slides[0].layers.some(l => l.text === 'SERİ'), 'ortadaki karede marka adı');
     assert.equal(r3.posts[0].data.slides[0].bg, '#123456', 'zemin markanın ana rengi');
+
+    // Bütün hazır seri şablonları (ilham örneklerinden) açılır, doğru sayıda kareye bölünür
+    const all = (await s.request('GET', `/api/brands/${b.id}/shared-templates`)).data.templates.filter(t => t.kind === 'seri');
+    assert.ok(all.length >= 10);
+    for (const t of all) {
+      const p = (await s.request('POST', `/api/brands/${b.id}/shared-templates/${t.id}/use`, { title: t.name })).data.post;
+      const r = (await s.request('POST', `${P}/${p.id}/split`)).data;
+      assert.equal(r.posts.length, { S1x3: 3, S2x3: 6, S3x3: 9 }[t.data.format], t.id);
+      assert.ok(r.posts.every(x => x.data.slides[0].layers.length > 0), `${t.id}: boş kare yok`);
+    }
   } finally { await s.stop(); }
 });
 
@@ -99,7 +109,7 @@ test('Arayüz: Seri / ızgara adımları, pano düzenleyicisi, böl ve paylaş, 
     assert.equal(await page.locator('[data-wz-sshared]').count(), 1);
     await page.fill('#wz-stitle', 'Lansman serisi');
     await page.locator('[data-wz-sshared="hazir-seri-lansman"]').click();
-    await page.waitForURL(/\/post\/[a-z0-9]+$/i);
+    await page.waitForURL(/\/post\/(?!yeni$)[A-Za-z0-9-]+$/); // "yeni" (sihirbaz) adresi de bu desene uyar
     await page.locator('#stage').waitFor();
     // Pano düzenleyicisi: yeniden boyutlandırmada yalnız seri boyutları
     await page.getByRole('button', { name: 'Yeniden boyutlandır' }).click();
