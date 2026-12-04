@@ -103,6 +103,12 @@ Ayrıntılı rapor: [analiz/ASAMA_01.md](analiz/ASAMA_01.md)
   tasarıma girmez) 4) yalnız o türün şablonları → düzenleyici. Afiş türü (A4) ve 12 hazır afiş şablonu (Antigravity); şablonun ek alanları (madde, sayı, rozet, alt not) ayrı adımda, boş bırakılan kutu çıkar; yapay zekâ yok.
   Sonraki adımlar: daha çok tür (menü, broşür, davetiye), türe özel hazır şablon sayısının artması, Canva tarzı şablon
   galerisi sayfası
+- ✅ (4 Aralık, onaylı taslak) Seri / ızgara: Yeni tasarım → **Seri / ızgara** → boyut (1×3, 2×3, 3×3) ve bağ türü
+  (bağlı / tutarlı) → seri şablonu ya da boş pano → pano düzenleyicisi (kesik kesim çizgileri, profilde kırpılan 3:4
+  kenar gölgesi, kare numaraları) → **Böl ve paylaş**: kare kare 4:5 postlar, profil önizlemesinde "n. paylaşım" sırası
+  (en son kare önce), "Takvime sırayla ekle" (5 dk / 1 saat / günde bir), PNG ve ZIP. Yeniden bölmede aynı postlar
+  güncellenir, takvim bağı kalır. Hazır şablon: "Lansman üçlüsü · ufuk yayı" (Lexonomi lansmanından, marka rolleriyle).
+  Sonraki adımlar: 2×3 / 3×3 hazır şablonlar, seri tema kiti, panoya tam zemin görseli (bugün katman olarak eklenir)
 - Lisans: şimdilik karar yok; bugünkü kural geçerli (AGPL ve görünür atıf şartlı kod alınmaz)
 - Ücretli işlem onay sınırı: acelesi yok (kullanıcı ücretsiz sürümleri kullanıyor); varsayılan $0,10 kaldı, ücretsiz
   kullanım etkilenmez

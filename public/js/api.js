@@ -331,6 +331,7 @@ export const api = {
   draftCharacterBook: id => request('POST', b(id) + '/character-book/draft', {}),
   deletePost: (id, pid) => request('DELETE', `${b(id)}/posts/${pid}`),
   rewritePost: (id, pid, body) => request('POST', `${b(id)}/posts/${pid}/rewrite`, body),
+  splitSeries: (id, pid) => request('POST', `${b(id)}/posts/${pid}/split`),
   schedulePost: (id, pid, scheduledAt) => request('POST', `${b(id)}/posts/${pid}/schedule`, { scheduledAt }),
   sharedTemplates: id => request('GET', b(id) + '/shared-templates'),
   shareTemplate: (id, pid, name) => request('POST', `${b(id)}/posts/${pid}/share-template`, { name }),

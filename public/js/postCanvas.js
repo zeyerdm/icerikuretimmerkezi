@@ -278,6 +278,8 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
       ctx.restore();
     }
   }
+  // Seri panosu (yalnız düzenleyicide): kesim çizgileri, profil ızgarasının 3:4 kırpımında görünmeyen kenarlar, kare numaraları
+  if (handles && format.cols) drawSeriesGuides(ctx, format);
   // Hizalama çizgileri (sürüklerken mıknatısın tuttuğu yer)
   if (guides.length) {
     ctx.save(); ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 3; ctx.setLineDash([]);
@@ -285,6 +287,28 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
     ctx.restore();
   }
   return canvas;
+}
+
+// Kare = 4:5 post; Instagram profil ızgarası her postun ortadaki 3:4 kısmını gösterir (her yandan ~%3 kırpılır)
+export function drawSeriesGuides(ctx, format) {
+  const W = format.w / format.cols; const H = format.h / format.rows;
+  const crop = Math.round((W - H * 3 / 4) / 2);
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(20, 24, 40, 0.28)';
+  for (let c = 0; c < format.cols; c++) { ctx.fillRect(c * W, 0, crop, format.h); ctx.fillRect((c + 1) * W - crop, 0, crop, format.h); }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 4; ctx.setLineDash([24, 16]);
+  for (let c = 1; c < format.cols; c++) { ctx.beginPath(); ctx.moveTo(c * W, 0); ctx.lineTo(c * W, format.h); ctx.stroke(); }
+  for (let r = 1; r < format.rows; r++) { ctx.beginPath(); ctx.moveTo(0, r * H); ctx.lineTo(format.w, r * H); ctx.stroke(); }
+  ctx.setLineDash([]);
+  const s = Math.round(W / 14);
+  ctx.font = `700 ${Math.round(s * 0.55)}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let r = 0; r < format.rows; r++) for (let c = 0; c < format.cols; c++) {
+    const x = c * W + crop + 20 + s / 2; const y = r * H + 20 + s / 2;
+    ctx.fillStyle = 'rgba(91, 85, 230, 0.92)'; ctx.beginPath(); ctx.arc(x, y, s / 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.fillText(String(r * format.cols + c + 1), x, y + 1);
+  }
+  ctx.restore();
 }
 
 // Görseller yüklendikten sonra eşzamanlı çizim için önbelleğe "resolved" yazılır
