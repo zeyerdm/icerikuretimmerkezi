@@ -339,11 +339,13 @@ export function cleanData(data, brandId) {
   const format = POST_FORMATS[data.format] ? data.format : '4:5';
   const slides = Array.isArray(data.slides) ? data.slides : [];
   if (!slides.length || slides.length > MAX_SLIDES) throw badRequest(`Slayt sayısı 1 ile ${MAX_SLIDES} arasında olmalı.`);
+  // Seri panosu birden çok postu taşır: katman sınırı kare başına
+  const maxLayers = MAX_LAYERS * ((POST_FORMATS[format].cols || 1) * (POST_FORMATS[format].rows || 1));
   return {
     format,
     slides: slides.map(s => {
       const layers = Array.isArray(s && s.layers) ? s.layers : [];
-      if (layers.length > MAX_LAYERS) throw badRequest(`Bir slaytta en fazla ${MAX_LAYERS} katman olabilir.`);
+      if (layers.length > maxLayers) throw badRequest(`Bir slaytta en fazla ${maxLayers} katman olabilir.`);
       const clean = layers.map(cleanLayer);
       // Başka markanın dosyası kullanılamaz
       const own = src => src.startsWith(`/api/brands/${brandId}/`);

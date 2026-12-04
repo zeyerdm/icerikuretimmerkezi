@@ -5,7 +5,7 @@
 import { api } from '../api.js';
 import { esc, icon, toast, busy } from '../ui.js';
 import { go, state } from '../app.js';
-import { drawSlide, resolveImages } from '../postCanvas.js';
+import { drawSlide, resolveImages, THUMB } from '../postCanvas.js';
 
 const MAIN_KINDS = [
   ['afis', 'Afiş', 'A4 dikey', [54, 76]], ['post', 'Post', 'tek görsel', [62, 62]],
@@ -134,7 +134,7 @@ export async function renderDesignWizard(view, brand) {
       const c = view.querySelector(`[data-wz-canvas="${CSS.escape(t.id)}"]`);
       const slide = t.data && t.data.slides && t.data.slides[0];
       const F = ((state.meta.posts || {}).formats || {})[t.data && t.data.format] || { w: 1080, h: 1350 };
-      if (c && slide) resolveImages(slide).then(() => { if (c.isConnected) drawSlide(c, slide, F); }).catch(() => {});
+      if (c && slide) resolveImages(slide).then(() => { if (c.isConnected) drawSlide(c, slide, F, { maxSide: THUMB }); }).catch(() => {});
     }
     // Tarayıcı aynı adlı alana önceki yazıyı geri doldurmasın: değerler durumdan açıkça yazılır
     view.querySelectorAll('#wz-form [name]').forEach(el => { el.value = st.brief[el.name] || ''; });

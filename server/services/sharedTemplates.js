@@ -107,8 +107,12 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
         if (o.type === 'image') {
           const a = files[o.imageRole];
           if (a) { o.src = a.url; o.assetId = a.id; } else {
-            layers.push({ id: o.id, type: 'shape', shape: 'rect', x: o.x, y: o.y, w: o.w, h: o.h, color: '#e5e7eb', radius: 16 });
-            layers.push({ id: o.id + 't', type: 'text', role: 'label', text: o.imageRole === 'logo' ? 'Logo alanı' : o.imageRole === 'mascot' ? 'Maskot alanı' : 'Görsel alanı', x: o.x, y: o.y + Math.round(o.h / 2) - 20, w: o.w, size: 32, color: '#6b7280', font: f.body || 'Inter', weight: 600, align: 'center' });
+            // Yer tutucu şablondaki biçimi korur (daire, kemer köşesi)
+            layers.push({ id: o.id, type: 'shape', shape: o.circle ? 'circle' : 'rect', x: o.x, y: o.y, w: o.w, h: o.h, color: '#e5e7eb', radius: o.radius != null ? o.radius : 16 });
+            const label = o.imageRole === 'logo' ? 'Logo alanı' : o.imageRole === 'mascot' ? 'Maskot alanı' : 'Görsel alanı';
+            // Seri panosunda kutu iki kareye yayılabilir: etiket ortada bölünmesin diye kutunun ilk karesinde, sol üstte
+            if (POST_FORMATS[tpl.format] && POST_FORMATS[tpl.format].cols) layers.push({ id: o.id + 't', type: 'text', role: 'label', text: label, x: o.x + Math.min(120, o.w / 4), y: o.y + Math.min(160, o.h / 4) + (o.radius > 100 || o.circle ? Math.round(o.h / 2) - 40 : 0), w: 300, size: 30, color: '#6b7280', font: f.body || 'Inter', weight: 600, align: 'left' });
+            else layers.push({ id: o.id + 't', type: 'text', role: 'label', text: label, x: o.x, y: o.y + Math.round(o.h / 2) - 20, w: o.w, size: 32, color: '#6b7280', font: f.body || 'Inter', weight: 600, align: 'center' });
             continue;
           }
         }

@@ -108,7 +108,10 @@ Ayrıntılı rapor: [analiz/ASAMA_01.md](analiz/ASAMA_01.md)
   kenar gölgesi, kare numaraları) → **Böl ve paylaş**: kare kare 4:5 postlar, profil önizlemesinde "n. paylaşım" sırası
   (en son kare önce), "Takvime sırayla ekle" (5 dk / 1 saat / günde bir), PNG ve ZIP. Yeniden bölmede aynı postlar
   güncellenir, takvim bağı kalır. Hazır şablon: "Lansman üçlüsü · ufuk yayı" (Lexonomi lansmanından, marka rolleriyle).
-  Sonraki adımlar: 2×3 / 3×3 hazır şablonlar, seri tema kiti, panoya tam zemin görseli (bugün katman olarak eklenir)
+  Hazır seri şablonları (kullanıcının ilham örneklerinden, 4 Aralık): Leke ve kemer 3×3 (bağlı), Tek hat 3×3 (bağlı),
+  Bordo hukuk 2×3, Avukatlık paketi 3×3, Kampanya krem-kırmızı 3×3, Editoryal gök mavisi 3×3, Cesur sarı 3×3, Kolaj
+  ajans 3×3, Gradyan ajans 3×3 (tutarlı). Fotoğraf yerleri markanın görseliyle ya da "Görsel alanı" kutusuyla gelir.
+  Sonraki adımlar: seri tema kiti, panoya tam zemin görseli (bugün katman olarak eklenir)
 - Lisans: şimdilik karar yok; bugünkü kural geçerli (AGPL ve görünür atıf şartlı kod alınmaz)
 - Ücretli işlem onay sınırı: acelesi yok (kullanıcı ücretsiz sürümleri kullanıyor); varsayılan $0,10 kaldı, ücretsiz
   kullanım etkilenmez
