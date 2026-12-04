@@ -163,12 +163,17 @@ export function gradientFill(ctx, g, x, y, w, h) {
   return gr;
 }
 export const gradientCss = g => (g.type === 'radial' ? `radial-gradient(circle, ${g.stops.map(s => `${s.c} ${s.p}%`).join(', ')})` : `linear-gradient(${(g.angle || 0) + 90}deg, ${g.stops.map(s => `${s.c} ${s.p}%`).join(', ')})`);
+// Galeri / şablon önizlemeleri için en uzun kenar sınırı (seri panoları tam çözünürlükte ana iş parçacığını kilitler)
+export const THUMB = 1350;
 
-export function drawSlide(canvas, slide, format, { selectedId = null, handles = false, guides = [], showHidden = false } = {}) {
+export function drawSlide(canvas, slide, format, { selectedId = null, handles = false, guides = [], showHidden = false, maxSide = 0 } = {}) {
   const selSet = new Set([].concat(selectedId || [])); // tek katman ya da Ctrl+A ile çoklu seçim
-  canvas.width = format.w;
-  canvas.height = format.h;
+  // Küçük önizleme: büyük panolar (seri 3240×4050) tam çözünürlükte çizilmez, en uzun kenar maxSide'a indirilir
+  const k = maxSide ? Math.min(1, maxSide / Math.max(format.w, format.h)) : 1;
+  canvas.width = Math.round(format.w * k);
+  canvas.height = Math.round(format.h * k);
   const ctx = canvas.getContext('2d');
+  ctx.setTransform(k, 0, 0, k, 0, 0);
   ctx.clearRect(0, 0, format.w, format.h);
   ctx.fillStyle = slide.bgGradient ? gradientFill(ctx, slide.bgGradient, 0, 0, format.w, format.h) : (slide.bg || '#ffffff');
   ctx.fillRect(0, 0, format.w, format.h);

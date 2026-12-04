@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo } from '../ui.js';
 import { state, go, route } from '../app.js';
 import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
-import { drawSlide, resolveImages, slideBlob, hitTest, layerBox, handlesOf, fitText } from '../postCanvas.js';
+import { drawSlide, resolveImages, slideBlob, hitTest, layerBox, handlesOf, fitText, THUMB } from '../postCanvas.js';
 import { downloadBlob, safeName, drawTitle, ensureTitleFonts } from '../titlePng.js';
 import { reviewBox } from './review.js';
 import { canvasesToPdf } from '../pdf.js';
@@ -186,7 +186,7 @@ export async function renderPosts(view, brand, sub) {
       </div><button type="button" class="post-menu-btn" data-tpl-menu="${esc(t.id)}" aria-haspopup="menu" aria-label="${esc(t.name)}: şablon işlemleri" title="İşlemler">⋯</button></div>`).join('')}</div>`).join('')}</section>`);
     for (const t of templates) {
       const c = view.querySelector(`[data-tpl-thumb="${CSS.escape(t.id)}"]`);
-      if (c && t.data.slides) resolveImages(t.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5']); });
+      if (c && t.data.slides) resolveImages(t.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5'], { maxSide: THUMB }); });
     }
   }
 
@@ -199,14 +199,14 @@ export async function renderPosts(view, brand, sub) {
     </div>`).join('')}</div>` : '<p class="card-text">Henüz ortak şablon yok. Bir tasarımın düzenleyicisinde Dosya → "Ortak şablon kütüphanesine kaydet" ile ekle; sonra her markada o markanın kimliğiyle kullanılır.</p>'}</section>`);
   for (const t of sharedTpls) {
     const c = view.querySelector(`[data-shared-thumb="${CSS.escape(t.id)}"]`);
-    if (c && t.data) resolveImages(t.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5']); });
+    if (c && t.data) resolveImages(t.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5'], { maxSide: THUMB }); });
   }
 
   // Küçük resimler: ilk slayt
   for (const p of posts) {
     const c = view.querySelector(`[data-thumb="${CSS.escape(p.id)}"]`);
     if (!c) continue;
-    resolveImages(p.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, p.data.slides[0], meta.formats[p.data.format]); });
+    resolveImages(p.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, p.data.slides[0], meta.formats[p.data.format], { maxSide: THUMB }); });
   }
 
   // Tür seçilince boyut o türün varsayılanına geçer; slayt sayısı yalnız carousel'de görünür
@@ -739,7 +739,7 @@ async function templateVersionsModal(brand, t, done) {
         <div class="grow"><div class="strong">V${v.version}${v.current ? ' <span class="badge">Güncel</span>' : ''}</div><div class="xsmall muted">${esc(v.note || '')} · ${timeAgo(v.createdAt)}</div></div>
         <div class="row">${v.current ? '' : `<button type="button" class="btn btn-sm" data-ver-restore="${v.version}">Bu versiyona dön</button>`}<button type="button" class="btn btn-sm btn-ghost" data-ver-open="${v.version}">Tasarım aç</button></div></div>`).join('')}</div>`,
     onSubmit: async () => {} });
-  versions.forEach(v => { const c = m.form.querySelector(`[data-ver-c="${v.version}"]`); if (c && v.data.slides) resolveImages(v.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, v.data.slides[0], fmts[v.data.format] || fmts['4:5']); }); });
+  versions.forEach(v => { const c = m.form.querySelector(`[data-ver-c="${v.version}"]`); if (c && v.data.slides) resolveImages(v.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, v.data.slides[0], fmts[v.data.format] || fmts['4:5'], { maxSide: THUMB }); }); });
   m.form.addEventListener('click', async e => {
     const r = e.target.closest('[data-ver-restore]');
     if (r) { e.preventDefault(); try { const { template } = await api.restoreTemplate(brand.id, t.id, Number(r.dataset.verRestore)); toast(`V${r.dataset.verRestore} geri yüklendi; şablon artık V${template.version}.`, 'success'); m.close(); done(); } catch (err) { toast(err.message, 'error'); } return; }
@@ -1533,7 +1533,7 @@ async function renderEditor(view, brand, id, models) {
         ${templates.length ? `<div class="ed-tpl-grid">${templates.map(t => `<button type="button" class="ed-tpl" data-apply-tpl="${esc(t.id)}" title="Bu slayta uygula"><canvas data-tpl-c="${esc(t.id)}"></canvas><span>${esc(t.name)} <em class="muted">· ${t.scope}</em></span></button>`).join('')}</div>
           <p class="xsmall muted mt-2">Şablona tıklayınca ilk slaydı bu slaydın yerine konur (geri almak için kaydetmeden çık).</p>` : '<p class="small muted">Henüz şablon yok. Post stüdyosunda "Referanstan şablon" ile ya da bu tasarımı kaydederek oluşturabilirsin.</p>'}`;
       box._tpls = templates;
-      templates.forEach(t => { const c = box.querySelector(`[data-tpl-c="${CSS.escape(t.id)}"]`); if (c && t.data.slides) resolveImages(t.data.slides[0]).then(() => drawSlide(c, t.data.slides[0], meta.formats[t.data.format] || format())); });
+      templates.forEach(t => { const c = box.querySelector(`[data-tpl-c="${CSS.escape(t.id)}"]`); if (c && t.data.slides) resolveImages(t.data.slides[0]).then(() => drawSlide(c, t.data.slides[0], meta.formats[t.data.format] || format(), { maxSide: THUMB })); });
       return;
     }
     if (panel === 'zemin') {
