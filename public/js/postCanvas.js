@@ -165,6 +165,21 @@ export function gradientFill(ctx, g, x, y, w, h) {
 export const gradientCss = g => (g.type === 'radial' ? `radial-gradient(circle, ${g.stops.map(s => `${s.c} ${s.p}%`).join(', ')})` : `linear-gradient(${(g.angle || 0) + 90}deg, ${g.stops.map(s => `${s.c} ${s.p}%`).join(', ')})`);
 // Galeri / şablon önizlemeleri için en uzun kenar sınırı (seri panoları tam çözünürlükte ana iş parçacığını kilitler)
 export const THUMB = 1350;
+// Önizleme kartı: görsel ve çizim, kart ekrana yaklaşınca yapılır (uzun galeride açılış ana iş parçacığını kilitlemez)
+let thumbObserver = null;
+const thumbJobs = new WeakMap();
+export function drawThumb(canvas, slide, format) {
+  if (!canvas || !slide) return;
+  const run = () => resolveImages(slide).then(() => { if (canvas.isConnected) drawSlide(canvas, slide, format, { maxSide: THUMB }); }).catch(() => {});
+  if (typeof IntersectionObserver === 'undefined') { run(); return; }
+  if (!thumbObserver) thumbObserver = new IntersectionObserver(entries => entries.forEach(e => {
+    if (!e.isIntersecting) return;
+    thumbObserver.unobserve(e.target);
+    const job = thumbJobs.get(e.target); thumbJobs.delete(e.target); if (job) job();
+  }), { rootMargin: '400px 0px' });
+  thumbJobs.set(canvas, run);
+  thumbObserver.observe(canvas);
+}
 
 export function drawSlide(canvas, slide, format, { selectedId = null, handles = false, guides = [], showHidden = false, maxSide = 0 } = {}) {
   const selSet = new Set([].concat(selectedId || [])); // tek katman ya da Ctrl+A ile çoklu seçim

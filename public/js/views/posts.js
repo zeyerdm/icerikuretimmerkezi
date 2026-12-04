@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo } from '../ui.js';
 import { state, go, route } from '../app.js';
 import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
-import { drawSlide, resolveImages, slideBlob, hitTest, layerBox, handlesOf, fitText, THUMB } from '../postCanvas.js';
+import { drawSlide, resolveImages, slideBlob, hitTest, layerBox, handlesOf, fitText, THUMB, drawThumb } from '../postCanvas.js';
 import { downloadBlob, safeName, drawTitle, ensureTitleFonts } from '../titlePng.js';
 import { reviewBox } from './review.js';
 import { canvasesToPdf } from '../pdf.js';
@@ -186,7 +186,7 @@ export async function renderPosts(view, brand, sub) {
       </div><button type="button" class="post-menu-btn" data-tpl-menu="${esc(t.id)}" aria-haspopup="menu" aria-label="${esc(t.name)}: şablon işlemleri" title="İşlemler">⋯</button></div>`).join('')}</div>`).join('')}</section>`);
     for (const t of templates) {
       const c = view.querySelector(`[data-tpl-thumb="${CSS.escape(t.id)}"]`);
-      if (c && t.data.slides) resolveImages(t.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5'], { maxSide: THUMB }); });
+      if (c && t.data.slides) drawThumb(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5']);
     }
   }
 
@@ -199,14 +199,14 @@ export async function renderPosts(view, brand, sub) {
     </div>`).join('')}</div>` : '<p class="card-text">Henüz ortak şablon yok. Bir tasarımın düzenleyicisinde Dosya → "Ortak şablon kütüphanesine kaydet" ile ekle; sonra her markada o markanın kimliğiyle kullanılır.</p>'}</section>`);
   for (const t of sharedTpls) {
     const c = view.querySelector(`[data-shared-thumb="${CSS.escape(t.id)}"]`);
-    if (c && t.data) resolveImages(t.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5'], { maxSide: THUMB }); });
+    if (c && t.data) drawThumb(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5']);
   }
 
   // Küçük resimler: ilk slayt
   for (const p of posts) {
     const c = view.querySelector(`[data-thumb="${CSS.escape(p.id)}"]`);
     if (!c) continue;
-    resolveImages(p.data.slides[0]).then(() => { if (c.isConnected) drawSlide(c, p.data.slides[0], meta.formats[p.data.format], { maxSide: THUMB }); });
+    drawThumb(c, p.data.slides[0], meta.formats[p.data.format]);
   }
 
   // Tür seçilince boyut o türün varsayılanına geçer; slayt sayısı yalnız carousel'de görünür
