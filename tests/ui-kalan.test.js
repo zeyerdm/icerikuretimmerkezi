@@ -498,6 +498,7 @@ test('Yüzen düğmeler: Asistan sürüklenir (açılmaz), konum hatırlanır; k
     await page.goto(`${srv.base}/#/m/${b.id}/takvim`);
     const fab = page.locator('.ai-fab');
     await fab.waitFor();
+    await page.evaluate(() => document.fonts.ready); // yazı tipi yüklenince düğmenin genişliği değişir
     const box = await fab.boundingBox();
     const drag = async (x, y) => { const r = await fab.boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.mouse.move(x, y, { steps: 8 }); await page.mouse.up(); };
     await drag(700, 400);
@@ -525,7 +526,8 @@ test('Yüzen düğmeler: Asistan sürüklenir (açılmaz), konum hatırlanır; k
     await fab.dispatchEvent('dblclick');
     await page.waitForFunction(() => !document.querySelector('.ai-fab').classList.contains('fd-moved'));
     const home = await fab.boundingBox();
-    assert.ok(Math.abs(home.x - box.x) < 3 && Math.abs(home.y - box.y) < 3);
+    // Varsayılan yer sağ alta yaslı: sağ ve alt kenar karşılaştırılır (genişlik yazıya göre değişebilir)
+    assert.ok(Math.abs(home.x + home.width - (box.x + box.width)) < 3 && Math.abs(home.y + home.height - (box.y + box.height)) < 3);
     // Hızlı menü düğmesi de taşınabilir
     assert.equal(await page.locator('.radial-fab').evaluate(e => e.classList.contains('fd')), true);
     assert.deepEqual(problems, []);
