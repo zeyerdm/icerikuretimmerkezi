@@ -259,7 +259,9 @@ test('7.2 Prompt kimliği sekmesi (Marka kimliği içinde): seçim kaydedilir, m
   try {
     await page.goto(srv.base + `/#/m/${brand.id}/kimlik/prompt`);
     await page.getByRole('heading', { name: 'Marka kimliği', level: 1 }).waitFor();
-    assert.equal(await page.locator('.id-tabs a.active').innerText(), 'Görsel dil');
+    // Üst sekme AI Dili & Hafıza, alt sekme Görsel Dil & Prompt
+    assert.equal(await page.locator('.id-tabs a.active').innerText(), 'AI Dili & Hafıza');
+    assert.equal(await page.locator('.tabs-sub a.active').innerText(), 'Görsel Dil & Prompt');
     await page.locator('.chip-check', { hasText: 'Gerçekçi fotoğraf' }).click();
     await page.locator('.chip-check', { hasText: 'Samimi' }).click();
     await page.locator('.chip-check', { hasText: 'Enerjik' }).click();

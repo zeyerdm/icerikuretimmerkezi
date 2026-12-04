@@ -268,7 +268,8 @@ test('Kapanış sayfasında "kaydır" çağrısı olmaz (AI de havuz da yazsa); 
     assert.equal(r.status, 201, JSON.stringify(r.data));
     const last = r.data.post.data.slides.at(-1).layers.filter(l => l.type === 'text').map(l => l.text).join(' ');
     assert.doesNotMatch(last, /kayd[ıi]r/i, last);
-    assert.match(provider.calls[0].prompt, /değer katsın/);
+    assert.match(provider.calls[0].prompt, /değer katan/); // istem cümlesi yenilendi; değer katma isteği duruyor
+    assert.match(provider.calls[0].prompt, /uzun ve değerli bir Instagram açıklaması/);
     assert.match(provider.calls[0].prompt, /SON slaytta asla "kaydır" deme|KAPANIŞ/);
   } finally { await s.stop(); }
 });

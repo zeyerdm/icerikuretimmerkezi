@@ -373,7 +373,8 @@ export const layoutKind = k => (k === 'linkedin' ? 'carousel' : k === 'afis' ? '
 export function linkedinize(prompt) {
   return String(prompt)
     .replace(/markasının Instagram içerik yazarısın\./, 'markasının LinkedIn içerik yazarısın. Profesyonel, uzmanlık gösteren ama samimi bir dil kullan; emoji ve Instagram kalıpları kullanma.')
-    .replace(/yüksek etkileşimli bir Instagram carousel yaz/, 'yüksek etkileşimli bir LinkedIn belge (PDF) carousel yaz; okuyucu sayfaları tek tek çevirir, her sayfa tek bir fikir taşır')
+    // Carousel görev cümlesi değişse de ("…değer katan bir Instagram carousel yaz") LinkedIn belgesine çevrilir
+    .replace(/bir Instagram carousel yaz/, 'bir LinkedIn belge (PDF) carousel yaz; okuyucu sayfaları tek tek çevirir, her sayfa tek bir fikir taşır')
     .replace(/'caption' alanına uzun ve değerli bir Instagram açıklaması \([^)]*\)/, "'caption' alanına LinkedIn paylaşım metni (1300-2000 karakter: ilk satır en fazla 150 karakterlik kanca, ardından boş satır; 1-3 cümlelik kısa paragraflar; belgeden ne öğrenileceğini anlatan özet; sonda tartışma açan tek soru)")
     .replace(/'hashtags' alanına en fazla 5 hashtag yaz/, "'hashtags' alanına 3-5 profesyonel hashtag yaz")
     .replace(/kaydetme\/paylaşma ya da yorum yapma çağrısı/, 'yorum yapma ya da bağlantı kurma çağrısı');
