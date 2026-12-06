@@ -121,6 +121,13 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
           const want = readableOn(behind);
           if ((norm(o.color) === '#ffffff') !== (want === '#ffffff')) o.color = want;
         }
+        // Marka rengine boyanan yazı, altındaki renkte kayboluyorsa (açık zeminde açık renk gibi) okunur renge çekilir
+        if (o.type === 'text' && o.colorRole && !o.bgColor && HEX.test(o.color || '')) {
+          const cx = o.x + (o.w || 0) / 2; const cy = o.y + (o.size || 40) / 2;
+          const under = [...layers].reverse().find(x => x.type === 'shape' && HEX.test(x.color || '') && (x.opacity == null || x.opacity >= 50) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
+          const behind = under ? under.color : bg;
+          if (HEX.test(behind || '')) { const a = lumOf(o.color); const c2 = lumOf(behind); if ((Math.max(a, c2) + 0.05) / (Math.min(a, c2) + 0.05) < 2.4) o.color = readableOn(behind); }
+        }
         if (o.type === 'text' && o.fontRole) o.font = (o.fontRole === 'heading' ? f.heading : f.body) || o.font;
         if (o.type === 'text' && typeof o.text === 'string' && o.text.includes('{{BRAND}}')) {
           const brandLabel = o.upper ? String(b.name || '').toLocaleUpperCase('tr-TR') : String(b.name || '');

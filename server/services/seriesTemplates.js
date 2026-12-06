@@ -160,64 +160,61 @@ function bordoLaw() {
 
 // 5) Avukatlık paketi (3×3, tutarlı): altta logolu sabit şerit, aynı ışıkla çekilmiş portreler, tekrar eden buton ve liste kartları
 function lawPack() {
-  const NAVY = '#141a2e'; const WINE = '#6e1423'; const STRIP = '#0b0f1d'; const WHITE = '#ffffff'; const MUTE = '#c9cdd8';
+  const NAVY = '#141a2e'; const WINE = '#6e1423'; const WHITE = '#ffffff'; const MUTE = '#c9cdd8';
   const head = (t, x, y, w, size, extra = {}) => T('title', t, x, y, w, size, WHITE, 'Cormorant Garamond', Object.assign({ weight: 700, lineHeight: 1.05, fontRole: 'heading' }, extra));
   const body = (t, x, y, w, extra = {}) => T('body', t, x, y, w, 30, MUTE, 'Inter', Object.assign({ weight: 400, lineHeight: 1.45, fontRole: 'body' }, extra));
-  const pill = (t, x, y, w) => [R(x, y, w, 72, WINE, { radius: 36, colorRole: 'secondary' }), T('cta', t, x, y + 21, w, 28, WHITE, 'Inter', { weight: 700, align: 'center', fontRole: 'body' })];
+  const pill = (t, x, y, w) => [R(x, y, w, 72, WINE, { radius: 36, colorRole: 'accent' }), T('cta', t, x, y + 21, w, 28, WHITE, 'Inter', { weight: 700, align: 'center', fontRole: 'body' })];
   const cell = k => { const [x, y] = at(k); return [
-    R(x, y, W, 1200, NAVY, { gradient: { type: 'linear', angle: 90, stops: [{ c: WINE, p: 0, colorRole: 'secondary' }, { c: NAVY, p: 70, colorRole: 'primary' }] } }),
-    R(x, y + 1200, W, 150, STRIP), T('text', '{{BRAND}}', x + 90, y + 1255, 500, 30, WHITE, 'Inter', { weight: 700, fontRole: 'body' }),
+    R(x, y + 1200, W, 150, '#000000', { opacity: 35 }), T('text', '{{BRAND}}', x + 90, y + 1255, 500, 30, WHITE, 'Inter', { weight: 700, fontRole: 'body' }),
     T('text', '@kullaniciadi', x + 490, y + 1258, 500, 26, MUTE, 'Inter', { weight: 500, align: 'right', fontRole: 'body' })]; };
-  const list = (k, items) => { const [x, y] = at(k); return items.flatMap((t, i) => [R(x + 140, y + 560 + i * 130, 800, 96, WINE, { radius: 20, colorRole: 'secondary' }), T('text', t, x + 140, y + 590 + i * 130, 800, 32, WHITE, 'Inter', { weight: 600, align: 'center', fontRole: 'body' })]); };
+  const list = (k, items) => { const [x, y] = at(k); return items.flatMap((t, i) => [R(x + 140, y + 560 + i * 130, 800, 96, WINE, { radius: 20, colorRole: 'accent' }), T('text', t, x + 140, y + 590 + i * 130, 800, 32, WHITE, 'Inter', { weight: 600, align: 'center', fontRole: 'body' })]); };
   const [x2, y2] = at(2); const [x3, y3] = at(3); const [x4, y4] = at(4); const [x5, y5] = at(5); const [x6, y6] = at(6); const [x7, y7] = at(7); const [x8, y8] = at(8); const [x9, y9] = at(9);
   return tpl('hazir-seri-avukat-paketi', 'Hizmet paketi · 3×3 tutarlı', 'S3x3', NAVY, [
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap(cell),
     PH(460, 150, 580, 1050), head('Desteğe mi\nihtiyacınız\nvar?', 90, 260, 420, 64), body('Uzman kadromuzla yanınızdayız.', 90, 720, 380), ...pill('Bize ulaşın', 90, 880, 340),
     head('Bunları biliyor muydunuz?', x2 + 90, y2 + 140, 900, 62, { align: 'center' }), PH(x2 + 90, y2 + 520, 900, 640, { radius: 24 }), body('Her süreçte doğru bilgi, doğru adım.', x2 + 90, y2 + 400, 900, { align: 'center' }),
     head('Hangi konularda\nyardımcı oluyoruz?', x3 + 90, y3 + 200, 900, 62, { align: 'center' }), ...list(3, ['Danışmanlık', 'Planlama', 'Uygulama', 'Destek']),
-    PH(x4, y4, W, 1200), R(x4, y4 + 700, W, 500, NAVY, { opacity: 85 }), head('Güvenilir bir\nçözüm ortağı', x4 + 90, y4 + 800, 900, 72), body('Şeffaf süreç, açık iletişim.', x4 + 90, y4 + 1000, 900),
+    PH(x4, y4, W, 1200), R(x4, y4 + 700, W, 500, NAVY, { opacity: 85, colorRole: 'dark' }), head('Güvenilir bir\nçözüm ortağı', x4 + 90, y4 + 800, 900, 72), body('Şeffaf süreç, açık iletişim.', x4 + 90, y4 + 1000, 900),
     head('Sık sorulan sorular', x5 + 90, y5 + 220, 900, 64, { align: 'center' }), ...list(5, ['Süreç ne kadar sürer?', 'Ücretlendirme nasıl?', 'İlk görüşme ücretli mi?', 'Nasıl başlarım?']),
     V(IC.quote, x6 + 90, y6 + 220, 120, 120, WHITE), head('Doğru sonuç, baştan doğru atılan adımla gelir.', x6 + 90, y6 + 400, 900, 64), V(IC.star, x6 + 700, y6 + 820, 300, 300, WHITE, { opacity: 40 }),
     head('Size özel\nçözüm', x7 + 90, y7 + 300, 460, 76), body('Yol haritasını birlikte çizelim.', x7 + 90, y7 + 520, 400), ...pill('Randevu al', x7 + 90, y7 + 700, 320), PH(x7 + 560, y7 + 260, 460, 940, { radius: 230 }),
     head('Kalite\nherkes için', x8 + 90, y8 + 140, 900, 72, { align: 'center' }), PH(x8 + 240, y8 + 420, 600, 780, { radius: 300 }),
     head('Hemen\nrandevu alın', x9 + 90, y9 + 240, 900, 80), body('Telefon: 0 (000) 000 00 00\nE-posta: iletisim@markan.com\nAdres: Şehir, Türkiye', x9 + 90, y9 + 520, 900), ...pill('Bize yazın', x9 + 90, y9 + 860, 340)
-  ], 'primary');
+  ], 'dark');
 }
 
-// 6) Kampanya · krem ve kırmızı (3×3, tutarlı): iri kırmızı yazılar, çerçeveli fotoğraflar, lacivert bloklar
+// 6) Kampanya (3×3, tutarlı): üç kare tipi sırayla — renkli zeminde iri söz, fotoğraf + başlık, çerçeveli teklif.
+// Renkli kareler çaprazda dizilir; her karede tek mesaj vardır
 function campaign() {
-  const CREAM = '#f6ece0'; const RED = '#e0352b'; const NAVY = '#1f4e5f'; const DARK = '#2b2b2b';
-  const big = (t, x, y, w, size, extra = {}) => T('title', t, x, y, w, size, RED, 'Bebas Neue', Object.assign({ weight: 400, lineHeight: 0.92, colorRole: 'primary', fontRole: 'heading' }, extra));
-  const small = (t, x, y, w, extra = {}) => T('text', t, x, y, w, 28, DARK, 'DM Sans', Object.assign({ weight: 600, letterSpacing: 3, upper: true, fontRole: 'body' }, extra));
-  const [x2, y2] = at(2); const [x3, y3] = at(3); const [x4, y4] = at(4); const [x5, y5] = at(5); const [x6, y6] = at(6); const [x7, y7] = at(7); const [x8, y8] = at(8); const [x9, y9] = at(9);
-  return tpl('hazir-seri-kampanya', 'Kampanya · krem ve kırmızı 3×3', 'S3x3', CREAM, [
-    big('YENİ', 90, 110, 900, 280, { align: 'center' }), R(300, 420, 480, 620, NAVY, { colorRole: 'secondary' }), PH(330, 450, 420, 560), small('Yeni koleksiyonu keşfet', 90, 1120, 900, { align: 'center' }),
-    big('5', x2 + 90, y2 + 300, 420, 300, { align: 'center' }), PH(x2 + 560, y2 + 300, 420, 600), ...frame(x2 + 540, y2 + 280, 460, 640, RED, 4, { colorRole: 'primary' }), small('gün kaldı', x2 + 90, y2 + 620, 420, { align: 'center', size: 34 }),
-    PH(x3 + 90, y3 + 150, 700, 620), big('BUGÜN', x3 + 900 - 200, y3 + 400, 400, 90, { rot: 90, align: 'center', letterSpacing: 6 }), big('%50', x3 + 90, y3 + 860, 900, 300),
-    PH(x4 + 150, y4 + 260, 520, 700), big('%25\nİNDİRİM', x4 + 300, y4 + 520, 700, 150, { align: 'right' }), small('Yalnız bu hafta', x4 + 90, y4 + 1100, 900),
-    R(x5 + 360, y5, 3, H, RED, { colorRole: 'primary' }), R(x5 + 720, y5, 3, H, RED, { colorRole: 'primary' }), R(x5, y5 + 470, W, 3, RED, { colorRole: 'primary' }),
-    big('ABONE OL', x5 + 90, y5 + 250, 900, 170, { align: 'center' }), PH(x5 + 380, y5 + 520, 320, 420),
-    big('YENİ SEZON', x6 + 90, y6 + 140, 900, 140), PH(x6 + 90, y6 + 330, 520, 620), R(x6 + 610, y6 + 330, 380, 620, NAVY, { colorRole: 'secondary' }),
-    T('text', '{{BRAND}}', x6 + 610, y6 + 610, 380, 34, CREAM, 'DM Sans', { weight: 700, align: 'center', upper: true, letterSpacing: 4, fontRole: 'body' }), small('İlkbahar / yaz koleksiyonu', x6 + 90, y6 + 1050, 900),
-    big('YÜZDE', x7 + 90, y7 + 220, 900, 150, { align: 'center' }), R(x7, y7 + 620, W, 520, NAVY, { colorRole: 'secondary' }), big('%50', x7 + 90, y7 + 730, 900, 300, { color: CREAM, colorRole: null, align: 'center' }), small('varan indirim', x7 + 90, y7 + 1180, 900, { align: 'center' }),
-    big('F\nI\nR\nS\nA\nT', x8 + 120, y8 + 120, 200, 190), PH(x8 + 420, y8 + 300, 560, 760),
-    big('YENİ GELENLER', x9 + 90, y9 + 120, 900, 120, { align: 'center' }), big('YENİ GELENLER', x9 + 90, y9 + 250, 900, 120, { align: 'center', color: CREAM, colorRole: null, strokeW: 3, strokeColor: RED, strokeColorRole: 'primary' }),
-    big('YENİ GELENLER', x9 + 90, y9 + 380, 900, 120, { align: 'center', color: CREAM, colorRole: null, strokeW: 3, strokeColor: RED, strokeColorRole: 'primary' }), PH(x9 + 190, y9 + 640, 700, 560)
+  const CREAM = '#f6ece0'; const RED = '#e0352b'; const NAVY = '#1f4e5f'; const DARK = '#1b1f3b'; const WH = '#ffffff';
+  const big = (t, x, y, w, size, color, extra = {}) => T('title', t, x, y, w, size, color, 'Bebas Neue', Object.assign({ weight: 400, lineHeight: 0.92, align: 'center', fontRole: 'heading' }, extra));
+  const small = (t, x, y, w, color, extra = {}) => T('text', t, x, y, w, 30, color, 'DM Sans', Object.assign({ weight: 600, letterSpacing: 3, upper: true, align: 'center', fontRole: 'body' }, extra));
+  const word = (k, t, sub) => { const [x, y] = at(k); return [R(x, y, W, H, RED, { colorRole: 'primary' }), ...frame(x + 50, y + 50, 980, 1250, WH, 3, { opacity: 45 }),
+    small('{{BRAND}}', x + 90, y + 130, 900, WH), big(t, x + 90, y + 400, 900, 250, WH), small(sub, x + 90, y + 1130, 900, WH)]; };
+  const photo = (k, t, sub) => { const [x, y] = at(k); return [small('{{BRAND}}', x + 90, y + 80, 900, DARK, { align: 'left' }), PH(x + 90, y + 160, 900, 800),
+    big(t, x + 90, y + 1010, 900, 120, RED, { align: 'left', colorRole: 'primary' }), small(sub, x + 90, y + 1150, 900, DARK, { align: 'left' })]; };
+  const offer = (k, t, sub, cta) => { const [x, y] = at(k); return [...frame(x + 50, y + 50, 980, 1250, RED, 3, { colorRole: 'primary' }), small('{{BRAND}}', x + 90, y + 130, 900, DARK),
+    big(t, x + 90, y + 330, 900, 400, RED, { colorRole: 'primary' }), small(sub, x + 90, y + 760, 900, DARK, { size: 38 }),
+    R(x + 330, y + 920, 420, 84, NAVY, { radius: 42, colorRole: 'secondary' }), small(cta, x + 330, y + 946, 420, WH, { letterSpacing: 2, size: 28 })]; };
+  return tpl('hazir-seri-kampanya', 'Kampanya · 3×3 tutarlı', 'S3x3', CREAM, [
+    ...word(1, 'YENİ\nSEZON', 'Koleksiyon yayında'), ...photo(2, 'YENİ GELENLER', 'İlkbahar / yaz koleksiyonu'), ...offer(3, '%50', 'varan indirim', 'Hemen incele'),
+    ...photo(4, 'ÇOK SATANLAR', 'En sevilen ürünler'), ...word(5, 'SON\nFIRSAT', 'Yalnız bu hafta'), ...photo(6, 'SENİN İÇİN', 'Özenle seçtiklerimiz'),
+    ...offer(7, '5 GÜN', 'kaldı, kaçırma', 'Hatırlat'), ...photo(8, 'YENİ RENKLER', 'Stoklar sınırlı'), ...word(9, 'ABONE\nOL', 'İlk sen haberdar ol')
   ]);
 }
 
-// 7) Editoryal · gök mavisi (3×3, tutarlı): üstte iri el yazısı + sade yazı, altta fotoğraf; mavi ve kahve sırayla
+// 7) Editoryal (3×3, tutarlı): üstte tek satır sade yazı + iri el yazısı, altta fotoğraf; iki zemin rengi sırayla
 function editorial() {
   const SKY = '#9fc3e3'; const BROWN = '#4a2c22'; const WHITE = '#ffffff'; const CARAMEL = '#c79a6b';
   const sans = (t, x, y, w, size, extra = {}) => T('text', t, x, y, w, size, WHITE, 'Inter', Object.assign({ weight: 700, lineHeight: 1.05, fontRole: 'body' }, extra));
   const script = (t, x, y, w, size, extra = {}) => T('title', t, x, y, w, size, CARAMEL, 'Great Vibes', Object.assign({ weight: 400, lineHeight: 0.9, colorRole: 'secondary' }, extra));
-  const texts = [['bundan\nbıktıysan', 'konu'], ['zaman kazandıran\n5 yol', 'konu burada'], ['bunu hiç\nduymadın', 'konu'], ['ilhamım\nnereden geliyor?', 'ilham'],
-    ['yapmaman gereken\n3 şey', 'konu!'], ['en büyük hata', 'konu burada'], ['duruşun', 'güçtür!'], ['bu, konunun\nen büyük', 'kötüsü'], ['hakkındaki\ngerçek', 'konu']];
-  return tpl('hazir-seri-editoryal', 'Editoryal · gök mavisi 3×3', 'S3x3', SKY, texts.flatMap(([a, b], i) => {
+  const texts = [['Bundan bıktıysan', 'oku'], ['Zaman kazandıran', '5 yol'], ['Bunu hiç', 'duymadın'], ['İlhamım', 'nereden?'],
+    ['Yapmaman gereken', '3 şey'], ['En büyük', 'hata'], ['Duruşun', 'güçtür'], ['Bu hafta', 'ne oldu?'], ['Kimsenin söylemediği', 'gerçek']];
+  return tpl('hazir-seri-editoryal', 'Editoryal · 3×3 tutarlı', 'S3x3', SKY, texts.flatMap(([a, b], i) => {
     const [x, y] = at(i + 1); const dark = i % 2 === 1;
     return [R(x, y, W, H, dark ? BROWN : SKY, dark ? {} : { colorRole: 'primary' }), PH(x, y + 560, W, 790),
-      C(x + 70, y + 60, 64, 64, WHITE, { opacity: 85 }), sans('@kullaniciadi', x + 150, y + 78, 500, 26, { weight: 500 }),
-      sans(a, x + 90, y + 170, 900, 64), script(b, x + 90, y + 320, 900, 150)];
+      sans('{{BRAND}}', x + 90, y + 80, 900, 24, { weight: 600, letterSpacing: 5, upper: true }),
+      sans(a, x + 90, y + 190, 900, 60), script(b, x + 90, y + 280, 900, 180)];
   }), 'primary');
 }
 
@@ -229,13 +226,12 @@ function boldYellow() {
   const bg = (k, c, extra = {}) => { const [x, y] = at(k); return R(x, y, W, H, c, extra); };
   const mark = (k, c) => { const [x, y] = at(k); return small('{{BRAND}}', x + 90, y + 80, 600, c); };
   const [x2, y2] = at(2); const [x3, y3] = at(3); const [x4, y4] = at(4); const [x5, y5] = at(5); const [x6, y6] = at(6); const [x7, y7] = at(7); const [x8, y8] = at(8); const [x9, y9] = at(9);
-  return tpl('hazir-seri-cesur-sari', 'Cesur sarı · 3×3 tutarlı', 'S3x3', Y, [
+  return tpl('hazir-seri-cesur-sari', 'Cesur bloklar · 3×3 tutarlı', 'S3x3', Y, [
     bg(1, Y, { colorRole: 'primary' }), mark(1, B), big('Fikirler\nnereden\ngelir?', 90, 640, 900, 140, B),
     bg(2, B), mark(2, Y), big('Nasıl\nçalışıyorsun?', x2 + 90, y2 + 170, 900, 96, Y, { colorRole: 'primary' }), PH(x2 + 90, y2 + 480, 900, 760),
     PH(x3, y3, W, H), big('Paylaşımların\niçin metin', x3 + 90, y3 + 1000, 900, 64, B, { bgColor: Y, bgColorRole: 'primary', bgPad: 22 }),
     bg(4, B), mark(4, Y), big('BU HAFTA\nNE İLHAM\nVERDİ?', x4 + 90, y4 + 460, 900, 130, Y, { align: 'center', colorRole: 'primary' }),
-    bg(5, WH), mark(5, B), big('HER ŞEY\nKONTROL\nALTINDA', x5 + 90, y5 + 330, 900, 130, B, { align: 'center' }),
-    R(x5 + 400, y5 + 860, 280, 200, Y, { radius: 36, colorRole: 'primary' }), big('Ctrl', x5 + 400, y5 + 915, 280, 70, B, { align: 'center' }),
+    bg(5, WH), mark(5, B), big('HER ŞEY\nKONTROL\nALTINDA', x5 + 90, y5 + 460, 900, 130, B, { align: 'center' }),
     PH(x6, y6, W, H), small('Bu ayın konuğu', x6 + 90, y6 + 80, 600, WH), big('Sahnede\nbiz varız', x6 + 90, y6 + 980, 900, 96, B, { bgColor: Y, bgColorRole: 'primary', bgPad: 22 }),
     PH(x7, y7, W, H), R(x7 + 260, y7 + 380, 560, 620, Y, { radius: 28, rot: -8, colorRole: 'primary' }), big('LİSTEDE\nYERİM\nVAR', x7 + 280, y7 + 500, 520, 100, B, { rot: -8, align: 'center' }),
     bg(8, Y, { colorRole: 'primary' }), mark(8, B), PH(x8 + 290, y8 + 220, 500, 500, { circle: true }), big('Yanlış şeye mi\nbakıyorsun?', x8 + 90, y8 + 820, 900, 84, B, { align: 'center' }),
@@ -264,28 +260,29 @@ function collage() {
   ]);
 }
 
-// 10) Gradyan ajans (3×3, tutarlı): lacivert-turuncu gradyanlar, aralıklı büyük harfler, ince çerçeveli kartlar
+// 10) Gradyan ajans (3×3, tutarlı): üç kare tipi sırayla — gradyan zemin, açık zemin, tam fotoğraf; her karede tek başlık
 function gradient() {
   const NAVY = '#0e1a3a'; const BLUE = '#2f55c9'; const ORANGE = '#ff6a2b'; const PEACH = '#f4e6dc'; const WH = '#ffffff';
   const head = (t, x, y, w, size, color, extra = {}) => T('title', t, x, y, w, size, color, 'Space Grotesk', Object.assign({ weight: 700, lineHeight: 1.02, upper: true, fontRole: 'heading' }, extra));
   const small = (t, x, y, w, color, extra = {}) => T('text', t, x, y, w, 24, color, 'Space Grotesk', Object.assign({ weight: 500, letterSpacing: 3, upper: true, fontRole: 'body' }, extra));
-  const g = (k, a, b, angle = 90, type = 'linear', ra = 'secondary', rb = null) => { const [x, y] = at(k); return R(x, y, W, H, a, { gradient: { type, angle, stops: [Object.assign({ c: a, p: 0 }, ra ? { colorRole: ra } : {}), Object.assign({ c: b, p: 100 }, rb ? { colorRole: rb } : {})] } }); };
-  const top = (k, c) => { const [x, y] = at(k); return [small('{{BRAND}}', x + 90, y + 70, 500, c), small('Dijital ajans', x + 490, y + 70, 500, c, { align: 'right' })]; };
+  const top = (k, c) => { const [x, y] = at(k); return small('{{BRAND}}', x + 90, y + 70, 900, c); };
+  const grad = k => { const [x, y] = at(k); return [R(x, y, W, H, BLUE, { colorRole: 'primary', gradient: { type: 'linear', angle: 90, stops: [{ c: BLUE, p: 0, colorRole: 'primary' }, { c: NAVY, p: 100 }] } }), top(k, WH)]; };
+  const light = k => { const [x, y] = at(k); return [R(x, y, W, H, PEACH), top(k, NAVY)]; };
+  const shot = k => { const [x, y] = at(k); return [PH(x, y, W, H), R(x, y, W, H, NAVY, { opacity: 40 }), top(k, WH)]; };
+  const pill = (t, x, y, bg, color) => [R(x, y, 340, 80, bg, { radius: 40 }), small(t, x, y + 28, 340, color, { align: 'center', weight: 700 })];
   const [x2, y2] = at(2); const [x3, y3] = at(3); const [x4, y4] = at(4); const [x5, y5] = at(5); const [x6, y6] = at(6); const [x7, y7] = at(7); const [x8, y8] = at(8); const [x9, y9] = at(9);
   return tpl('hazir-seri-gradyan', 'Gradyan ajans · 3×3 tutarlı', 'S3x3', NAVY, [
-    g(1, BLUE, NAVY), ...top(1, WH), PH(240, 200, 600, 760, { radius: 300 }), head('Pazarlamadan\nfazlası', 90, 1040, 900, 76, WH),
-    g(2, PEACH, PEACH, 90, 'linear', null), ...top(2, B()), head('Vizyonunu\nbüyüt', x2 + 90, y2 + 180, 900, 96, ORANGE, { colorRole: 'primary' }),
-    PH(x2 + 90, y2 + 520, 280, 380, { radius: 20 }), PH(x2 + 400, y2 + 520, 280, 380, { radius: 20 }), PH(x2 + 710, y2 + 520, 280, 380, { radius: 20 }), head('Akıllı stratejiyle', x2 + 90, y2 + 1040, 900, 56, ORANGE, { colorRole: 'primary' }),
-    g(3, NAVY, BLUE, 90, 'linear', null, 'secondary'), ...top(3, WH), head('Yeni\nkapılar\naç.', x3 + 90, y3 + 180, 900, 110, WH), R(x3 + 640, y3 + 600, 260, 560, WH, { shadow: 60, shadowColor: '#ffffff', radius: 6 }),
-    g(4, BLUE, NAVY, 60), ...top(4, WH), head('Dijital pazarlama sadece paylaşım yapmak değildir', x4 + 90, y4 + 260, 900, 72, WH),
-    R(x4 + 90, y4 + 1000, 340, 80, WH, { radius: 40 }), small('Hemen başla', x4 + 90, y4 + 1028, 340, NAVY, { align: 'center', weight: 700 }),
-    PH(x5, y5, W, H), ...top(5, WH), head('Yeni nesil\ntrendler', x5 + 90, y5 + 160, 900, 92, WH, { align: 'center' }), head('20', x5 + 90, y5 + 1060, 300, 120, WH), head('26', x5 + 690, y5 + 1060, 300, 120, WH, { align: 'right' }),
-    g(6, ORANGE, PEACH, 0, 'radial', 'primary'), ...top(6, WH), head('H E D E F', x6 + 90, y6 + 610, 900, 110, WH, { align: 'center', letterSpacing: 10 }),
-    g(7, BLUE, PEACH, 90), ...top(7, WH), head('Büyümene\nodaklan', x7 + 90, y7 + 200, 900, 96, WH), PH(x7 + 340, y7 + 720, 400, 460, { radius: 12 }),
-    g(8, ORANGE, PEACH, 90, 'linear', 'primary'), ...top(8, WH), ...frame(x8 + 90, y8 + 700, 900, 520, WH, 3), head('Seçilmiş\nprojeler', x8 + 150, y8 + 800, 800, 110, WH),
-    PH(x9, y9, W, H), ...top(9, WH), head('Hamleni\nyap.', x9 + 90, y9 + 960, 900, 120, WH)
+    ...grad(1), head('Pazarlamadan\nfazlası', 90, 180, 900, 104, WH), PH(240, 520, 600, 700, { radius: 300 }),
+    ...light(2), head('Vizyonunu\nbüyüt', x2 + 90, y2 + 180, 900, 110, ORANGE, { colorRole: 'primary' }), PH(x2 + 90, y2 + 500, 900, 560, { radius: 24 }), small('Akıllı strateji, net sonuç', x2 + 90, y2 + 1130, 900, NAVY),
+    ...shot(3), head('Yeni kapılar\naç.', x3 + 90, y3 + 940, 900, 110, WH),
+    ...light(4), head('Paylaşmak\nyetmez', x4 + 90, y4 + 300, 900, 120, ORANGE, { colorRole: 'primary' }),
+    T('body', 'Doğru kitleye, doğru mesajla ulaş.', x4 + 90, y4 + 620, 800, 38, NAVY, 'Space Grotesk', { weight: 500, lineHeight: 1.4, fontRole: 'body' }), ...pill('Hemen başla', x4 + 90, y4 + 800, NAVY, WH),
+    ...grad(5), head('HEDEF', x5 + 90, y5 + 540, 900, 160, WH, { align: 'center', letterSpacing: 30 }), small('Net plan · ölçülebilir sonuç', x5 + 90, y5 + 760, 900, WH, { align: 'center' }),
+    ...shot(6), head('Yeni nesil\ntrendler', x6 + 90, y6 + 940, 900, 110, WH),
+    ...shot(7), head('Büyümene\nodaklan', x7 + 90, y7 + 940, 900, 110, WH),
+    ...light(8), ...frame(x8 + 90, y8 + 380, 900, 600, ORANGE, 4, { colorRole: 'primary' }), head('Seçilmiş\nprojeler', x8 + 160, y8 + 540, 760, 120, ORANGE, { colorRole: 'primary' }), small('Son işlerimize göz at', x8 + 90, y8 + 1130, 900, NAVY),
+    ...grad(9), head('Hamleni\nyap.', x9 + 90, y9 + 300, 900, 150, WH), ...pill('Bize yaz', x9 + 90, y9 + 700, WH, NAVY)
   ]);
-  function B() { return NAVY; }
 }
 
 // ---- Bağlı seriler: her kare tek başına okunur; profil ızgarasında yan yana gelince motif kareden kareye devam eder ----
