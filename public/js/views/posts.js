@@ -181,10 +181,9 @@ export async function renderPosts(view, brand, sub) {
   });
 
   if (templates.length) {
-    view.insertAdjacentHTML('beforeend', `<section class="card mt-4"><div class="card-head"><h3>Şablonlar (tasarımların)</h3><span class="small muted">${templates.length}</span></div>
-      <p class="small muted mb-3">Tasarımı bir kez hazırla: düzenleyicide yazı kutularını <b>Başlık / Açıklama / Maskot konuşması</b> diye, maskot görselini <b>Maskot yeri</b> diye işaretle ve "Marka şablonu olarak kaydet". Post üretirken yukarıdan tasarımı seç; yapay zekâ yalnızca metni yazar ve maskotun pozunu seçer, yerleşim değişmez. Özel gün tasarımları da böyle eklenir.</p>
+    view.insertAdjacentHTML('beforeend', `<section class="card mt-4"><div class="card-head"><h3>Şablonlarım <span class="small muted">${templates.length}</span></h3><details class="menu-dd tpl-help"><summary class="link small">Nasıl şablon yaparım?</summary><div class="menu-dd-list tpl-help-box small"><ol><li>Bir tasarımı düzenleyicide hazırla.</li><li>Yazı kutularını <b>Başlık / Açıklama / Maskot konuşması</b>, maskotu <b>Maskot yeri</b> diye işaretle.</li><li>Dosya → <b>Marka şablonu olarak kaydet</b>.</li></ol>Post üretirken bu şablonu seçersen yalnızca yazılar değişir, yerleşim aynı kalır.</div></details></div>
       ${[...new Set(templates.map(t => t.pack || ''))].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b, 'tr')).map(pk => `${pk || templates.some(t => t.pack) ? `<h4 class="tpl-pack-head">${pk ? `${icon('grid')}${esc(pk)}` : 'Pakete eklenmemiş'}</h4>` : ''}
-      <div class="post-grid">${templates.filter(t => (t.pack || '') === pk).map(t => `<div class="post-card-wrap"><div class="post-card tpl-card">
+      <div class="post-grid tpl-pack-grid">${templates.filter(t => (t.pack || '') === pk).map(t => `<div class="post-card-wrap"><div class="post-card tpl-card">
         <div class="post-thumb"><canvas data-tpl-thumb="${esc(t.id)}" aria-hidden="true"></canvas></div>
         <div class="strong truncate" title="${esc(tplFields(t).length ? `Dolan alanlar: ${tplFields(t).join(', ')}` : 'İşaretli alan yok')}">${t.match.isDefault ? '<span class="badge badge-def" title="Eşleşen şablon yoksa üretim bununla yapılır">★</span> ' : ''}${esc(t.name)}</div>
         <div class="xsmall muted">${esc(t.kindLabel)} · ${(t.data.slides || []).length} slayt${t.usedIn ? ` · <button type="button" class="link-btn" data-tpl-usage="${esc(t.id)}">${t.usedIn} içerik</button>` : ''}${t.match.frame ? ` · ${t.match.frame === 'acilis' ? 'sabit açılış' : 'sabit kapanış'}` : ''}${tplFields(t).length ? '' : ' · <span class="text-warn">alan işaretli değil</span>'}</div>
@@ -224,6 +223,19 @@ export async function renderPosts(view, brand, sub) {
     if (c && t.data) drawThumb(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5']);
   }
 
+  // Uzun listeler tek satırda kalır; gerisi "Daha fazla gör" ile açılır (sayfa aşağı doğru uzamasın)
+  const clampRow = grid => {
+    const kids = grid ? [...grid.children] : []; if (kids.length < 2) return;
+    const top = kids[0].offsetTop; const extra = kids.filter(el => el.offsetTop > top + 4);
+    if (!extra.length) return;
+    extra.forEach(el => { el.hidden = true; });
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn btn-sm btn-ghost w-full mt-3'; let open = false;
+    const lab = () => { btn.textContent = open ? 'Daha az göster' : `Daha fazla gör (${extra.length})`; };
+    lab(); btn.addEventListener('click', () => { open = !open; extra.forEach(el => { el.hidden = !open; }); lab(); });
+    grid.after(btn);
+  };
+  clampRow(view.querySelector('.ps-h + .post-grid'));
+  view.querySelectorAll('.tpl-pack-grid').forEach(clampRow);
   // Küçük resimler: ilk slayt
   for (const p of posts) {
     const c = view.querySelector(`[data-thumb="${CSS.escape(p.id)}"]`);
@@ -2571,7 +2583,7 @@ async function renderEditor(view, brand, id, models) {
       const s = ph.shape; const sl = slide();
       const img = Object.assign({ id: uid(), type: 'image', src: a.url, assetId: a.id, x: s.x, y: s.y, w: s.w, h: s.h, fit: 'cover' }, s.shape === 'circle' ? { circle: true } : { radius: s.radius || 0 }, a.category === 'mascot' ? { role: 'mascot' } : {});
       sl.layers.splice(sl.layers.indexOf(s), 1, img);
-      sl.layers = sl.layers.filter(x => x !== ph.label);
+      sl.layers = sl.layers.filter(x => x !== ph.label && x.id !== s.id + 'i');
       setSelected(img.id); markDirty(); drawList(); return redraw();
     }
     if (a.category === 'mascot') return placeMascot(a);

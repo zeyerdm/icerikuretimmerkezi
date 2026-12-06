@@ -3,6 +3,10 @@
 // imageRole (logo / image) markanın dosyalarına, field + role alanları ise yalnızca konu/fikir yazılarak AI metnine dönüşür.
 
 let lxN = 0;
+// Örnek metinler her markaya uyar (anlamsız "Özellik 1" yerine); kullanıcı ya da yapay zekâ kendi içeriğiyle değiştirir
+const SAMPLE_FEATURES = ['Hızlı teslimat', 'Güvenli ödeme', 'Kolay iade', 'Canlı destek', 'Özenli paket', 'Uygun fiyat'];
+const SAMPLE_MODULES = ['Keşfet', 'Seç', 'Sipariş ver', 'Tadını çıkar', 'Paylaş', 'Tekrarla'];
+const SAMPLE_DESCS = ['Siparişin kısa sürede kapında', 'Bilgilerin her zaman güvende', 'Memnun kalmazsan geri gönder', 'Soruların hemen yanıtlanır', 'Her ürün özenle paketlenir', 'Kaliteden ödün vermeden'];
 const lid = () => `lx${(lxN++).toString(36)}`;
 const T = (role, text, x, y, w, size, color, font, extra = {}) =>
   Object.assign({ id: lid(), type: 'text', role, text, x, y, w, size, color, font, weight: 700, align: 'left' }, extra);
@@ -85,10 +89,10 @@ function modulListesi() {
   const row = (idx, svg, y) => [
     C(76, y, 64, 64, '#142d3a', { colorRole: 'primary' }),
     V(svg, 92, y + 16, 32, 32, '#ffffff'),
-    F(`ITEM_${idx}`, `${idx}. modül/özellik başlığı (2-3 kelime)`, `Özellik ${idx}`, 164, y + 4, 440, 26, '#142d3a', 'Inter', {
+    F(`ITEM_${idx}`, `${idx}. modül/özellik başlığı (2-3 kelime)`, (SAMPLE_FEATURES[idx - 1] || `Özellik ${idx}`), 164, y + 4, 440, 26, '#142d3a', 'Inter', {
       weight: 700, colorRole: 'heading', fontRole: 'heading', maxH: 36
     }),
-    F(`ITEM_${idx}_DESC`, `${idx}. modül kısa açıklaması (en fazla 6 kelime)`, 'Kısa ve net özellik açıklaması', 164, y + 36, 440, 20, '#5f6d75', 'Inter', {
+    F(`ITEM_${idx}_DESC`, `${idx}. modül kısa açıklaması (en fazla 6 kelime)`, (SAMPLE_DESCS[idx - 1] || 'Kısa ve net açıklama'), 164, y + 36, 440, 20, '#5f6d75', 'Inter', {
       weight: 400, fontRole: 'body', maxH: 36
     }),
     R(76, y + 82, 520, 1, '#dce2e5')
@@ -172,7 +176,7 @@ function teraziSerit() {
 function koyuBant() {
   const feat = (idx, svg, y) => [
     V(svg, 94, y + 6, 30, 30, '#142d3a', { colorRole: 'primary' }),
-    F(`ITEM_${idx}`, `${idx}. özellik (2-3 kelime)`, `Modül ${idx}`, 144, y + 6, 320, 26, '#142d3a', 'Inter', { weight: 600, colorRole: 'heading', maxH: 40 })
+    F(`ITEM_${idx}`, `${idx}. özellik (2-3 kelime)`, (SAMPLE_MODULES[idx - 1] || `Modül ${idx}`), 144, y + 6, 320, 26, '#142d3a', 'Inter', { weight: 600, colorRole: 'heading', maxH: 40 })
   ];
   return {
     id: 'hazir-afis-koyu-bant',
@@ -220,7 +224,7 @@ function koyuBant() {
 function ondenEkran() {
   const col = (idx, svg, x) => [
     V(svg, x, 1020, 44, 44, '#142d3a', { colorRole: 'primary' }),
-    F(`ITEM_${idx}`, `${idx}. sütun başlığı (2 kelime)`, `Özellik ${idx}`, x, 1084, 190, 24, '#142d3a', 'Inter', { weight: 700, colorRole: 'heading', maxH: 70 }),
+    F(`ITEM_${idx}`, `${idx}. sütun başlığı (2 kelime)`, (SAMPLE_FEATURES[idx - 1] || `Özellik ${idx}`), x, 1084, 190, 24, '#142d3a', 'Inter', { weight: 700, colorRole: 'heading', maxH: 70 }),
     ...(idx < 4 ? [R(x + 216, 1018, 1, 130, '#cbd5e1')] : [])
   ];
   return {
@@ -261,7 +265,7 @@ function ondenEkran() {
 function uygulamaEkrani() {
   const col = (idx, svg, x) => [
     V(svg, x, 1110, 42, 42, '#142d3a', { colorRole: 'primary' }),
-    F(`ITEM_${idx}`, `${idx}. sütun başlığı (2 kelime)`, `Modül ${idx}`, x, 1170, 190, 24, '#142d3a', 'Inter', { weight: 700, colorRole: 'heading', maxH: 64 }),
+    F(`ITEM_${idx}`, `${idx}. sütun başlığı (2 kelime)`, (SAMPLE_MODULES[idx - 1] || `Modül ${idx}`), x, 1170, 190, 24, '#142d3a', 'Inter', { weight: 700, colorRole: 'heading', maxH: 64 }),
     ...(idx < 4 ? [R(x + 216, 1106, 1, 120, '#cbd5e1')] : [])
   ];
   return {
@@ -350,7 +354,7 @@ function kavisliFoto() {
   const mod = (idx, svg, x, y) => [
     C(x + 40, y, 100, 100, '#ffffff'),
     V(svg, x + 68, y + 28, 44, 44, '#2b7a8a', { colorRole: 'secondary:0' }),
-    F(`ITEM_${idx}`, `${idx}. modül adı (2 kelime)`, `Modül ${idx}`, x, y + 114, 180, 20, '#ffffff', 'Inter', { weight: 600, align: 'center', maxH: 48 })
+    F(`ITEM_${idx}`, `${idx}. modül adı (2 kelime)`, (SAMPLE_MODULES[idx - 1] || `Modül ${idx}`), x, y + 114, 180, 20, '#ffffff', 'Inter', { weight: 600, align: 'center', maxH: 48 })
   ];
   return {
     id: 'hazir-afis-kavisli',
@@ -436,7 +440,7 @@ function yayModuller() {
 function sadeEditoryal() {
   const col = (idx, svg, x) => [
     V(svg, x, 1010, 34, 34, '#2b7a8a', { colorRole: 'secondary:0' }),
-    F(`ITEM_${idx}`, `${idx}. özellik başlığı`, `Özellik ${idx}`, x, 1058, 194, 22, '#142d3a', 'Inter', { weight: 700, colorRole: 'heading', maxH: 36 }),
+    F(`ITEM_${idx}`, `${idx}. özellik başlığı`, (SAMPLE_FEATURES[idx - 1] || `Özellik ${idx}`), x, 1058, 194, 22, '#142d3a', 'Inter', { weight: 700, colorRole: 'heading', maxH: 36 }),
     F(`ITEM_${idx}_DESC`, `${idx}. özellik 1 cümle`, 'Hızlı ve anlaşılır sonuçlar alın.', x, 1096, 194, 18, '#5f6d75', 'Inter', { weight: 400, maxH: 76, lineHeight: 1.35 }),
     ...(idx < 4 ? [R(x + 216, 1010, 1, 160, '#dce2e5')] : [])
   ];
@@ -494,7 +498,7 @@ function sadeGece() {
   const card = (idx, svg, x, y) => [
     R(x, y, 448, 148, '#1b3847', { radius: 16, strokeW: 1, strokeColor: '#2d5266' }),
     V(svg, x + 28, y + 32, 32, 32, '#c4a879', { colorRole: 'secondary:1' }),
-    F(`ITEM_${idx}`, `${idx}. kart başlığı (2-3 kelime)`, `Modül ${idx}`, x + 78, y + 28, 340, 24, '#ffffff', 'Inter', { weight: 700, maxH: 36 }),
+    F(`ITEM_${idx}`, `${idx}. kart başlığı (2-3 kelime)`, (SAMPLE_MODULES[idx - 1] || `Modül ${idx}`), x + 78, y + 28, 340, 24, '#ffffff', 'Inter', { weight: 700, maxH: 36 }),
     F(`ITEM_${idx}_DESC`, `${idx}. kart açıklaması (en fazla 8 kelime)`, 'Tek adımda güvenilir ve hızlı sonuç.', x + 78, y + 66, 340, 20, '#b8c9d1', 'Inter', { weight: 400, maxH: 60, lineHeight: 1.35 })
   ];
   return {
@@ -542,7 +546,7 @@ function sadeGece() {
 function sadeUrun() {
   const col = (idx, svg, x) => [
     V(svg, x, 1044, 38, 38, '#2b7a8a', { colorRole: 'secondary:0' }),
-    F(`ITEM_${idx}`, `${idx}. özellik (2 kelime)`, `Özellik ${idx}`, x, 1098, 200, 22, '#142d3a', 'Inter', { weight: 700, colorRole: 'heading', maxH: 54 }),
+    F(`ITEM_${idx}`, `${idx}. özellik (2 kelime)`, (SAMPLE_FEATURES[idx - 1] || `Özellik ${idx}`), x, 1098, 200, 22, '#142d3a', 'Inter', { weight: 700, colorRole: 'heading', maxH: 54 }),
     ...(idx < 4 ? [R(x + 216, 1044, 1, 90, '#dce2e5')] : [])
   ];
   return {

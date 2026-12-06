@@ -2703,3 +2703,8 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 #text-pools details[open] > summary.card-head::before { transform: rotate(90deg); }
 #text-pools summary.card-head h3 { flex: 1; }
 #text-pools details:not([open]) > summary.card-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+
+/* Şablonlarım: yardım metni tıklayınca açılır */
+.tpl-help-box { min-width: 340px; max-width: 420px; padding: 12px 14px; line-height: 1.5; display: block; }
+.tpl-help-box ol { margin: 0 0 8px; padding-left: 18px; }
+.post-grid > [hidden] { display: none; }

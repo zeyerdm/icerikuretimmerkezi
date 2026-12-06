@@ -37,6 +37,7 @@ function roleColor(b, role, fallback) {
   return HEX.test(pick || '') ? pick : fallback;
 }
 
+const PH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 15.5l-5-5-8 9"/></svg>';
 export function createSharedTemplateService({ db, ownerId, brands, assets }) {
   // Uygulamayla gelen hazır tasarımlar (silinmez; her markada o markanın kimliğiyle)
   const builtinRow = id => { const t = BUILTIN_TEMPLATES.find(x => x.id === id); return t ? { id: t.id, name: t.name, kind: t.kind, data: JSON.stringify(t.data), source_brand_id: null, created_at: '2026-01-01T00:00:00.000Z', builtin: true } : null; };
@@ -110,11 +111,22 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
           const a = files[o.imageRole];
           if (a) { o.src = a.url; o.assetId = a.id; } else {
             // Yer tutucu şablondaki biçimi korur (daire, kemer köşesi)
-            layers.push({ id: o.id, type: 'shape', shape: o.circle ? 'circle' : 'rect', x: o.x, y: o.y, w: o.w, h: o.h, color: '#e5e7eb', radius: o.radius != null ? o.radius : 16 });
+            layers.push({ id: o.id, type: 'shape', shape: o.circle ? 'circle' : 'rect', x: o.x, y: o.y, w: o.w, h: o.h, color: '#e5e7eb', radius: o.radius != null ? o.radius : 16, gradient: { type: 'linear', angle: 135, stops: [{ c: '#eef0f3', p: 0 }, { c: '#d5d9df', p: 100 }] } });
             const label = o.imageRole === 'logo' ? 'Logo alanı' : o.imageRole === 'mascot' ? 'Maskot alanı' : 'Görsel alanı';
-            // Seri panosunda kutu iki kareye yayılabilir: etiket ortada bölünmesin diye kutunun ilk karesinde, sol üstte
-            if (POST_FORMATS[tpl.format] && POST_FORMATS[tpl.format].cols) layers.push({ id: o.id + 't', type: 'text', role: 'label', text: label, x: o.x + Math.min(120, o.w / 4), y: o.y + Math.min(160, o.h / 4) + (o.radius > 100 || o.circle ? Math.round(o.h / 2) - 40 : 0), w: 300, size: 30, color: '#6b7280', font: f.body || 'Inter', weight: 600, align: 'left' });
-            else layers.push({ id: o.id + 't', type: 'text', role: 'label', text: label, x: o.x, y: o.y + Math.round(o.h / 2) - 20, w: o.w, size: 32, color: '#6b7280', font: f.body || 'Inter', weight: 600, align: 'center' });
+            // Etiket ve simge kutunun ortasında durur; seri panosunda kutu birkaç kareye yayılıyorsa en çok yer kapladığı karede
+            const FM = POST_FORMATS[tpl.format]; let bx = { x: o.x, y: o.y, w: o.w, h: o.h };
+            if (FM && FM.cols) {
+              const tw = FM.w / FM.cols; const th = FM.h / FM.rows; let best = 0;
+              for (let r = 0; r < FM.rows; r++) for (let c = 0; c < FM.cols; c++) {
+                const x0 = Math.max(o.x, c * tw); const y0 = Math.max(o.y, r * th); const x1 = Math.min(o.x + o.w, (c + 1) * tw); const y1 = Math.min(o.y + o.h, (r + 1) * th);
+                if (x1 > x0 && y1 > y0 && (x1 - x0) * (y1 - y0) > best) { best = (x1 - x0) * (y1 - y0); bx = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
+              }
+            }
+            const lsize = FM && FM.cols ? 40 : 32;
+            const isz = Math.min(bx.w, bx.h) >= 240 ? Math.round(Math.max(56, Math.min(120, Math.min(bx.w, bx.h) * 0.2))) : 0;
+            const top = Math.round(bx.y + bx.h / 2 - (isz + (isz ? 14 : 0) + lsize) / 2);
+            if (isz) layers.push({ id: o.id + 'i', type: 'vector', svg: PH_ICON, x: Math.round(bx.x + bx.w / 2 - isz / 2), y: top, w: isz, h: isz, color: '#9aa1ad', recolor: true });
+            layers.push({ id: o.id + 't', type: 'text', role: 'label', text: label, x: Math.round(bx.x), y: top + isz + (isz ? 14 : 0), w: Math.round(bx.w), size: lsize, color: '#6b7280', font: f.body || 'Inter', weight: 600, align: 'center' });
             continue;
           }
         }

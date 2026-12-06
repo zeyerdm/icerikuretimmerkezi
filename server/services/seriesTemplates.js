@@ -25,6 +25,8 @@ const IC = {
   search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
   doc: svg('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>'),
   arrow: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  star: svg('<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-.7z"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   quote: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 18v-5c0-4 2-7 6-8l1 2c-2 1-3 2-3 4h3v7zm9 0v-5c0-4 2-7 6-8l1 2c-2 1-3 2-3 4h3v7z"/></svg>'
 };
 // İnce çerçeve (içi boş dikdörtgen): dört çizgi
@@ -43,23 +45,23 @@ function launchTrio() {
     C(720, 960, 1800, 1800, GOLD, { colorRole: 'secondary' }), C(726, 966, 1788, 1788, DEEP),
     R(0, 1180, 3240, 2, LINE),
     small('text', 'NEDEN {{BRAND}}?', 90, 110, 800, 26, GOLD, { weight: 700, letterSpacing: 8, upper: true, colorRole: 'secondary' }),
-    head('Hukuki araştırmada', 90, 230, 900, 66, CREAM),
-    head('daha hızlı,\ndaha doğru', 90, 320, 900, 92, GOLD, { lineHeight: 1.02, colorRole: 'secondary' }),
-    head('sonuçlar için.', 90, 520, 900, 66, CREAM),
-    small('body', 'Dağınık kaynaklar, uzun arama süreçleri\nartık geride kalıyor.', 90, 650, 640, 32, MUTE, { weight: 500, lineHeight: 1.4 }),
+    head('Aradığın kalite', 90, 230, 900, 66, CREAM),
+    head('daha yakın,\ndaha kolay', 90, 320, 900, 92, GOLD, { lineHeight: 1.02, colorRole: 'secondary' }),
+    head('tek bir yerde.', 90, 520, 900, 66, CREAM),
+    small('body', 'Özenle hazırlanır, güvenle ulaşır;\ngerisini bize bırak.', 90, 650, 640, 32, MUTE, { weight: 500, lineHeight: 1.4 }),
     R(90, 1040, 470, 84, DEEP, { radius: 42, strokeW: 2, strokeColor: GOLD, strokeColorRole: 'secondary' }),
-    small('cta', 'Tek arama, güçlü analiz.', 90, 1066, 470, 30, CREAM, { align: 'center' }),
+    small('cta', 'Hemen keşfet', 90, 1066, 470, 30, CREAM, { align: 'center' }),
     small('text', '01 / 03', 90, 1240, 300, 24, MUTE, { letterSpacing: 4 }),
     T('text', '{{BRAND}}', 1080, 360, 1080, 108, CREAM, 'Inter', { weight: 400, align: 'center', letterSpacing: 22, upper: true, fontRole: 'body' }),
-    small('subtitle', 'Yapay zekâ destekli\nhukuk ve regülasyon araştırma platformu.', 1170, 520, 900, 36, MUTE, { weight: 500, align: 'center', lineHeight: 1.4 }),
-    R(1330, 690, 200, 2, GOLD, { colorRole: 'secondary' }), R(1710, 690, 200, 2, GOLD, { colorRole: 'secondary' }), V(IC.scale, 1584, 654, 72, 72, GOLD, { colorRole: 'secondary' }),
+    small('subtitle', 'Sizin için özenle hazırlandı.\nÇok yakında buradayız.', 1170, 520, 900, 36, MUTE, { weight: 500, align: 'center', lineHeight: 1.4 }),
+    R(1330, 690, 200, 2, GOLD, { colorRole: 'secondary' }), R(1710, 690, 200, 2, GOLD, { colorRole: 'secondary' }), V(IC.star, 1584, 654, 72, 72, GOLD, { colorRole: 'secondary' }),
     small('text', 'Yakında yayında', 1080, 1220, 1080, 30, GOLD, { weight: 700, align: 'center', letterSpacing: 6, colorRole: 'secondary' }),
     small('text', 'BİZ KİMİZ?', 2250, 110, 700, 26, GOLD, { weight: 700, letterSpacing: 8, colorRole: 'secondary' }),
-    head('Hukuk ve teknolojiyi', 2250, 230, 900, 62, CREAM),
+    head('Kaliteyi ve güveni', 2250, 230, 900, 62, CREAM),
     head('bir araya getiren', 2250, 310, 900, 62, GOLD, { colorRole: 'secondary' }),
-    head('yenilikçi bir platform.', 2250, 390, 900, 62, CREAM),
-    ...row(IC.scale, '11 Milyon+ karar', 560), ...row(IC.book, '48 farklı kaynak', 670),
-    ...row(IC.search, 'Yapay zekâ destekli araştırma', 780), ...row(IC.doc, 'Belge geliştirme', 890),
+    head('yenilikçi bir marka.', 2250, 390, 900, 62, CREAM),
+    ...row(IC.check, 'Binlerce mutlu müşteri', 560), ...row(IC.check, 'Özenle seçilmiş ürünler', 670),
+    ...row(IC.check, 'Hızlı ve güvenli teslimat', 780), ...row(IC.check, 'Her zaman ulaşılabilir destek', 890),
     small('text', 'markan.com   ·   03 / 03', 2250, 1240, 900, 24, MUTE, { align: 'right', letterSpacing: 3 })
   ], 'primary');
 }
@@ -131,27 +133,27 @@ function bordoLaw() {
   const small = (t, x, y, w, color, extra = {}) => T('text', t, x, y, w, 24, color, 'Inter', Object.assign({ weight: 600, letterSpacing: 4, upper: true, fontRole: 'body' }, extra));
   const brand = (k, color, role) => { const [x, y] = at(k); return small('{{BRAND}}', x + 590, y + 80, 400, color, Object.assign({ align: 'right' }, role ? { colorRole: role } : {})); };
   const pill = (t, x, y, w, bg, color, bgRole) => [R(x, y, w, 76, bg, { radius: 38, colorRole: bgRole }), T('cta', t, x, y + 22, w, 28, color, 'Inter', { weight: 700, align: 'center', fontRole: 'body' })];
-  return tpl('hazir-seri-bordo-hukuk', 'Bordo hukuk · 2×3 tutarlı', 'S2x3', BORDO, [
+  return tpl('hazir-seri-bordo-hukuk', 'Kurumsal · 2×3 tutarlı', 'S2x3', BORDO, [
     // 1: fotoğraf + koyu örtü + başlık
-    PH(0, 0, 1080, 1350), R(0, 0, 1080, 1350, DARK, { opacity: 55 }), small('Hukuk danışmanlığı', 90, 80, 500, BEIGE, { colorRole: 'secondary' }), brand(1, CREAM),
-    head('Daha iyi\nhukuki danışmanlık', 90, 980, 900, 72, CREAM),
+    PH(0, 0, 1080, 1350), R(0, 0, 1080, 1350, DARK, { opacity: 55 }), small('Hakkımızda', 90, 80, 500, BEIGE, { colorRole: 'secondary' }), brand(1, CREAM),
+    head('Daha iyisi için\nburadayız', 90, 980, 900, 72, CREAM),
     // 2: bej zemin, bordo alıntı kartı
     R(1080, 0, 1080, 1350, BEIGE, { colorRole: 'secondary' }), brand(2, BORDO, 'primary'),
     R(1230, 300, 780, 720, BORDO, { radius: 48, colorRole: 'primary' }), V(IC.quote, 1320, 380, 110, 110, BEIGE, { colorRole: 'secondary' }),
-    head('Sizin için\nçalışan hukuk.', 1320, 540, 620, 64, CREAM), ...pill('Detaylı bilgi', 1320, 860, 300, BEIGE, BORDO, 'secondary'),
+    head('Sizin için\nçalışıyoruz.', 1320, 540, 620, 64, CREAM), ...pill('Detaylı bilgi', 1320, 860, 300, BEIGE, BORDO, 'secondary'),
     // 3: bordo zemin, başlık + fotoğraf
     brand(3, CREAM), small('Kurumsal çözümler', 2250, 80, 500, BEIGE, { colorRole: 'secondary' }),
-    head('İşinizi ileri taşıyan\nhukuki destek', 2250, 200, 900, 56, CREAM), PH(2340, 560, 720, 620, { radius: 36 }),
+    head('İşinizi ileri taşıyan\nçözümler', 2250, 200, 900, 56, CREAM), PH(2340, 560, 720, 620, { radius: 36 }),
     // 4: bej zemin, ince çizgi, kart
     R(0, 1350, 1080, 1350, BEIGE, { colorRole: 'secondary' }), brand(4, BORDO, 'primary'),
-    R(150, 1350 + 420, 780, 520, BORDO, { radius: 48, colorRole: 'primary' }), head('Net hukuk,\nemin adımlar.', 230, 1350 + 540, 620, 64, CREAM), T('body', 'Her adımda yanınızdayız.', 230, 1350 + 780, 620, 30, BEIGE, 'Inter', { weight: 500, fontRole: 'body', colorRole: 'secondary' }),
+    R(150, 1350 + 420, 780, 520, BORDO, { radius: 48, colorRole: 'primary' }), head('Net sözler,\nemin adımlar.', 230, 1350 + 540, 620, 64, CREAM), T('body', 'Her adımda yanınızdayız.', 230, 1350 + 780, 620, 30, BEIGE, 'Inter', { weight: 500, fontRole: 'body', colorRole: 'secondary' }),
     V(board(['M 90 1600 C 300 1500 500 1700 700 1600'], 2700, { fill: false, sw: 4 }), 0, 0, 3240, 2700, BORDO, { fit: 'stretch', colorRole: 'primary' }),
     // 5: bordo zemin, büyük terazi
-    brand(5, CREAM), head('Sizin için\nçalışan hukuk', 1170, 1350 + 180, 900, 76, CREAM, { align: 'center' }),
-    V(IC.scale, 1380, 1350 + 520, 660, 660, BEIGE, { colorRole: 'secondary' }),
+    brand(5, CREAM), head('Güvenle\nyanınızdayız', 1170, 1350 + 180, 900, 76, CREAM, { align: 'center' }),
+    V(IC.star, 1380, 1350 + 520, 660, 660, BEIGE, { colorRole: 'secondary' }),
     // 6: fotoğraf + örtü + başlık
     PH(2160, 1350, 1080, 1350), R(2160, 1350, 1080, 1350, DARK, { opacity: 50 }), brand(6, CREAM),
-    head('Hukuku güce\ndönüştürün', 2250, 1350 + 980, 900, 72, CREAM)
+    head('Fikri güce\ndönüştürün', 2250, 1350 + 980, 900, 72, CREAM)
   ], 'primary');
 }
 
@@ -167,16 +169,16 @@ function lawPack() {
     T('text', '@kullaniciadi', x + 490, y + 1258, 500, 26, MUTE, 'Inter', { weight: 500, align: 'right', fontRole: 'body' })]; };
   const list = (k, items) => { const [x, y] = at(k); return items.flatMap((t, i) => [R(x + 140, y + 560 + i * 130, 800, 96, WINE, { radius: 20, colorRole: 'secondary' }), T('text', t, x + 140, y + 590 + i * 130, 800, 32, WHITE, 'Inter', { weight: 600, align: 'center', fontRole: 'body' })]); };
   const [x2, y2] = at(2); const [x3, y3] = at(3); const [x4, y4] = at(4); const [x5, y5] = at(5); const [x6, y6] = at(6); const [x7, y7] = at(7); const [x8, y8] = at(8); const [x9, y9] = at(9);
-  return tpl('hazir-seri-avukat-paketi', 'Avukatlık paketi · 3×3 tutarlı', 'S3x3', NAVY, [
+  return tpl('hazir-seri-avukat-paketi', 'Hizmet paketi · 3×3 tutarlı', 'S3x3', NAVY, [
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap(cell),
-    PH(460, 150, 580, 1050), head('Hukuki\ndesteğe mi\nihtiyacınız\nvar?', 90, 260, 420, 64), body('Uzman kadromuzla yanınızdayız.', 90, 720, 380), ...pill('Bize ulaşın', 90, 880, 340),
-    head('Haklarınızı biliyor musunuz?', x2 + 90, y2 + 140, 900, 62, { align: 'center' }), PH(x2 + 90, y2 + 520, 900, 640, { radius: 24 }), body('Her süreçte doğru bilgi, doğru adım.', x2 + 90, y2 + 400, 900, { align: 'center' }),
-    head('Hangi konularda\nyardımcı oluyoruz?', x3 + 90, y3 + 200, 900, 62, { align: 'center' }), ...list(3, ['İş hukuku', 'Aile hukuku', 'Ticaret hukuku', 'Gayrimenkul hukuku']),
-    PH(x4, y4, W, 1200), R(x4, y4 + 700, W, 500, NAVY, { opacity: 85 }), head('Güvenilir bir\nhukuki ortak', x4 + 90, y4 + 800, 900, 72), body('Şeffaf süreç, açık iletişim.', x4 + 90, y4 + 1000, 900),
-    head('Sık sorulan sorular', x5 + 90, y5 + 220, 900, 64, { align: 'center' }), ...list(5, ['Dava ne kadar sürer?', 'Ücretlendirme nasıl?', 'İlk görüşme ücretli mi?', 'Belgeler neler?']),
-    V(IC.quote, x6 + 90, y6 + 220, 120, 120, WHITE), head('Hukuki süreçte doğru adım, baştan doğru danışmanlıktır.', x6 + 90, y6 + 400, 900, 64), V(IC.scale, x6 + 700, y6 + 820, 300, 300, WHITE, { opacity: 40 }),
-    head('Size özel\nçözüm', x7 + 90, y7 + 300, 460, 76), body('Davanızı birlikte planlayalım.', x7 + 90, y7 + 520, 400), ...pill('Randevu al', x7 + 90, y7 + 700, 320), PH(x7 + 560, y7 + 260, 460, 940, { radius: 230 }),
-    head('Adalet\nherkes için', x8 + 90, y8 + 140, 900, 72, { align: 'center' }), PH(x8 + 240, y8 + 420, 600, 780, { radius: 300 }),
+    PH(460, 150, 580, 1050), head('Desteğe mi\nihtiyacınız\nvar?', 90, 260, 420, 64), body('Uzman kadromuzla yanınızdayız.', 90, 720, 380), ...pill('Bize ulaşın', 90, 880, 340),
+    head('Bunları biliyor muydunuz?', x2 + 90, y2 + 140, 900, 62, { align: 'center' }), PH(x2 + 90, y2 + 520, 900, 640, { radius: 24 }), body('Her süreçte doğru bilgi, doğru adım.', x2 + 90, y2 + 400, 900, { align: 'center' }),
+    head('Hangi konularda\nyardımcı oluyoruz?', x3 + 90, y3 + 200, 900, 62, { align: 'center' }), ...list(3, ['Danışmanlık', 'Planlama', 'Uygulama', 'Destek']),
+    PH(x4, y4, W, 1200), R(x4, y4 + 700, W, 500, NAVY, { opacity: 85 }), head('Güvenilir bir\nçözüm ortağı', x4 + 90, y4 + 800, 900, 72), body('Şeffaf süreç, açık iletişim.', x4 + 90, y4 + 1000, 900),
+    head('Sık sorulan sorular', x5 + 90, y5 + 220, 900, 64, { align: 'center' }), ...list(5, ['Süreç ne kadar sürer?', 'Ücretlendirme nasıl?', 'İlk görüşme ücretli mi?', 'Nasıl başlarım?']),
+    V(IC.quote, x6 + 90, y6 + 220, 120, 120, WHITE), head('Doğru sonuç, baştan doğru atılan adımla gelir.', x6 + 90, y6 + 400, 900, 64), V(IC.star, x6 + 700, y6 + 820, 300, 300, WHITE, { opacity: 40 }),
+    head('Size özel\nçözüm', x7 + 90, y7 + 300, 460, 76), body('Yol haritasını birlikte çizelim.', x7 + 90, y7 + 520, 400), ...pill('Randevu al', x7 + 90, y7 + 700, 320), PH(x7 + 560, y7 + 260, 460, 940, { radius: 230 }),
+    head('Kalite\nherkes için', x8 + 90, y8 + 140, 900, 72, { align: 'center' }), PH(x8 + 240, y8 + 420, 600, 780, { radius: 300 }),
     head('Hemen\nrandevu alın', x9 + 90, y9 + 240, 900, 80), body('Telefon: 0 (000) 000 00 00\nE-posta: iletisim@markan.com\nAdres: Şehir, Türkiye', x9 + 90, y9 + 520, 900), ...pill('Bize yazın', x9 + 90, y9 + 860, 340)
   ], 'primary');
 }
