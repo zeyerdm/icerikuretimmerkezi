@@ -678,6 +678,29 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
     db.prepare('INSERT INTO posts (id, brand_id, title, kind, data, model, created_at, updated_at, archived) VALUES (?, ?, ?, ?, ?, \'\', ?, ?, ?)').run(r.id, r.brand_id, r.title, r.kind, r.data, r.created_at, r.created_at, r.archived);
     return toPost(Object.assign(r, { model: '', updated_at: r.created_at }));
   }
+  // ---- Açıklama (caption) yardımcıları
+  const capText = v => String(v || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim().slice(0, 400);
+  const capPlatform = kind => kind === 'linkedin' ? 'bir LinkedIn paylaşım metni' : kind === 'youtube' ? 'bir YouTube video açıklaması' : 'bir Instagram açıklaması';
+  const capContext = (b, subject) => {
+    let src = '';
+    try { if (sources) src = sources.recentContext(b.id, subject || b.sector || '', 6) || ''; } catch { /* kaynak yoksa yalnız marka bilgisi */ }
+    return [`Marka bilgileri:\n${String(brands.memory(b.id, { task: 'tasarim' }) || '').slice(0, 5000)}`, src ? `Markanın web sitesinden ve kaynaklardan notlar:\n${String(src).slice(0, 5000)}` : ''].filter(Boolean).join('\n\n');
+  };
+  const capRules = kind => [
+    'Kurallar:',
+    '1) Açıklama tasarımdaki yazıyı kelimesi kelimesine tekrar etmesin; onu tamamlasın: görselde yer almayan bağlamı, nedenini, somut bir kullanım örneğini anlatsın.',
+    kind === 'seri' ? '2) İlk satır kaydırmayı durduran bir kanca olsun (en çok 125 karakter: somut bir sorun, soru ya da fayda). Ardından boş satırla ayrılmış 2-3 kısa paragraf ve sonda tek, net bir çağrı.'
+      : kind === 'linkedin' ? '2) İlk satır en çok 150 karakterlik bir kanca olsun, ardından boş satır. 1-3 cümlelik kısa paragraflar yaz; sonda tartışma açan tek bir soru olsun. Toplam 900-1800 karakter.'
+        : kind === 'youtube' ? '2) İlk iki satır videonun vaadini anlatsın. Toplam 400-1500 karakter.'
+          : '2) İlk satır kaydırmayı durduran bir kanca olsun (en çok 125 karakter: somut bir sorun, soru ya da fayda). Ardından boş satırla ayrılmış 2-4 kısa paragraf, sonda tek ve net bir çağrı (kaydet, paylaş, siteyi ziyaret et ya da bir yorum sorusu). Toplam 700-1500 karakter.',
+    '3) Yalnızca yukarıdaki marka bilgilerinde, kaynaklarda ve tasarımda geçen bilgileri kullan. Orada olmayan sayı, fiyat, tarih, ödül, müşteri sayısı ya da iddia UYDURMA. Gerçek kişi ya da başka marka adı kullanma.',
+    '4) Türkçe yaz, markanın iletişim diline uy; okura doğrudan seslen, etken ve kısa cümle kur. "Keşfedin", "kalite", "güven" gibi her markaya uyan boş sözlerden kaçın. Emoji en çok 2-3 tane, yerinde.',
+    `5) Hashtag'leri açıklamanın içine yazma; "hashtags" alanına ${kind === 'youtube' || kind === 'linkedin' ? 'en çok 3' : '3-5'} tane, konuya ve sektöre özgü, Türkçe karakterli olabilir, boşluksuz yaz.`
+  ].join('\n');
+  const capOut = o => ({
+    caption: String((o && o.caption) || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2200),
+    hashtags: [...new Set((Array.isArray(o && o.hashtags) ? o.hashtags : String((o && o.hashtags) || '').split(/\s+/)).map(h => polish(h).replace(/\s+/g, '').replace(/^#*/, '#')).filter(h => h.length > 2))].slice(0, 5)
+  });
   const meta = r => ({ model: r.servedRef || r.ref, modelLabel: ai.labelOf(r.servedRef || r.ref), cost: r.cost, ms: r.ms, fallbackUsed: Boolean(r.fallbackUsed) });
   // Konu/fikir metni marka diliyle yazılır, şablonun metin katmanlarına yerleşir (görsel, renk, yerleşim aynen); carousel'e açılış/kapanış eklenir
   // Şablonun istediği ek alanlar (alt başlık, istatistik, özel alanlar) ve kutulara sığacak karakter sayısı.
@@ -1208,7 +1231,8 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
         const pages = boards.map((bd, i) => ({ bd, layers: cut(bd), i })).filter(x => x.i === 0 || x.layers.some(l => l.type === 'text' || l.type === 'image'));
         const cdata = { format: '4:5', slides: pages.map(x => Object.assign({}, x.bd, { layers: x.layers })), caption: '', hashtags: [], series: { boardId: p.id, index: k, row: r, col: c, rows: F.rows, cols: F.cols } };
         const title = `${p.title} · ${k}/${F.rows * F.cols}`;
-        const old = prev[k - 1] && db.prepare('SELECT id FROM posts WHERE id = ? AND brand_id = ?').get(prev[k - 1], b.id);
+        const old = prev[k - 1] && db.prepare('SELECT id, data FROM posts WHERE id = ? AND brand_id = ?').get(prev[k - 1], b.id);
+        if (old) { const od = parseJson(old.data, {}); cdata.caption = String(od.caption || ''); cdata.hashtags = Array.isArray(od.hashtags) ? od.hashtags : []; }
         if (old) db.prepare('UPDATE posts SET title = ?, data = ?, updated_at = ? WHERE id = ?').run(title, JSON.stringify(cleanData(cdata, b.id)), t, old.id);
         else {
           const nid = newId();
@@ -1222,6 +1246,65 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
       brands.logActivity(b.id, 'post.created', `Seri ${children.length} posta bölündü: ${p.title}`);
       const posts = children.map(cid => toPost(row(b.id, cid)));
       return { board: toPost(row(b.id, p.id)), posts, postingOrder: [...posts].reverse().map(x => x.id) };
+    },
+
+    // Açıklama üret: tasarımdaki yazılardan ve marka bilgilerinden paylaşım açıklaması + hashtag. Tasarımı tekrar etmez, tamamlar;
+    // bilgide olmayan iddia yazılmaz.
+    async captionFor(brandId, { texts = [], topic = '', kind = 'post', modelRef = null } = {}) {
+      const b = brands.get(brandId);
+      const list = (Array.isArray(texts) ? texts : []).slice(0, 200).map(t => ({ slide: Number(t && t.slide) || 0, text: capText(t && t.text) })).filter(t => t.text.length > 2);
+      if (!list.length) throw badRequest('Tasarımda açıklamaya temel olacak yazı yok.');
+      const subject = String(topic || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      const pages = [...new Set(list.map(t => t.slide))].map((s, i) => `Sayfa ${i + 1}: ` + list.filter(t => t.slide === s).map(t => t.text).join(' | ')).join('\n').slice(0, 5000);
+      const r = await ai.run({ task: 'yazim', brandId: b.id, json: true, modelRef: modelRef || null, effort: 'medium', temperature: 0.7, prompt: [
+        `Sen "${b.name}" markasının sosyal medya metin yazarısın. Aşağıdaki tasarım için ${capPlatform(kind)} yaz.`,
+        capContext(b, subject),
+        subject ? `Postun konusu: ${subject}` : '',
+        `Tasarımdaki yazılar:\n${pages}`,
+        capRules(kind),
+        'Yanıt yalnızca JSON: {"caption":"...","hashtags":["#ornek"]}'
+      ].filter(Boolean).join('\n\n') });
+      const out = capOut(r.output);
+      if (!out.caption) throw new HttpError(502, 'AI_BAD_POST', 'Model kullanılabilir bir açıklama döndürmedi. Tekrar dene ya da başka bir model seç.');
+      return Object.assign(out, { ai: meta(r) });
+    },
+
+    // Bölünmüş serinin kareleri: her kare ayrı post olarak paylaşıldığı için her birine kendi açıklaması yazılır (tek istek).
+    // Açıklaması olan kareye dokunulmaz (force ile hepsi yeniden yazılır). Takvimde açıklaması boş duran içerik de doldurulur.
+    async captionSeries(brandId, id, { modelRef = null, force = false } = {}) {
+      const b = brands.get(brandId);
+      const p = row(b.id, id);
+      const data = parseJson(p.data, {});
+      const ids = ((data.series && Array.isArray(data.series.children)) ? data.series.children : []).filter(Boolean);
+      const kids = ids.map(cid => db.prepare('SELECT * FROM posts WHERE id = ? AND brand_id = ?').get(cid, b.id)).filter(Boolean).map(r => ({ r, d: parseJson(r.data, {}) }));
+      if (!kids.length) throw badRequest('Önce panoyu böl; açıklamalar karelere yazılır.');
+      const tile = k => (k.d.slides || []).map(s => (s.layers || []).filter(l => l.type === 'text').map(l => capText(l.text)).filter(x => x.length > 2).join(' | ')).filter(Boolean).join(' / ').slice(0, 900);
+      const want = kids.filter(k => force || !String(k.d.caption || '').trim());
+      const result = () => ({ posts: ids.map(cid => toPost(row(b.id, cid))) });
+      if (!want.length) return Object.assign(result(), { written: 0 });
+      const n = kids.length;
+      const r = await ai.run({ task: 'yazim', brandId: b.id, json: true, modelRef: modelRef || null, effort: 'medium', temperature: 0.7, prompt: [
+        `Sen "${b.name}" markasının sosyal medya metin yazarısın. "${p.title}" adlı ${n} karelik bir Instagram serisi var: kareler profilde yan yana durunca tek bir görsel oluşturur, ama her kare AYRI bir post olarak paylaşılır. Aşağıda istenen her kare için ayrı bir Instagram açıklaması yaz.`,
+        capContext(b, String(data.topic || '')),
+        `Karelerdeki yazılar:\n${kids.map(k => `Kare ${k.d.series && k.d.series.index}: ${tile(k) || '(yazı yok, görsel kare)'}`).join('\n')}`,
+        `Açıklaması yazılacak kareler: ${want.map(k => k.d.series && k.d.series.index).join(', ')}`,
+        `Seri kuralları: Her açıklama tek başına okunduğunda anlamlı olsun ve kendi karesindeki yazıyı açsın, ayrıntılandırsın. Açıklamalar birbirinin kopyası olmasın; her biri konunun başka bir yanını anlatsın, ama dil ve ton aynı kalsın. Her açıklama 350-800 karakter olsun. Paylaşım sırası ${n}. kareden 1. kareye doğrudur; "ilk", "sonraki", "önceki post" gibi sıraya bağlı sözler kullanma, istersen "serinin diğer kareleri profilimizde" diyebilirsin.`,
+        capRules('seri'),
+        'Yanıt yalnızca JSON: {"kareler":[{"k":1,"caption":"...","hashtags":["#ornek"]}]}'
+      ].filter(Boolean).join('\n\n') });
+      const arr = Array.isArray((r.output || {}).kareler) ? r.output.kareler : [];
+      const byK = new Map(arr.map(x => [Number(x && x.k), capOut(x)]));
+      let written = 0; const t = now();
+      for (const k of want) {
+        const o = byK.get(Number(k.d.series && k.d.series.index));
+        if (!o || !o.caption) continue;
+        k.d.caption = o.caption; k.d.hashtags = o.hashtags;
+        db.prepare('UPDATE posts SET data = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(k.d), t, k.r.id);
+        db.prepare("UPDATE contents SET caption = ?, hashtags = ? WHERE post_id = ? AND caption = ''").run(o.caption.slice(0, 2200), o.hashtags.join(' '), k.r.id);
+        written++;
+      }
+      if (!written) throw new HttpError(502, 'AI_BAD_POST', 'Model kullanılabilir bir açıklama döndürmedi. Tekrar dene ya da başka bir model seç.');
+      return Object.assign(result(), { written, ai: meta(r) });
     },
 
     schedule(brandId, id, { scheduledAt = null } = {}) {

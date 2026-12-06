@@ -1170,7 +1170,8 @@ async function renderEditor(view, brand, id, models) {
       <p class="small muted">Pano ${n} posta bölündü (her biri 1080×1350). Kareler ayrı tasarım olarak Post stüdyosunda da durur; panoyu değiştirip yeniden bölersen aynı postlar güncellenir.</p>
       <div class="sr-profile" style="--cols:${F.cols}">${r.posts.map((p, i) => `<div class="sr-cell"><canvas data-sr-c="${i}"></canvas><span class="sr-badge">${n - i}. paylaşım</span></div>`).join('')}</div>
       <p class="notice small mt-2"><b>Sıra önemli:</b> Instagram'da en yeni paylaşım sol üstte durur. Bu yüzden önce ${n}. kareyi, en son 1. kareyi paylaş. Seri bitene kadar araya başka paylaşım girerse ya da profilde sabitlenmiş gönderi varsa dizilim kayar.</p>
-      <ol class="sr-order">${order.map(p => `<li><b>${esc(p.title)}</b>${p.content ? ` <span class="badge">takvimde</span>` : ''}</li>`).join('')}</ol>
+      <ol class="sr-order">${order.map(p => `<li><b>${esc(p.title)}</b>${p.content ? ` <span class="badge">takvimde</span>` : ''}<div class="sr-cap small muted" data-sr-cap="${p.id}"></div></li>`).join('')}</ol>
+      <div class="row mt-2">${aiReady ? `<button type="button" class="btn btn-sm" data-sr-capgen>${icon('sparkle')}Açıklamaları yeniden yaz</button>` : ''}<span class="small muted" id="sr-cap-note"></span></div>
       <div class="form-grid mt-2">
         <div class="field"><label for="sr-start">İlk paylaşım</label><input class="input" type="datetime-local" id="sr-start" name="start" value="${local(start)}" required></div>
         <div class="field"><label for="sr-gap">Aralık</label><select class="select" id="sr-gap" name="gap"><option value="5">5 dakika arayla (aynı gün)</option><option value="60">1 saat arayla</option><option value="1440">Günde bir</option></select></div>
@@ -1179,6 +1180,7 @@ async function renderEditor(view, brand, id, models) {
       onSubmit: async fd => {
         const t0 = new Date(String(fd.get('start'))); const gap = Number(fd.get('gap')) || 5;
         if (Number.isNaN(t0.getTime())) throw new Error('İlk paylaşım zamanını seç.');
+        await capJob; // açıklamalar yazılıyorsa bitmesini bekle: takvime açıklamasıyla girsin
         let added = 0;
         for (let i = 0; i < order.length; i++) {
           if (order[i].content) continue; // zaten takvimde olan kare yeniden eklenmez
@@ -1186,6 +1188,32 @@ async function renderEditor(view, brand, id, models) {
         }
         toast(added ? `${added} kare takvime paylaşım sırasıyla eklendi.` : 'Bütün kareler zaten takvimde.', 'success', 5000);
       } });
+    // Karelerin açıklamaları: eksik olanlar pencere açılınca yazılır; her kare kendi açıklamasıyla takvime girer
+    let capJob = Promise.resolve();
+    const capNote = m.form.querySelector('#sr-cap-note');
+    const showCaps = () => r.posts.forEach(p => {
+      const el = m.form.querySelector(`[data-sr-cap="${p.id}"]`); if (!el) return;
+      const c = String(p.data.caption || '').trim();
+      el.innerHTML = c ? `${esc(c.length > 150 ? c.slice(0, 150) + '…' : c)} <button type="button" class="btn btn-sm btn-ghost" data-sr-copy="${p.id}">Kopyala</button>` : '<i>Açıklama yok</i>';
+    });
+    const genCaps = force => {
+      const btn = m.form.querySelector('[data-sr-capgen]');
+      capNote.textContent = 'Açıklamalar yazılıyor…'; if (btn) btn.disabled = true;
+      capJob = api.splitCaptions(brand.id, post.id, { force }).then(x => {
+        x.posts.forEach(np => { const o = r.posts.find(p => p.id === np.id); if (o) { o.data.caption = np.data.caption; o.data.hashtags = np.data.hashtags; } });
+        capNote.textContent = x.written ? `${x.written} karenin açıklaması yazıldı; her kareyi açıp Açıklama sekmesinden düzenleyebilirsin.` : '';
+        showCaps();
+      }).catch(err => { capNote.textContent = 'Açıklamalar yazılamadı: ' + err.message; }).finally(() => { if (btn && btn.isConnected) btn.disabled = false; });
+      return capJob;
+    };
+    showCaps();
+    m.form.addEventListener('click', e => {
+      const cp = e.target.closest('[data-sr-copy]');
+      if (cp) { const p = r.posts.find(x => x.id === cp.dataset.srCopy); const txt = [String(p.data.caption || '').trim(), (p.data.hashtags || []).join(' ')].filter(Boolean).join('\n\n'); navigator.clipboard.writeText(txt).then(() => toast('Açıklama kopyalandı.', 'success'), () => toast('Kopyalanamadı.', 'error')); return; }
+      if (e.target.closest('[data-sr-capgen]')) { if (confirm('Bütün karelerin açıklamaları yeniden yazılsın mı? Elle yaptığın düzeltmeler silinir.')) genCaps(true); }
+    });
+    if (aiReady && r.posts.some(p => !String(p.data.caption || '').trim())) genCaps(false);
+    else if (!aiReady && r.posts.some(p => !String(p.data.caption || '').trim())) capNote.textContent = 'Açıklamaların otomatik yazılması için AI bağla.';
     // Kaydırmalı karelerde bütün sayfalar iner: 01-1, 01-2 …
     const blobs = async () => { const out = []; for (let i = 0; i < r.posts.length; i++) { const ss = r.posts[i].data.slides; for (let j = 0; j < ss.length; j++) out.push({ bl: await slideBlob(ss[j], cell), name: `${String(i + 1).padStart(2, '0')}${ss.length > 1 ? '-' + (j + 1) : ''}-${safeName(post.title)}.png` }); } return out; };
     r.posts.forEach((p, i) => { const c = m.form.querySelector(`[data-sr-c="${i}"]`); resolveImages(p.data.slides[0]).then(() => { if (c && c.isConnected) drawSlide(c, p.data.slides[0], cell); }); });
@@ -1929,10 +1957,21 @@ async function renderEditor(view, brand, id, models) {
       return;
     }
     if (panel === 'aciklama') {
-      box.innerHTML = `${head}<div class="field"><label for="pc-caption">Instagram açıklaması</label><textarea class="textarea" id="pc-caption" rows="8" maxlength="3000">${esc(data.caption || '')}</textarea></div>
+      box.innerHTML = `${head}${aiReady ? `<div class="ai-go mb-3">${modelSelect(models, 'yazim', { id: 'pc-model' })}<button type="button" class="btn btn-primary" id="pc-gen">${icon('sparkle')}${data.caption ? 'Yeniden üret' : 'Açıklama üret'}</button></div><p class="small muted mb-3">Tasarımdaki yazılardan ve marka bilgilerinden yazılır.${post.kind === 'seri' ? ' Bölünen karelerin açıklamaları "Böl ve paylaş" adımında ayrıca yazılır.' : ''}</p>` : '<div class="notice mb-3"><div>Açıklamayı otomatik yazdırmak için AI bağla.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>'}<div class="field"><label for="pc-caption">${post.kind === 'linkedin' ? 'LinkedIn paylaşım metni' : post.kind === 'youtube' ? 'YouTube açıklaması' : 'Instagram açıklaması'}</label><textarea class="textarea" id="pc-caption" rows="8" maxlength="3000">${esc(data.caption || '')}</textarea></div>
         <div class="field mt-3"><label for="pc-tags">Hashtag'ler</label><input class="input" id="pc-tags" value="${esc((data.hashtags || []).join(' '))}" maxlength="400"></div>
         <button type="button" class="btn btn-primary btn-sm w-full mt-3" id="pc-copy">${icon('copy')}Açıklamayı ve hashtag'leri kopyala</button>
         <div id="pc-review" class="mt-3"></div>`;
+      const gen = box.querySelector('#pc-gen');
+      if (gen) gen.addEventListener('click', async () => {
+        const texts = data.slides.flatMap((s, i) => s.layers.filter(l => l.type === 'text' && String(l.text || '').trim().length > 2).map(l => ({ slide: i, text: l.text })));
+        if (!texts.length) return toast('Tasarımda açıklamaya temel olacak yazı yok.', 'info');
+        if ((data.caption || '').trim() && !confirm('Mevcut açıklamanın yerine yenisi yazılsın mı?')) return;
+        try {
+          const r = await busyTimer(gen, () => api.postCaption(brand.id, { texts, topic: data.topic || view._fillTopic || post.title, kind: post.kind, modelRef: (box.querySelector('#pc-model') || {}).value || null }));
+          data.caption = r.caption; data.hashtags = r.hashtags; markDirty(); drawPanelBody();
+          toast('Açıklama yazıldı; okuyup düzenleyebilirsin. Kaydet\'e basmayı unutma.', 'success', 5000);
+        } catch (err) { toast(err.message, 'error', 6000); }
+      });
       box.querySelector('#pc-copy').addEventListener('click', async () => {
         const txt = [box.querySelector('#pc-caption').value.trim(), box.querySelector('#pc-tags').value.trim()].filter(Boolean).join('\n\n');
         if (!txt) return toast('Kopyalanacak açıklama yok.', 'info');
