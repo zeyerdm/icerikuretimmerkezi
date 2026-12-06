@@ -120,7 +120,7 @@ async function renderDossier(view, brand) {
   const cards = [
     section({ brand, id: 'temel', title: 'Marka', step: 'temel', href: '/profil', needs: need('temel'), rows: [['Ad', val(b.name)], ['Sektör', val(b.sector)], ['Slogan', val(b.slogan)], ['Açıklama', val(b.description)], ['Web sitesi', val(b.website)], ['Drive klasörü', b.driveFolderUrl ? 'Bağlı' : dash]] }),
     section({ brand, id: 'yapi', title: 'Kanallar ve içerikler', step: 'yapi', needs: need('yapi'), rows: [
-      ['Kanallar', val(d.setup.channels.map(k => d.options.channels[k]))], ['İçerik türleri', val(d.setup.contentKinds.map(k => d.options.contentKinds[k]))],
+      ['Kanallar', val(d.setup.channels.map(k => d.options.channels[k]))], ['Hesaplar', val(Object.entries(d.setup.accounts || {}).filter(([k]) => d.setup.channels.includes(k)).map(([k, v]) => `${d.options.channels[k]}: ${v}`))], ['İçerik türleri', val(d.setup.contentKinds.map(k => d.options.contentKinds[k]))],
       ['Maskot', d.setup.hasMascot == null ? dash : d.setup.hasMascot ? 'Var' : 'Yok'], ['Ziyaret edilen mekân', d.setup.hasPlace == null ? dash : d.setup.hasPlace ? 'Var' : 'Yok']] }),
     section({ brand, id: 'kitle', title: 'Kitle ve hedef', step: 'kitle', href: '/profil', needs: need('kitle'), rows: [['Hedef kitle', val(b.audience)], ['Hedefler', val(b.goals)], ['Rakipler', val(b.competitors)], ['Aylık içerik hedefi', b.monthlyGoal ? esc(String(b.monthlyGoal)) : dash]] }),
     section({ brand, id: 'ses', title: 'Ses ve dil', step: 'ses', href: '/profil', needs: need('ses'), rows: [['Karakter', val(b.character)], ['İletişim dili', val(b.tone)], ['Kullanılmayacak kelimeler', val(d.memory.banned)], ['Tercih edilen ifadeler', val(d.memory.preferred)]] }),
@@ -392,6 +392,7 @@ function stepForm(id, d) {
       ${b.id && state.settings && state.settings.ai && state.settings.ai.configured ? `<div class="full"><button type="button" class="btn btn-sm" data-ai-prefill>${icon('sparkle')}Web sitesi ya da biyografi metninden doldur (AI)</button><span class="xsmall muted"> Yalnız boş alanlar doldurulur; kitle, karakter ve ton gibi sonraki adımların boş alanları da.</span></div>` : ''}</div>`;
   if (id === 'yapi') return `<div class="stack">
       <fieldset class="field"><legend class="field-label">Hangi kanallarda paylaşıyor?</legend>${checks('channels', d.options.channels, d.setup.channels)}</fieldset>
+      ${d.setup.channels.filter(k => k !== 'blog').length ? `<fieldset class="field"><legend class="field-label">Hesap adresleri (isteğe bağlı)</legend><div class="form-grid">${d.setup.channels.filter(k => k !== 'blog').map(k => `<div class="field"><label for="su-acc-${esc(k)}">${esc(d.options.channels[k])}</label><input class="input" id="su-acc-${esc(k)}" name="acc_${esc(k)}" maxlength="200" value="${esc((d.setup.accounts || {})[k] || '')}" placeholder="@kullaniciadi ya da profil bağlantısı"></div>`).join('')}</div><span class="hint">Yeni seçtiğin kanalın adres kutusu kaydettikten sonra açılır.</span></fieldset>` : ''}
       <fieldset class="field"><legend class="field-label">Ne tür içerikler üretiyor?</legend>${checks('contentKinds', d.options.contentKinds, d.setup.contentKinds)}</fieldset>
       <fieldset class="field" data-needs-visual><legend class="field-label">Markanın bir maskotu var mı?</legend>${yesNo('hasMascot', d.setup.hasMascot, 'Evet, maskot var', 'Hayır')}</fieldset>
       <fieldset class="field"><legend class="field-label">Müşterinin geldiği bir mekân var mı? (dükkân, kafe, klinik…)</legend>${yesNo('hasPlace', d.setup.hasPlace, 'Evet', 'Hayır, çevrim içi')}</fieldset></div>`;
@@ -443,7 +444,7 @@ function readStep(id, form) {
   const all = n => fd.getAll(n).map(String);
   const one = n => (fd.has(n) ? String(fd.get(n)) : undefined);
   const out = {};
-  if (id === 'yapi') { const mh = form.querySelector('[data-needs-visual]'); return { channels: all('channels'), contentKinds: all('contentKinds'), hasMascot: mh && mh.hidden ? null : one('hasMascot') === 'true', hasPlace: one('hasPlace') === 'true' }; }
+  if (id === 'yapi') { const mh = form.querySelector('[data-needs-visual]'); return { accounts: Object.fromEntries([...fd.entries()].filter(([k, v]) => k.startsWith('acc_') && String(v).trim()).map(([k, v]) => [k.slice(4), String(v).trim()])), channels: all('channels'), contentKinds: all('contentKinds'), hasMascot: mh && mh.hidden ? null : one('hasMascot') === 'true', hasPlace: one('hasPlace') === 'true' }; }
   if (id === 'gorsel') {
     out.primary = one('primary').trim();
     out.secondary = one('secondary').split(/[\s,]+/).filter(Boolean);

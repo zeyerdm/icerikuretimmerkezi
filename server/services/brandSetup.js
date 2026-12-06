@@ -35,6 +35,8 @@ export const STEPS = [
 ];
 const STEP = Object.fromEntries(STEPS.map(s => [s.id, s]));
 
+// Hesap adresleri: yalnız bilinen kanallar, kısa metin (kullanıcı adı ya da bağlantı)
+export const cleanAccounts = v => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([k, x]) => CHANNELS[k] && String(x || '').trim()).map(([k, x]) => [k, String(x).trim().slice(0, 200)]));
 const pickKeys = (v, dict) => [...new Set((Array.isArray(v) ? v : []).map(String).filter(k => dict[k]))];
 const bool = v => v === true || v === 'true' || v === 'on' || v === 1;
 const lines = v => (Array.isArray(v) ? v : String(v || '').split('\n')).map(x => String(x).trim()).filter(Boolean);
@@ -42,7 +44,7 @@ const lines = v => (Array.isArray(v) ? v : String(v || '').split('\n')).map(x =>
 export function createBrandSetupService({ db, brands, memory, identity, characterBook, assets, reels = null }) {
   // Maskot cevabının tek doğrusu prompt kimliğidir (Maskot sekmesinden kapatılırsa kurulum da "yok" görür)
   const read = id => {
-    const s = Object.assign({ channels: [], contentKinds: [], hasMascot: null, hasPlace: null, done: [] },
+    const s = Object.assign({ channels: [], contentKinds: [], hasMascot: null, hasPlace: null, done: [], accounts: {} },
       parseJson((db.prepare('SELECT setup FROM brands WHERE id = ?').get(id) || {}).setup, {}) || {});
     s.hasMascot = identity.get(id).hasMascot ? true : (s.hasMascot == null ? null : false);
     return s;
@@ -125,6 +127,7 @@ export function createBrandSetupService({ db, brands, memory, identity, characte
           // Gönderilmeyen (null) cevap önceki hâlinde kalır: bir soruyu cevaplamak öbürünü cevaplamış saymaz
           if (body.hasMascot != null) setup.hasMascot = bool(body.hasMascot);
           if (body.hasPlace != null) setup.hasPlace = bool(body.hasPlace);
+          if (body.accounts && typeof body.accounts === 'object') setup.accounts = cleanAccounts(body.accounts);
           // Maskot cevabı prompt kimliğiyle aynı kalsın (tek doğru)
           if (Boolean(identity.get(b.id).hasMascot) !== setup.hasMascot) mergeIdentity(b.id, { hasMascot: setup.hasMascot });
           // Artık geçerli olmayan adımlar tamamlanmış sayılmaz

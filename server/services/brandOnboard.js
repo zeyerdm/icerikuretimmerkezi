@@ -51,6 +51,10 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
     add('description', !b.description, { type: 'text', label: 'Marka ne yapıyor, neyi farklı yapıyor? (bir iki cümle)', long: true });
     add('channels', !s.channels.length, { type: 'many', label: 'Hangi kanallarda paylaşıyorsun?', options: Object.values(setup.channels), values: Object.keys(setup.channels) });
     add('contentKinds', !s.contentKinds.length, { type: 'many', label: 'Ne tür içerikler üreteceğiz?', options: Object.values(setup.contentKinds), values: Object.keys(setup.contentKinds) });
+    // Var olan hesaplar ve önceki paylaşımlar: dil ve konular bunlardan öğrenilir (blog adresi web sitesidir, ayrıca sorulmaz)
+    const accFields = s.channels.filter(k => k !== 'blog').map(k => ({ key: k, label: setup.channels[k] }));
+    add('accounts', accFields.length && !Object.keys(s.accounts || {}).length, { type: 'accounts', label: 'Bu kanallardaki hesap adreslerin neler?', fields: accFields, optional: true });
+    add('samples', !st.samples, { type: 'text', long: true, optional: true, label: 'Daha önce paylaştığın birkaç gönderinin metnini ya da bağlantısını yapıştır (paylaşımlar arasına boş satır bırak). Dilini ve konularını bunlardan öğrenirim.' });
     add('logo', !counts.logo, { type: 'upload', label: 'Logon var mı? Varsa buraya at.', category: 'logo' });
     add('colors', !b.colors.primary, { type: 'color', label: 'Markanın ana rengi ne?' });
     add('hasMascot', visual && !counts.mascot && idt.hasMascot === undefined && s.hasMascot == null, { type: 'yesno', label: 'Markanın bir maskotu var mı?', yes: 'Evet, var', no: 'Hayır' });
@@ -73,6 +77,9 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
     if (key === 'sector') brands.update(b.id, { sector: String(value || '').slice(0, 120) });
     else if (key === 'description') brands.update(b.id, { description: String(value || '').slice(0, 1500) });
     else if (key === 'audience' || key === 'goals' || key === 'character' || key === 'tone') brands.update(b.id, { [key]: join(value).slice(0, 1000) });
+    else if (key === 'accounts') {
+      setup.save(b.id, 'yapi', { channels: s.channels, contentKinds: s.contentKinds, hasMascot: s.hasMascot, hasPlace: s.hasPlace, accounts: Object.assign({}, s.accounts, value && typeof value === 'object' ? value : {}) });
+    } else if (key === 'samples') { /* metin answer() içinde kurulum durumuna yazılır; arka planda okunur */ }
     else if (key === 'colors') {
       const v = list(value).filter(c => HEX.test(c)).map(c => c.toLowerCase());
       if (!v.length) throw badRequest('Renk #RRGGBB biçiminde olmalı.');
@@ -141,6 +148,72 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
     return { facts, ideas: added };
   }
 
+  // Önceki paylaşımlardan öğrenme: metinler olduğu gibi, bağlantılar okunabiliyorsa okunarak incelenir.
+  // Instagram ve LinkedIn çoğu gönderiyi giriş yapmadan göstermez: okunamayan bağlantı açıkça not edilir, uydurulmaz.
+  async function learnFromSamples(brandId, raw, modelRef) {
+    const b = brands.get(brandId);
+    const notes = [];
+    const urlRe = /https?:\/\/[^\s<>"']+/gi;
+    const urls = [...new Set(String(raw).match(urlRe) || [])].slice(0, 6);
+    let body = String(raw).replace(urlRe, ' ').trim();
+    const WALL = /log in|sign in|sign up|giriş yap|oturum aç|kaydol|join linkedin|linkedin'e katıl/i;
+    let unread = 0;
+    for (const u of urls) {
+      try {
+        if (!siteReader) throw new Error('kapalı');
+        const p = await siteReader.readArticle(u);
+        const t = String(p.text || '').trim();
+        if (t.length < 80 || (WALL.test(t) && t.length < 600)) throw new Error('giriş istiyor');
+        body += `\n\n[${p.url}]\n${t.slice(0, 2500)}`;
+      } catch { unread++; }
+    }
+    if (unread) notes.push(`${unread} bağlantı okunamadı (Instagram ve LinkedIn gönderileri çoğu zaman giriş yapmadan açılmıyor). O gönderilerin metnini yapıştırırsan dilini, ekran görüntüsünü tasarım referansı olarak atarsan şablonunu çıkarırım.`);
+    body = body.trim().slice(0, 14000);
+    if (body.length < 60) return { notes, fact: false, tone: false, ideas: 0 };
+    const s = setup.status(b.id).setup;
+    const existing = ideas.list(b.id).map(i => i.title).slice(0, 60);
+    const prompt = [
+      'ÖNCEKİ PAYLAŞIMLARDAN DİL VE İÇERİK ANALİZİ',
+      `Aşağıda "${b.name}" markasının daha önce yayınladığı sosyal medya paylaşımlarının metinleri var.`,
+      '1) tone: Markanın yazım dilini iki üç cümleyle tarif et (hitap biçimi, cümle uzunluğu, resmî/samimi, emoji ve noktalama alışkanlığı). Yalnız metinlerde GÖRDÜĞÜNÜ yaz.',
+      '2) structure: Paylaşımların tipik kuruluşu (nasıl başlıyor, gövde nasıl ilerliyor, nasıl bitiyor, harekete çağrı var mı). İki üç cümle.',
+      '3) phrases: Tekrar eden, markaya özgü ifadeler ve hitaplar (en çok 8; metinlerde geçenler).',
+      '4) hashtags: Kullanılan hashtagler (en çok 10; metinlerde geçenler, yoksa boş).',
+      '5) themes: İşlenen ana konular (en çok 6).',
+      '6) ideas: Aynı dil ve konu çizgisinde, öncekileri TEKRAR ETMEYEN 8 yeni içerik fikri.',
+      `   Türler: ${Object.entries(IDEA_FORMATS).map(([k, v]) => `${k} (${v})`).join(', ')}${s.contentKinds.length ? ` (marka şu içerikleri üretiyor: ${s.contentKinds.join(', ')})` : ''}.`,
+      `   Kategoriler: ${Object.entries(IDEA_CATEGORIES).map(([k, v]) => `${k} (${v})`).join(', ')}.`,
+      existing.length ? `Havuzda zaten olanları tekrar etme:\n${existing.map(t => `- ${t}`).join('\n')}` : '',
+      'Türkçe yaz. Metinlerde olmayan bilgi uydurma.', '', `PAYLAŞIMLAR:\n"""\n${body}\n"""`, '',
+      'Sadece şu JSON biçiminde yanıt ver:',
+      JSON.stringify({ tone: '', structure: '', phrases: [''], hashtags: [''], themes: [''], ideas: [{ title: '', description: 'Bir iki cümle: ne anlatılacak, nasıl', format: 'post', category: 'egitici' }] })
+    ].filter(x => x !== '').join('\n');
+    const r = await ai.run({ task: 'fikir', brandId: b.id, prompt, json: true, modelRef, temperature: 0.5 });
+    const o = r.output || {};
+    const arr = (v, n) => (Array.isArray(v) ? v : []).map(x => String(x || '').trim()).filter(Boolean).slice(0, n);
+    const tone = String(o.tone || '').trim();
+    const structure = String(o.structure || '').trim();
+    const content = [tone && `Dil: ${tone}`, structure && `Kuruluş: ${structure}`, arr(o.phrases, 8).length && `Sık kullanılan ifadeler: ${arr(o.phrases, 8).join('; ')}`,
+      arr(o.hashtags, 10).length && `Hashtagler: ${arr(o.hashtags, 10).join(' ')}`, arr(o.themes, 6).length && `Konular: ${arr(o.themes, 6).join(', ')}`].filter(Boolean).join('\n').slice(0, 2000);
+    let fact = false; let toneSet = false; let added = 0;
+    if (content) {
+      const title = 'Paylaşım dili (önceki paylaşımlardan)';
+      const old = memory.get(b.id).facts.find(f => f.title === title);
+      try { if (old) memory.updateFact(b.id, old.id, { content, status: old.status }); else memory.addFact(b.id, { category: 'diger', title, content }, 'ai'); fact = true; } catch { /* kart sınırı */ }
+    }
+    if (tone && !brands.get(b.id).tone) { brands.update(b.id, { tone: tone.slice(0, 1000) }); toneSet = true; }
+    for (const it of (Array.isArray(o.ideas) ? o.ideas : []).slice(0, 10)) {
+      const title = polish(String((it && it.title) || '')).slice(0, 200);
+      if (!title) continue;
+      try {
+        const idea = ideas.create(b.id, { title, description: String((it && it.description) || '').slice(0, 2000), category: IDEA_CATEGORIES[it.category] ? it.category : 'bilgilendirici', format: IDEA_FORMATS[it.format] ? it.format : guessFormat(title) }, 'ai');
+        if (idea.similarTo) { try { ideas.remove(b.id, idea.id); } catch { /* yoksa geç */ } continue; }
+        added++;
+      } catch { /* geçersiz fikir atlanır */ }
+    }
+    return { notes, fact, tone: toneSet, ideas: added };
+  }
+
   // Arka plan işi: her adım kendi sınırıyla, biri takılsa da öbürleri sürer; sonuçlar adım adım kaydedilir
   async function enrich(brandId, modelRef) {
     const push = (kind, msg) => { try { const st = readState(brandId); if (!st.ai) return; st.ai[kind].push(msg); writeState(brandId, st); } catch { /* marka silinmiş olabilir */ } };
@@ -180,6 +253,16 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
           try { const r = await withLimit(ideas.similar(brandId, seed.id, { count: 3, modelRef }), 'Fikir üretimi'); if (r.ideas.length) push('found', `"${seed.title}" fikrinin ${r.ideas.length} benzeri havuza eklendi`); } catch (err) { push('notes', `Fikir üretilemedi: ${err.message}`); break; }
         }
       })());
+      // Önceki paylaşımlar: dil, kalıplar ve konular çıkarılır; bağlantılar okunabiliyorsa okunur
+      if (st0.samples && !st0.samplesDone) {
+        jobs.push(withLimit(learnFromSamples(brandId, st0.samples, modelRef), 'Paylaşım analizi').then(r => {
+          for (const n of r.notes) push('notes', n);
+          if (r.fact) push('found', 'Önceki paylaşımlarından yazım dilin çıkarıldı; onayın bekleniyor (Ses ve hafıza → Onay bekleyenler)');
+          if (r.tone) push('found', 'İletişim dili önceki paylaşımlarına göre dolduruldu');
+          if (r.ideas) push('found', `Önceki paylaşımlarına benzer ${r.ideas} içerik fikri havuza eklendi`);
+          const stS = readState(brandId); stS.samplesDone = true; writeState(brandId, stS);
+        }).catch(err => push('notes', `Paylaşımlar incelenemedi: ${err.message}`)));
+      }
       // Bütün referanslar birlikte incelenir: kapak, ara ve kapanış slaytlı tek şablon
       const refs = (st0.references || []).filter(id => assets.list(brandId).some(a => a.id === id)).slice(0, 6);
       const ref = refs[0];
@@ -286,6 +369,7 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
       const b = brands.get(brandId);
       const st = readState(b.id);
       if (!skip) applyAnswer(b, String(key), value);
+      if (!skip && String(key) === 'samples' && String(value || '').trim()) { st.samples = String(value).trim().slice(0, 12000); st.samplesDone = false; }
       const list2 = skip ? 'skipped' : 'answered';
       st[list2] = [...new Set([...st[list2], String(key)])];
       writeState(b.id, st);

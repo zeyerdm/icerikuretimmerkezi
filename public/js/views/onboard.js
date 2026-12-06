@@ -101,7 +101,7 @@ export async function renderOnboard(view, brand = null) {
 
   // 2) Elindekileri at
   function dropPhase() {
-    bot(`<b>${esc(brand.name)}</b> için elinde ne varsa buraya at; hepsini birlikte atabilirsin:<ul class="ob-list"><li>logo</li><li>maskot görselleri</li><li>renk paleti ya da marka kılavuzu</li><li>beğendiğin tasarımlar (referans)</li><li>ürün ve marka görselleri</li><li>web sitesi ya da biyografi metni</li><li>içerik fikirlerin</li></ul>Ne olduğunu ben tahmin ederim, yanlışsa değiştirirsin. Hiçbiri yoksa "Hiçbir şey yok, sorularla devam" de.`);
+    bot(`<b>${esc(brand.name)}</b> için elinde ne varsa buraya at; hepsini birlikte atabilirsin:<ul class="ob-list"><li>logo</li><li>maskot görselleri</li><li>renk paleti ya da marka kılavuzu</li><li>kendi paylaşımlarının ekran görüntüleri ya da beğendiğin tasarımlar (referans: bunlardan düzenlenebilir şablon çıkarırım)</li><li>ürün ve marka görselleri</li><li>web sitesi ya da biyografi metni</li><li>içerik fikirlerin</li></ul>Ne olduğunu ben tahmin ederim, yanlışsa değiştirirsin. Hiçbiri yoksa "Hiçbir şey yok, sorularla devam" de.`);
     const files = [];
     input.innerHTML = `<div class="stack-sm">
       <div class="ob-row"><label class="btn">${icon('upload')}Logonu seç<input type="file" class="sr-only" id="ob-logo" accept="image/png,image/jpeg,image/webp,image/gif"></label><span class="small muted" id="ob-logo-hint">Logonu buradan seçersen bir daha sormam; marka renklerini de logodan öneririm.</span></div>
@@ -198,6 +198,7 @@ export async function renderOnboard(view, brand = null) {
     if (q.type === 'one' || q.type === 'many') body = `${chips(q.type === 'many')}${other}<div class="ob-row mt-2">${skip}<span class="spacer"></span><button class="btn btn-primary" type="submit">Tamam</button></div>`;
     else if (q.type === 'text') body = `${q.long ? '<textarea class="textarea" name="text" rows="3" maxlength="6000"></textarea>' : '<input class="input" name="text" maxlength="300">'}<div class="ob-row mt-2">${skip}<span class="spacer"></span><button class="btn btn-primary" type="submit">Gönder</button></div>`;
     else if (q.type === 'color') body = `${sug.length ? `<div class="swatch-row" id="ob-sug">${sug.map((c, i) => `<button type="button" class="swatch-btn ${i ? '' : 'on'}" data-sug="${esc(c)}" style="background:${esc(c)}" aria-label="Ana renk yap: ${esc(c)}" title="${esc(c)}"></button>`).join('')}<span class="small muted">Ana renk yapmak istediğine bas; diğerleri yardımcı renk olur. İstersen elle de değiştirebilirsin.</span></div>` : ''}<div class="ob-row"><input type="color" name="pick" value="${esc(sug[0] || '#5b55e6')}" aria-label="Renk seç"><input class="input w-auto" name="hex" value="${esc(sug[0] || '#5b55e6')}" maxlength="7" aria-label="HEX"><input class="input grow" name="more" value="${esc(sug.slice(1).join(', '))}" placeholder="Diğer renkler (isteğe bağlı): #ffffff, #1b1f3b" aria-label="Diğer renkler"></div><div class="ob-row mt-2">${skip}<span class="spacer"></span><button class="btn btn-primary" type="submit">Tamam</button></div>`;
+    else if (q.type === 'accounts') body = `<div class="form-grid">${(q.fields || []).map(f => `<div class="field"><label for="ob-acc-${esc(f.key)}">${esc(f.label)}</label><input class="input" id="ob-acc-${esc(f.key)}" name="acc_${esc(f.key)}" maxlength="200" placeholder="@kullaniciadi ya da profil bağlantısı"></div>`).join('')}</div><div class="ob-row mt-2">${skip}<span class="spacer"></span><button class="btn btn-primary" type="submit">Tamam</button></div>`;
     else if (q.type === 'yesno') body = `<div class="ob-row"><button type="button" class="btn btn-primary" data-yes>${esc(q.yes)}</button><button type="button" class="btn" data-no>${esc(q.no)}</button><span class="spacer"></span>${skip}</div>`;
     else if (q.type === 'upload') body = `<div class="ob-row"><label class="btn btn-primary">${icon('upload')}Görsel seç<input type="file" class="sr-only" name="file" ${q.multiple ? 'multiple' : ''} accept="image/png,image/jpeg,image/webp,image/gif"></label><span class="spacer"></span>${skip}</div>`;
     input.innerHTML = `<form id="ob-q" class="stack-sm">${body}</form>`;
@@ -242,6 +243,11 @@ export async function renderOnboard(view, brand = null) {
       e.preventDefault();
       const fd = new FormData(form);
       if (q.type === 'text') { const t = String(fd.get('text') || '').trim(); if (!t && !q.optional) return toast('Bir şey yaz ya da Geç\'e bas.', 'error'); return submit(t, t || '—', e.submitter); }
+      if (q.type === 'accounts') {
+        const acc = Object.fromEntries((q.fields || []).map(f => [f.key, String(fd.get('acc_' + f.key) || '').trim()]).filter(([, v]) => v));
+        if (!Object.keys(acc).length) return toast('En az bir hesap yaz ya da Geç düğmesine bas.', 'error');
+        return submit(acc, (q.fields || []).filter(f => acc[f.key]).map(f => `${f.label}: ${acc[f.key]}`).join(' · '), e.submitter);
+      }
       if (q.type === 'color') { const list = [fd.get('hex'), ...String(fd.get('more') || '').split(/[\s,]+/)].filter(c => /^#[0-9a-f]{6}$/i.test(c)); return submit(list, list.join(', '), e.submitter); }
       const picked = fd.getAll('opt').map(String);
       const otherV = String(fd.get('other') || '').split(',').map(x => x.trim()).filter(Boolean);
