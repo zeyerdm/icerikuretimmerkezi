@@ -2720,19 +2720,21 @@ async function renderEditor(view, brand, id, models) {
     if (pool.length) photoPhs().forEach((ph, i) => { fillPh(ph.sl, ph, pool[i % pool.length]); nImg++; });
     const emptyPh = pool.length ? 0 : photoPhs().length;
     if (nLogo || nImg) { setSelected(null); markDirty(); drawList(); redraw(); }
-    let nText = 0;
+    // Metinler: markanın kimliği, bilgi kartları ve eklenen web sitesi / kaynaklarından yazılır ve doğrudan uygulanır
+    let nText = 0; let srcNote = '';
     if (aiReady) {
       const texts = aiTexts('all', 'serbest');
       if (texts.length) {
         try {
-          const instruction = `Bu tasarımdaki örnek metinleri ${brand.name} markası için paylaşıma hazır hale getir: markanın alanına${brand.sector ? ' (' + brand.sector + ')' : ''}, ürün ve hizmetlerine, hedef kitlesine ve diline uygun yaz. Her metnin uzunluğunu ve satır yapısını yaklaşık koru; sayfa numarası gibi kısa etiketlere dokunma.`.slice(0, 400);
-          const r = await busy(btn, () => api.postAiEdit(brand.id, { command: 'serbest', instruction, texts, topic: [brand.name, brand.sector].filter(Boolean).join(' — '), kind: post.kind, modelRef: ($('#pw-model') || {}).value || null }));
-          if (r.changes.length) { aiPending = r.changes; nText = r.changes.length; drawAiResult('Marka için önerilen metinler; beğendiklerini işaretleyip uygula.'); const host = $('#ai-result'); if (host) host.scrollIntoView({ block: 'nearest' }); }
-        } catch (err) { toast(err.message, 'error'); }
+          const r = await busyTimer(btn, () => api.postBrandFill(brand.id, { texts, modelRef: ($('#pw-model') || {}).value || null }));
+          if (r.changes.length) { applyAi(r.changes); nText = r.changes.length; drawList(); }
+          if (!r.usedSources) srcNote = 'Markada okunmuş web sitesi ya da kaynak içeriği bulunamadı; yalnız marka kimliği kullanıldı.';
+          if (r.failedParts) srcNote += ' Bazı sayfalar yazılamadı; yeniden dene.';
+        } catch (err) { toast(err.message, 'error', 6000); }
       }
     }
-    const parts = [nLogo ? `logo ${nLogo} yere kondu` : '', nImg ? `${nImg} görsel alanı doldu` : '', nText ? `${nText} metin önerisi aşağıda` : ''].filter(Boolean);
-    const notes = [!logo ? 'Markada logo yok (Kütüphane → Logo).' : '', emptyPh ? `${emptyPh} görsel alanı boş kaldı; Stok'tan ya da Yüklemeler'den sürükle.` : '', !aiReady ? 'Metinler için AI bağlı değil.' : ''].filter(Boolean);
+    const parts = [nLogo ? `logo ${nLogo} yere kondu` : '', nImg ? `${nImg} görsel alanı doldu` : '', nText ? `${nText} metin marka için yeniden yazıldı (geri almak için Ctrl+Z)` : ''].filter(Boolean);
+    const notes = [!logo ? 'Markada logo yok (Kütüphane → Logo).' : '', emptyPh ? `${emptyPh} görsel alanı boş kaldı; Stok'tan ya da Yüklemeler'den sürükle.` : '', !aiReady ? 'Metinler için AI bağlı değil.' : '', aiReady && !nText ? 'Metinler değişmedi.' : '', srcNote].filter(Boolean);
     toast((parts.length ? 'Markaya göre dolduruldu: ' + parts.join(', ') + '. ' : 'Doldurulacak bir şey bulunamadı. ') + notes.join(' '), parts.length ? 'success' : 'info', 7000);
   }
 

@@ -182,6 +182,7 @@ export const api = {
   deleteSource: (id, sid) => request('DELETE', `${b(id)}/sources/${sid}`),
   archivePost: (id, pid, archived) => request('PUT', `${b(id)}/posts/${pid}/archive`, { archived }),
   setTextPools: (id, body) => request('PUT', `${b(id)}/text-pools`, body),
+  postBrandFill: (id, body) => request('POST', `${b(id)}/posts/brand-fill`, body),
   postAiEdit: (id, body) => request('POST', `${b(id)}/posts/ai-edit`, body),
   // Global öğe kütüphanesi (yönetim paneli)
   stockStatus: () => request('GET', '/api/stock'),

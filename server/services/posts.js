@@ -908,6 +908,36 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
       return { changes, note: polish(out.note).slice(0, 200), ai: meta(r) };
     },
 
+    // Markaya göre doldur: şablondaki örnek metinler markanın kendi bilgileriyle (kimlik, onaylı bilgi kartları, eklenen web
+    // sitesi ve kaynaklar) yeniden yazılır. Bilgide olmayan sayı, fiyat, tarih, iddia yazılmaz. Metinler sayfa sayfa,
+    // küçük parçalar hâlinde gönderilir (uzun tek yanıtın yarıda kesilip boş dönmemesi için).
+    async brandFill(brandId, { texts = [], modelRef = null } = {}) {
+      const b = brands.get(brandId);
+      const list = (Array.isArray(texts) ? texts : []).slice(0, 200).map(t => ({ id: String(t && t.id || '').slice(0, 40), role: String(t && (t.field || t.role) || 'text').slice(0, 30), text: String(t && t.text || '').slice(0, 1000), max: Math.max(4, Math.min(1000, Number(t && t.max) || 300)), slide: Number(t && t.slide) || 0 })).filter(t => t.id && t.text.trim());
+      if (!list.length) throw badRequest('Değiştirilecek metin yok.');
+      let src = '';
+      try { const res = await sources.research(b.id, `${b.name} ${b.sector || ''}`.trim(), { maxPages: 3 }); src = (res && res.text) || ''; } catch { /* kaynak okunamazsa kayıtlı özetlerle devam */ }
+      if (!src) src = sources.recentContext(b.id, b.sector || '', 10);
+      const mem = String(brands.memory(b.id, { task: 'tasarim' }) || '').slice(0, 5000);
+      const parts = [];
+      for (const s of [...new Set(list.map(t => t.slide))]) { const own = list.filter(t => t.slide === s); for (let i = 0; i < own.length; i += 24) parts.push(own.slice(i, i + 24)); }
+      const run = part => ai.run({ task: 'yazim', brandId: b.id, json: true, modelRef: modelRef || null, effort: 'low', temperature: 0.5, prompt: [
+        `Sen "${b.name}" markasının sosyal medya editörüsün. Aşağıda bir tasarım şablonunun ÖRNEK metinleri var (başka bir sektör için yazılmış olabilir). Hepsini bu marka için, paylaşıma hazır biçimde yeniden yaz.`,
+        `Marka bilgileri:\n${mem}`,
+        src ? `Markanın web sitesinden ve eklenen kaynaklardan notlar (bilgiyi buradan al):\n${String(src).slice(0, 6000)}` : '',
+        'Kurallar:\n1) Yalnızca yukarıdaki marka bilgilerinde ve kaynaklarda geçen bilgileri kullan. Orada olmayan sayı, fiyat, tarih, adres, telefon, ödül, müşteri sayısı ya da iddia UYDURMA; bilgi yoksa genel ama doğru bir ifade yaz.\n2) Her metnin şablondaki işlevini koru (başlık başlık kalsın, madde madde, düğme yazısı kısa) ve aynı sayfadaki metinler birbirini tamamlasın.\n3) Her metin kendi karakter sınırını (max) aşmasın; satır sayısını yaklaşık koru (satır sonu için \\n).\n4) "markan.com" gibi örnek adresleri markanın web sitesiyle değiştir (bilinmiyorsa dokunma). "01", "02", "Devamı", "Sonuç", "Kaydır", sayfa numarası gibi kısa etiketlere dokunma.\n5) Türkçe yaz, markanın iletişim diline uy, emoji ve hashtag ekleme. Örnek metin başka bir sektörü anlatıyorsa mutlaka değiştir.',
+        'Metinler (JSON):', JSON.stringify(part.map(t => ({ id: t.id, alan: t.role, max: t.max, metin: t.text }))),
+        'Yanıt yalnızca JSON: {"changes":[{"id":"...","text":"..."}]}'
+      ].filter(Boolean).join('\n\n') });
+      const results = await Promise.all(parts.map(p => run(p).then(r => ({ r }), err => ({ err }))));
+      const ok = results.filter(x => x.r);
+      if (!ok.length) throw results[0].err;
+      const byId = new Map(list.map(t => [t.id, t]));
+      const fit = (s, max) => { const v = polish(s); if (v.length <= max) return v; const cut = v.slice(0, max + 1); const i = cut.lastIndexOf(' '); return (i > max * 0.6 ? cut.slice(0, i) : v.slice(0, max)).replace(/[,;:\s]+$/, ''); };
+      const changes = ok.flatMap(x => (Array.isArray((x.r.output || {}).changes) ? x.r.output.changes : [])).map(c => { const t = byId.get(String(c && c.id)); if (!t) return null; const v = fit(c.text, t.max); return v && v !== t.text ? { id: t.id, before: t.text, text: v } : null; }).filter(Boolean);
+      return { changes, usedSources: Boolean(src), failedParts: results.length - ok.length, ai: meta(ok[0].r) };
+    },
+
     update(brandId, id, body = {}) {
       const b = brands.get(brandId);
       const p = row(b.id, id);
