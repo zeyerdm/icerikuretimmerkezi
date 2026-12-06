@@ -287,4 +287,65 @@ function gradient() {
   function B() { return NAVY; }
 }
 
-export const SERIES_TEMPLATES = [launchTrio(), blobArch(), singleLine(), bordoLaw(), lawPack(), campaign(), editorial(), boldYellow(), collage(), gradient()];
+// ---- Bağlı seriler: her kare tek başına okunur; profil ızgarasında yan yana gelince motif kareden kareye devam eder ----
+// 11) Kurdele (1×3, bağlı): kalın bir kurdele üç kareyi boydan boya dolaşır; ortadaki karede fotoğrafın üstünden geçer
+function ribbonTrio() {
+  const NAVY = '#12233f'; const GOLD = '#f2b63c'; const WHITE = '#ffffff'; const SOFT = '#c9d3e6';
+  const head = (t, x, y, w, size, extra = {}) => T('title', t, x, y, w, size, WHITE, 'Outfit', Object.assign({ weight: 800, lineHeight: 1.05, fontRole: 'heading' }, extra));
+  const body = (t, x, y, w, extra = {}) => T('body', t, x, y, w, 34, SOFT, 'Inter', Object.assign({ weight: 500, lineHeight: 1.45, fontRole: 'body' }, extra));
+  const tag = (k, t) => { const [x] = at(k); return [T('text', '{{BRAND}}', x + 90, 100, 600, 26, GOLD, 'Inter', { weight: 700, letterSpacing: 6, upper: true, fontRole: 'body', colorRole: 'secondary' }),
+    T('text', t, x + 590, 100, 400, 26, SOFT, 'Inter', { weight: 600, align: 'right', letterSpacing: 4, fontRole: 'body' })]; };
+  const ribbon = 'M -80 1060 C 380 720 700 1320 1080 1010 S 1700 520 2160 800 S 2900 1260 3320 700';
+  return tpl('hazir-seri-kurdele', 'Kurdele · 1×3 bağlı', 'S1x3', NAVY, [
+    PH(1180, 700, 520, 520, { circle: true }),
+    V(board([ribbon], 1350, { fill: false, sw: 64 }), 0, 0, 3240, 1350, GOLD, { fit: 'stretch', colorRole: 'secondary' }),
+    ...tag(1, '01 / 03'), head('Yeni bir\nhikâye başlıyor', 90, 220, 900, 88), body('Üç paylaşımda kim olduğumuzu ve\nsana ne sunduğumuzu anlatıyoruz.', 90, 470, 820),
+    ...tag(2, '02 / 03'), head('Neden biz?', 1170, 220, 900, 88), body('Özenle seçiyor, güvenle ulaştırıyoruz.', 1170, 350, 860),
+    ...tag(3, '03 / 03'), head('Şimdi\ntanışalım', 2250, 220, 900, 88), body('Sorun mu var? Bize yaz,\nhemen dönelim.', 2250, 470, 820),
+    R(2250, 620, 360, 80, GOLD, { radius: 40, colorRole: 'secondary' }), T('cta', 'Profili ziyaret et', 2250, 644, 360, 28, NAVY, 'Inter', { weight: 700, align: 'center', fontRole: 'body' })
+  ], 'primary');
+}
+
+// 12) Geçiş daireleri (1×3, bağlı): iki büyük daire kare sınırlarının tam üstünde durur; biri renk, biri fotoğraf.
+// Her karede yarım daire görünür, yan yana gelince tamamlanır
+function bridgeCircles() {
+  const CREAM = '#f4efe6'; const GREEN = '#3f5d3a'; const INK = '#1b1f3b'; const TAN = '#d9b98a';
+  const head = (t, x, y, w, size, extra = {}) => T('title', t, x, y, w, size, INK, 'Playfair Display', Object.assign({ weight: 700, lineHeight: 1.08, fontRole: 'heading' }, extra));
+  const body = (t, x, y, w, extra = {}) => T('body', t, x, y, w, 34, INK, 'Inter', Object.assign({ weight: 500, lineHeight: 1.45, fontRole: 'body' }, extra));
+  const brand = k => { const [x] = at(k); return T('text', '{{BRAND}}', x + 90, 1230, 600, 24, GREEN, 'Inter', { weight: 700, letterSpacing: 6, upper: true, fontRole: 'body', colorRole: 'primary' }); };
+  return tpl('hazir-seri-gecis-daireleri', 'Geçiş daireleri · 1×3 bağlı', 'S1x3', CREAM, [
+    C(-260, -260, 620, 620, TAN, { colorRole: 'secondary' }), C(2900, 950, 620, 620, TAN, { colorRole: 'secondary' }),
+    C(760, 640, 640, 640, GREEN, { colorRole: 'primary' }), PH(1820, 110, 680, 680, { circle: true }),
+    R(0, 1180, 3240, 3, GREEN, { colorRole: 'primary', opacity: 35 }),
+    head('Doğadan\nsofrana', 90, 400, 640, 92), body('Her ürün, özenle seçilip\nsana ulaşıyor.', 90, 650, 620), brand(1),
+    head('Kalite,\nher adımda', 1170, 180, 620, 80), body('Üretimden paketlemeye kadar\nher aşamayı biz takip ediyoruz.', 1480, 900, 600), brand(2),
+    head('Bugün\ndene', 2560, 220, 600, 92), body('İlk siparişine özel fırsatları\nprofilimizde bulabilirsin.', 2250, 860, 640), brand(3),
+    R(2250, 1040, 340, 80, GREEN, { radius: 40, colorRole: 'primary' }), T('cta', 'Hemen incele', 2250, 1064, 340, 28, '#ffffff', 'Inter', { weight: 700, align: 'center', fontRole: 'body' })
+  ], 'bg:0');
+}
+
+// 13) Ortak başlık (2×3, bağlı): üst sırada tek fotoğraf üç kareye yayılır, dev başlık kare başına bir kelimeyle okunur; alt sırada üç bilgi karesini
+// dalgalı bir çizgi birbirine bağlar. Her karenin kendi küçük başlığı vardır
+function sharedHeadline() {
+  const NAVY = '#14213d'; const SKY = '#8ecae6'; const WHITE = '#ffffff'; const SOFT = '#cfd8ea';
+  const head = (t, x, y, w, size, extra = {}) => T('title', t, x, y, w, size, WHITE, 'Outfit', Object.assign({ weight: 800, lineHeight: 1.05, fontRole: 'heading' }, extra));
+  const body = (t, x, y, w, extra = {}) => T('body', t, x, y, w, 34, SOFT, 'Inter', Object.assign({ weight: 500, lineHeight: 1.45, fontRole: 'body' }, extra));
+  const cap = (k, t) => { const [x, y] = at(k); return [R(x + 90, y + 1150, 60, 4, SKY, { colorRole: 'secondary' }), T('text', t, x + 90, y + 1180, 900, 34, WHITE, 'Inter', { weight: 700, fontRole: 'body' })]; };
+  const card = (k, n, t, d) => { const [x, y] = at(k); return [
+    T('text', n, x + 90, y + 150, 400, 150, SKY, 'Outfit', { weight: 800, fontRole: 'heading', colorRole: 'secondary' }),
+    head(t, x + 90, y + 350, 900, 76), body(d, x + 90, y + 560, 860),
+    T('text', '{{BRAND}}', x + 90, y + 1230, 600, 24, SOFT, 'Inter', { weight: 700, letterSpacing: 6, upper: true, fontRole: 'body' })]; };
+  const wave = 'M -60 2250 C 300 2080 700 2420 1080 2250 S 1800 2080 2160 2250 S 2900 2420 3300 2250';
+  return tpl('hazir-seri-ortak-baslik', 'Ortak başlık · 2×3 bağlı', 'S2x3', NAVY, [
+    PH(0, 0, 3240, 1350, { radius: 0 }), R(0, 0, 3240, 1350, NAVY, { opacity: 55, colorRole: 'primary' }),
+    // Dev başlık kare başına bir kelime: tek karede de okunur, yan yana gelince cümle olur (yazı genişliği sınırı 2000)
+    head('BİZİ', 0, 470, 1080, 230, { align: 'center', letterSpacing: 16 }), head('YAKINDAN', 1080, 500, 1080, 170, { align: 'center', letterSpacing: 10 }), head('TANIYIN', 2160, 500, 1080, 180, { align: 'center', letterSpacing: 12 }),
+    ...cap(1, 'Ekibimiz'), ...cap(2, 'Hikâyemiz'), ...cap(3, 'Değerlerimiz'),
+    V(board([wave], 2700, { fill: false, sw: 10 }), 0, 0, 3240, 2700, SKY, { fit: 'stretch', colorRole: 'secondary' }),
+    ...card(4, '01', 'Özenle\nseçiyoruz', 'Her ürün, işini bilen ellerden\ngeçerek sana ulaşıyor.'),
+    ...card(5, '02', 'Güvenle\nulaştırıyoruz', 'Siparişin kapına gelene kadar\nher adımı takip ediyoruz.'),
+    ...card(6, '03', 'Her zaman\nyanındayız', 'Sorularını yaz; aynı gün\niçinde yanıtlıyoruz.')
+  ], 'primary');
+}
+
+export const SERIES_TEMPLATES = [ribbonTrio(), bridgeCircles(), sharedHeadline(), launchTrio(), blobArch(), singleLine(), bordoLaw(), lawPack(), campaign(), editorial(), boldYellow(), collage(), gradient()];
