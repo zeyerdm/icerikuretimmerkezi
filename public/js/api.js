@@ -190,6 +190,8 @@ export const api = {
   stockClearKey: provider => request('DELETE', `/api/stock/keys/${provider}`),
   stockPhotos: (q, page = 1) => request('GET', `/api/stock/photos?q=${encodeURIComponent(q)}&page=${page}`),
   stockIcons: q => request('GET', `/api/stock/icons?q=${encodeURIComponent(q)}`),
+  siteImages: (id, url) => request('GET', `${b(id)}/site-images${url ? '?url=' + encodeURIComponent(url) : ''}`),
+  importSiteImages: (id, keys) => request('POST', `${b(id)}/site-images`, { keys }),
   stockSuggest: (id, ai = false) => request('GET', `${b(id)}/stock/suggest${ai ? '?ai=1' : ''}`),
   stockImportPhoto: (id, provider, pid) => request('POST', `${b(id)}/stock/photos`, { provider, id: pid }),
   stockImportIcon: iid => request('POST', '/api/stock/icons', { id: iid }),

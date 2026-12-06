@@ -100,7 +100,8 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
     const files = { logo: pick('logo'), mascot: pick('mascot'), sticker: pick('sticker'), image: null };
     // Fotoğraf alanları markanın stoktan indirdiği görsellerle dolar ("stok" etiketli; markanın konusuna göre aranmış).
     // Her alana sıradaki fotoğraf gelir; hiç stok görsel yoksa "Görsel alanı" yer tutucusu kalır.
-    const stockPool = assets.list(b.id, 'brand_image').filter(a => (a.tags || []).includes('stok')).slice(0, 12);
+    const own = assets.list(b.id, 'brand_image');
+    const stockPool = [...own.filter(a => (a.tags || []).includes('site')), ...own.filter(a => (a.tags || []).includes('stok'))].slice(0, 12);
     let stockAt = 0;
     const slides = tpl.slides.map(s => {
       const bg = s.bgRole ? roleColor(b, s.bgRole, s.bg) : s.bg;

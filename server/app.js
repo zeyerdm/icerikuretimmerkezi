@@ -1049,6 +1049,32 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     res.send(f.buffer);
   }));
   api.post('/stock/icons', route(async (req, res) => res.status(201).json({ element: await stock.importIcon(String((req.body || {}).id || '')) })));
+  // Web sitesinden görsel çekme: sitedeki görseller listelenir (küçük resimler sunucu üzerinden), seçilenler kütüphaneye iner.
+  // Yalnız son taramada bulunan adresler indirilir (sunucu açık vekil olmaz).
+  const siteScans = new Map(); // markaId → görsel adresleri
+  api.get('/brands/:brandId/site-images', route(async (req, res) => {
+    const r = await siteReader.images(String(req.query.url || req.brand.website || ''));
+    siteScans.set(req.brand.id, r.items.map(x => x.url)); if (siteScans.size > 50) siteScans.delete(siteScans.keys().next().value);
+    res.json({ url: r.url, pages: r.pages, items: r.items.map((x, i) => ({ key: i, alt: x.alt, thumb: `/api/brands/${req.brand.id}/site-images/${i}` })) });
+  }));
+  api.get('/brands/:brandId/site-images/:key', route(async (req, res) => {
+    const u = (siteScans.get(req.brand.id) || [])[Number(req.params.key)];
+    if (!u) return res.status(404).end();
+    const f = await siteReader.fetchImage(u);
+    res.set('Content-Type', f.mime); res.set('Cache-Control', 'private, max-age=600'); res.set('X-Content-Type-Options', 'nosniff'); res.send(f.buffer);
+  }));
+  api.post('/brands/:brandId/site-images', route(async (req, res) => {
+    const list = siteScans.get(req.brand.id) || [];
+    const keys = (Array.isArray((req.body || {}).keys) ? req.body.keys : []).map(Number).filter(k => list[k]).slice(0, 30);
+    if (!keys.length) throw badRequest('Önce eklenecek görselleri seç (liste eskidiyse siteyi yeniden tara).');
+    const out = []; const errors = [];
+    for (const k of keys) {
+      try { const f = await siteReader.fetchImage(list[k], MAX_ASSET_BYTES); out.push(assets.create(req.brand.id, { buffer: f.buffer, category: 'brand_image', label: `Site: ${decodeURIComponent(new URL(list[k]).pathname.split('/').pop() || 'görsel').replace(/\.[a-z0-9]+$/i, '')}`.slice(0, 80), tags: 'site' })); } catch (err) { errors.push(err.message); }
+    }
+    if (!out.length) throw badRequest(errors[0] || 'Görseller indirilemedi.');
+    brands.logActivity(req.brand.id, 'asset.uploaded', `Web sitesinden ${out.length} görsel eklendi`);
+    res.status(201).json({ assets: out, failed: errors.length });
+  }));
   // Markaya göre stok arama önerileri: hazır sözlükten hemen; ?ai=1 ile marka kimliğine bakan yapay zekâ önerileri
   api.get('/brands/:brandId/stock/suggest', route(async (req, res) => {
     const base = stockSuggest(req.brand);

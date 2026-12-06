@@ -88,7 +88,67 @@ export function createSiteReader({ fetchImpl = fetch, lookup = (h) => dns.lookup
     throw badRequest('Site çok fazla yönlendirme yaptı.');
   }
 
+  // Görsel indirme: adres her yönlendirmede denetlenir; yalnız JPEG / PNG / WebP, boyut sınırlı
+  async function fetchImage(raw, max = 10 * 1024 * 1024) {
+    let url = raw instanceof URL ? raw : new URL(String(raw));
+    for (let hop = 0; hop < 4; hop++) {
+      await checkHost(url);
+      let res;
+      try { res = await fetchImpl(url.href, { redirect: 'manual', signal: AbortSignal.timeout(PAGE_TIMEOUT_MS), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KreatifhaneBot/1.0)', Accept: 'image/webp,image/png,image/jpeg' } }); } catch { throw badRequest('Görsel indirilemedi.'); }
+      if (res.status >= 300 && res.status < 400 && res.headers.get('location')) { url = new URL(res.headers.get('location'), url); continue; }
+      if (!res.ok) throw badRequest(`Site görseli vermedi (${res.status}).`);
+      const mime = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!/^image\/(jpeg|png|webp)$/.test(mime)) throw badRequest('Bu dosya desteklenen bir görsel değil.');
+      const chunks = []; let size = 0;
+      for await (const c of res.body) { size += c.length; if (size > max) throw badRequest('Görsel çok büyük.'); chunks.push(Buffer.from(c)); }
+      return { buffer: Buffer.concat(chunks), mime };
+    }
+    throw badRequest('Site çok fazla yönlendirme yaptı.');
+  }
+
   return {
+    fetchImage,
+    // Sitenin görselleri: ana sayfa ve önemli alt sayfalardaki <img> ve paylaşım (og:image) görselleri. Simge, izleme
+    // pikseli ve SVG alınmaz; adresler yinelenmez
+    async images(raw) {
+      const input = String(raw || '').trim();
+      if (!input) throw badRequest('Web sitesi adresini yaz.');
+      let start;
+      try { start = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : 'https://' + input); } catch { throw badRequest('Geçerli bir web sitesi adresi yaz (ör. ornek.com).'); }
+      const home = await fetchPage(start);
+      const p0 = parsePage(home.html, home.url);
+      const host = home.url.hostname.replace(/^www\./, '');
+      const same = l => l.url.hostname.replace(/^www\./, '') === host && /^https?:$/.test(l.url.protocol) && !/\.(pdf|jpe?g|png|gif|webp|zip|mp4|docx?|xlsx?)$/i.test(l.url.pathname);
+      const picked = []; const seenP = new Set([home.url.origin + home.url.pathname.replace(/\/$/, '')]);
+      for (const re of KEYS) {
+        const l = p0.links.find(x => same(x) && (re.test(decodeURIComponent(x.url.pathname)) || re.test(x.text)) && !seenP.has(x.url.origin + x.url.pathname.replace(/\/$/, '')));
+        if (l) { seenP.add(l.url.origin + l.url.pathname.replace(/\/$/, '')); picked.push(l.url); }
+        if (picked.length >= MAX_PAGES - 1) break;
+      }
+      const pages = [home, ...(await Promise.all(picked.map(u => fetchPage(u).catch(() => null)))).filter(Boolean)];
+      const out = []; const seen = new Set();
+      const add = (src, base, alt, w, h) => {
+        if (!src || /^data:/i.test(src)) return;
+        let u; try { u = new URL(decode(src), base); } catch { return; }
+        if (!/^https?:$/.test(u.protocol) || /\.(svg|gif|ico)(\?|$)/i.test(u.pathname)) return;
+        if (/sprite|favicon|pixel|spacer|loader|placeholder|1x1|emoji|avatar-default/i.test(u.pathname)) return;
+        if ((w && w < 200) || (h && h < 200)) return;
+        const key = u.origin + u.pathname;
+        if (seen.has(key)) return;
+        seen.add(key); out.push({ url: u.href, alt: decode(alt || '').replace(/\s+/g, ' ').trim().slice(0, 80) });
+      };
+      for (const pg of pages) {
+        for (const tag of pg.html.match(/<meta\b[^>]*>/gi) || []) if (/^(og:image|twitter:image)(:src|:secure_url)?$/i.test(attr(tag, 'property') || attr(tag, 'name'))) add(attr(tag, 'content'), pg.url, '');
+        for (const tag of pg.html.match(/<img\b[^>]*>/gi) || []) {
+          // srcset varsa en geniş sürüm; tembel yüklenen görsellerde data-src
+          const set = attr(tag, 'srcset') || attr(tag, 'data-srcset');
+          const best = set ? set.split(',').map(x => x.trim().split(/\s+/)).map(([u, d]) => ({ u, n: parseFloat(d) || 0 })).sort((a, b) => b.n - a.n)[0] : null;
+          add((best && best.u) || attr(tag, 'data-src') || attr(tag, 'data-lazy-src') || attr(tag, 'src'), pg.url, attr(tag, 'alt'), Number(attr(tag, 'width')) || 0, Number(attr(tag, 'height')) || 0);
+        }
+        if (out.length >= 80) break;
+      }
+      return { url: home.url.href, pages: pages.length, items: out.slice(0, 80) };
+    },
     async read(raw) {
       const input = String(raw || '').trim();
       if (!input) throw badRequest('Web sitesi adresini yaz.');

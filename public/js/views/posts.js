@@ -2716,7 +2716,7 @@ async function renderEditor(view, brand, id, models) {
         if (!tags.length && !F.cols) { const h = Math.round(F.h * 0.06); sl.layers.push({ id: uid(), type: 'image', role: 'logo', src: logo.url, assetId: logo.id, x: Math.round(F.w * 0.06), y: Math.round(F.h * 0.045), w: Math.round(h * ar), h }); nLogo++; }
       }
     }
-    const pool = [...list.filter(a => a.category === 'brand_image' && (a.tags || []).includes('stok')), ...list.filter(a => a.category === 'product')];
+    const pool = [...list.filter(a => a.category === 'brand_image' && (a.tags || []).includes('site')), ...list.filter(a => a.category === 'brand_image' && (a.tags || []).includes('stok')), ...list.filter(a => a.category === 'product')];
     if (pool.length) photoPhs().forEach((ph, i) => { fillPh(ph.sl, ph, pool[i % pool.length]); nImg++; });
     const emptyPh = pool.length ? 0 : photoPhs().length;
     if (nLogo || nImg) { setSelected(null); markDirty(); drawList(); redraw(); }

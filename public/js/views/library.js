@@ -53,7 +53,7 @@ export async function renderLibrary(view, brand) {
         <span>${icon('upload')}</span><span class="strong">${esc(g.label)} yükle</span><span class="small muted">Sürükle bırak ya da tıkla · en fazla ${Math.round(state.meta.maxAssetBytes / 1048576)} MB</span>
       </label>
       <div class="row mt-2 lib-upload-opts">${g.cats.length > 1 ? `<label class="small" for="lib-cat">Tür</label><select class="select w-auto input-sm" id="lib-cat">${g.cats.map(c => `<option value="${c}">${esc(cats[c])}</option>`).join('')}</select>` : ''}
-        <span class="spacer"></span>${g.id === 'gorseller' || g.id === 'tasarimlar' ? `<button type="button" class="btn btn-sm btn-primary" data-brand-gen title="Markanın renkleri ve tarzıyla arka plan, desen ya da illüstrasyon üretir (yapay zekâ)">${icon('sparkle')}Marka için görsel üret</button>` : ''}${g.id === 'gorseller' ? `<button type="button" class="btn btn-sm" data-stock-find title="Markanın alanına uygun ücretsiz stok fotoğrafları arar; seçtiklerin kütüphaneye iner">${icon('search')}Stok görsel bul</button>` : ''}<button type="button" class="btn btn-sm btn-ghost" data-pack-upload>${icon('upload')}ZIP ya da paket yükle</button></div>
+        <span class="spacer"></span>${g.id === 'gorseller' || g.id === 'tasarimlar' ? `<button type="button" class="btn btn-sm btn-primary" data-brand-gen title="Markanın renkleri ve tarzıyla arka plan, desen ya da illüstrasyon üretir (yapay zekâ)">${icon('sparkle')}Marka için görsel üret</button>` : ''}${g.id === 'gorseller' ? `<button type="button" class="btn btn-sm" data-site-img title="Markanın web sitesindeki görselleri listeler; seçtiklerin kütüphaneye iner">${icon('download')}Siteden görsel çek</button><button type="button" class="btn btn-sm" data-stock-find title="Markanın alanına uygun ücretsiz stok fotoğrafları arar; seçtiklerin kütüphaneye iner">${icon('search')}Stok görsel bul</button>` : ''}<button type="button" class="btn btn-sm btn-ghost" data-pack-upload>${icon('upload')}ZIP ya da paket yükle</button></div>
       ${list.length
         ? `<div class="lib-grid">${list.map(a => `
           <figure class="lib-item asset" data-asset-id="${esc(a.id)}">
@@ -190,6 +190,35 @@ export async function renderLibrary(view, brand) {
     void made;
   }
 
+  // Siteden görsel çek: markanın web sitesindeki görseller listelenir; seçilenler "site" etiketiyle kütüphaneye iner
+  function siteModal() {
+    let items = [];
+    const m = openModal({ title: 'Siteden görsel çek', submitLabel: 'Seçilenleri ekle',
+      body: `<div class="sf-row mb-2"><input class="input" id="si-url" maxlength="300" aria-label="Web sitesi" placeholder="ornek.com" value="${esc(brand.website || '')}"><button type="button" class="btn" id="si-go">${icon('search')}Tara</button></div>
+        <div id="si-res"><p class="small muted">Sitenin ana sayfası ve önemli alt sayfalarındaki görseller listelenir.</p></div>`,
+      onSubmit: async () => {
+        const keys = [...m.form.querySelectorAll('[name="si-pick"]:checked')].map(x => Number(x.value));
+        if (!keys.length) throw new Error('Önce eklemek istediğin görselleri işaretle.');
+        const r = await api.importSiteImages(brand.id, keys);
+        toast(`${r.assets.length} görsel kütüphaneye eklendi${r.failed ? `; ${r.failed} görsel indirilemedi` : ''}.`, 'success'); group = 'gorseller'; await load();
+      } });
+    const res = m.form.querySelector('#si-res'); const ui = m.form.querySelector('#si-url');
+    const scan = async btn => {
+      const url = ui.value.trim(); if (!url) return toast('Web sitesi adresini yaz.', 'info');
+      res.innerHTML = '<p class="small muted">Site taranıyor…</p>';
+      try {
+        const r = await busy(btn, () => api.siteImages(brand.id, url)); items = r.items;
+        res.innerHTML = items.length ? `<div class="row mb-2"><span class="small muted">${r.pages} sayfada ${items.length} görsel</span><span class="spacer"></span><button type="button" class="btn btn-sm btn-ghost" id="si-all">Tümünü seç</button></div><div class="stock-find-grid">${items.map(it => `<label title="${esc(it.alt)}"><input type="checkbox" name="si-pick" value="${it.key}"><img src="${esc(it.thumb)}" alt="${esc(it.alt)}" loading="lazy"></label>`).join('')}</div>` : '<p class="small muted">Bu sitede uygun görsel bulunamadı (görseller sonradan yüklenen bir sitede olabilir).</p>';
+        // Yüklenemeyen ya da çok küçük (simge) görseller listeden düşer
+        res.querySelectorAll('.stock-find-grid img').forEach(img => { const drop = () => img.closest('label').remove(); img.addEventListener('error', drop); img.addEventListener('load', () => { if (img.naturalWidth < 200 || img.naturalHeight < 200) drop(); }); });
+      } catch (err) { res.innerHTML = `<div class="notice"><div>${esc(err.message)}</div></div>`; }
+    };
+    m.form.querySelector('#si-go').addEventListener('click', e => scan(e.currentTarget));
+    ui.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); scan(m.form.querySelector('#si-go')); } });
+    m.form.addEventListener('click', e => { if (e.target.closest('#si-all')) m.form.querySelectorAll('[name="si-pick"]').forEach(x => { x.checked = true; }); });
+    if (String(brand.website || '').trim()) scan(m.form.querySelector('#si-go'));
+  }
+
   // Stok görsel bul: markanın sektörü ve açıklamasından arama önerileri çıkar; sonuçlardan seçilenler kütüphaneye iner
   // ("stok" etiketiyle; ortak şablonlardaki fotoğraf alanları bu görsellerle dolar)
   function stockModal() {
@@ -247,6 +276,7 @@ export async function renderLibrary(view, brand) {
     body.querySelector('#lib-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { query = e.target.value.trim(); draw(); const i = body.querySelector('#lib-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); });
     body.querySelector('[data-pack-upload]').addEventListener('click', packModal);
     const sf = body.querySelector('[data-stock-find]'); if (sf) sf.addEventListener('click', stockModal);
+    const si = body.querySelector('[data-site-img]'); if (si) si.addEventListener('click', siteModal);
     const bg = body.querySelector('[data-brand-gen]'); if (bg) bg.addEventListener('click', brandGenModal);
   }
 
