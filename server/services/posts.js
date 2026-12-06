@@ -65,7 +65,7 @@ function pickPose(mascots, pose) {
   return (p && mascots.find(m => foldTr(m.label) === p || (p.length > 2 && foldTr(m.label).includes(p)) || (foldTr(m.label).length > 2 && p.includes(foldTr(m.label))))) || null;
 }
 
-function cardLayout({ texts, brand, F, fonts, logoUrl, logoId, mascots, topic }) {
+function cardLayout({ texts, brand, F, fonts, logoUrl, logoId, mascots, topic, defaultBgUrl = null, defaultObjUrl = null, defaultObjId = null }) {
   const c = brand.colors || {};
   const primary = HEX.test(c.primary || '') ? c.primary : '#5b55e6';
   const given = HEX.test((c.backgrounds || [])[0] || '') ? c.backgrounds[0] : '';
@@ -120,16 +120,20 @@ function cardLayout({ texts, brand, F, fonts, logoUrl, logoId, mascots, topic })
         layers.push({ id: id(), type: 'text', role: 'speech', text: speech, x: bx + 28, y: by + 22, w: sw - 56, size: 32, color: '#0b132b', font: fonts.heading, weight: 800, align: 'left' });
       }
     }
-    return { bg, layers };
+    // Varsayılan obje (cisim) varsa kapakta maskot yoksa sağ alta eklenir
+    if (cover && !m && defaultObjUrl) {
+      layers.push({ id: id(), type: 'image', assetId: defaultObjId, src: defaultObjUrl, x: F.w - 420, y: F.h - 440, w: 340, h: 340 });
+    }
+    return { bg, ...(defaultBgUrl ? { bgImage: { src: defaultBgUrl, fit: 'cover', zoom: 100, ox: 0, oy: 0, dim: 22 } } : {}), layers };
   });
 }
 
 // Metinlerden marka şablonuyla slaytlar: kapak marka renginde, iç slaytlar marka zemininde; logo köşede, maskot kapakta
-export function layoutSlides({ texts, brand, format = '4:5', kind = 'carousel', logoUrl = null, mascotUrl = null, logoId = null, mascotId = null, mascots = null, topic = '' }) {
+export function layoutSlides({ texts, brand, format = '4:5', kind = 'carousel', logoUrl = null, mascotUrl = null, logoId = null, mascotId = null, mascots = null, topic = '', defaultBgUrl = null, defaultObjUrl = null, defaultObjId = null }) {
   const F = POST_FORMATS[format] || POST_FORMATS['4:5'];
   if (kind === 'carousel' && texts.length > 1) {
     const fonts0 = { heading: (brand.fonts && brand.fonts.heading) || 'Poppins', body: (brand.fonts && brand.fonts.body) || 'Inter' };
-    return cardLayout({ texts, brand, F, fonts: fonts0, logoUrl, logoId, mascots: mascots || (mascotUrl ? [{ id: mascotId, url: mascotUrl, label: '' }] : []), topic });
+    return cardLayout({ texts, brand, F, fonts: fonts0, logoUrl, logoId, mascots: mascots || (mascotUrl ? [{ id: mascotId, url: mascotUrl, label: '' }] : []), topic, defaultBgUrl, defaultObjUrl, defaultObjId });
   }
   const c = brand.colors || {};
   const primary = HEX.test(c.primary || '') ? c.primary : '#5b55e6';
@@ -244,7 +248,8 @@ export function layoutSlides({ texts, brand, format = '4:5', kind = 'carousel', 
     if (total > 1) layers.push({ id: id(), type: 'text', role: 'page', text: `${i + 1}/${total}`, x: 90, y: F.h - 110, w: 300, size: 30, color: cover ? onCover : body, font: fonts.body, weight: 700, align: 'left' });
     // Logo üst köşede: alttaki maskot ve sayfa numarasıyla çakışmaz
     if (logoUrl) layers.push({ id: id(), type: 'image', assetId: logoId, src: logoUrl, x: F.w - 190, y: 70, w: 110, h: 110 });
-    return { bg: slideBg, layers };
+    if (cover && !mascotUrl && defaultObjUrl) layers.push({ id: id(), type: 'image', assetId: defaultObjId, src: defaultObjUrl, x: F.w - 400, y: F.h - 420, w: 320, h: 320 });
+    return { bg: slideBg, ...(defaultBgUrl ? { bgImage: { src: defaultBgUrl, fit: 'cover', zoom: 100, ox: 0, oy: 0, dim: 22 } } : {}), layers };
   });
 }
 
@@ -433,7 +438,7 @@ function postPrompt({ brandName, memory, sourceContext = '', topic, kind, slideC
   ].filter(Boolean).join('\n');
 }
 
-export function createPostService({ db, ai, brands, assets, workspace, sources = null }) {
+export function createPostService({ db, ai, brands, assets, workspace, sources = null, settings = null }) {
   const toPost = r => {
     const data = parseJson(r.data, {});
     return { id: r.id, title: r.title, kind: r.kind, kindLabel: POST_KINDS[r.kind] || r.kind, archived: r.archived === 1, editingTemplate: r.archived === 2, data, model: r.model, modelLabel: r.model ? ai.labelOf(r.model) : '', createdAt: r.created_at, updatedAt: r.updated_at,
@@ -447,8 +452,20 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
   const brandAssets = b => {
     const logo = assets.list(b.id, 'logo')[0];
     const mascot = assets.list(b.id, 'mascot')[0];
-    return { logoUrl: logo ? logo.url : null, logoId: logo ? logo.id : null, mascotUrl: mascot ? mascot.url : null, mascotId: mascot ? mascot.id : null,
-      mascots: assets.list(b.id, 'mascot').map(a => ({ id: a.id, url: a.url, label: a.label })) };
+    const defaults = settings ? parseJson(settings.get(`post.defaults.${b.id}`) || '{}', {}) : {};
+    const allAssets = assets.list(b.id);
+    const defBg = defaults.bgAssetId ? allAssets.find(a => a.id === defaults.bgAssetId) : null;
+    const defObj = defaults.objectAssetId ? allAssets.find(a => a.id === defaults.objectAssetId) : null;
+    return {
+      logoUrl: logo ? logo.url : null,
+      logoId: logo ? logo.id : null,
+      mascotUrl: mascot ? mascot.url : null,
+      mascotId: mascot ? mascot.id : null,
+      defaultBgUrl: defBg ? defBg.url : null,
+      defaultObjUrl: defObj ? defObj.url : null,
+      defaultObjId: defObj ? defObj.id : null,
+      mascots: assets.list(b.id, 'mascot').map(a => ({ id: a.id, url: a.url, label: a.label }))
+    };
   };
 
   async function writeTexts(b, { topic, kind: kind0, slides, modelRef, rewriteOf, enrich = false, mascot = false, fields = [], limits = {}, fixedSpeech = false, wantCta = false, itemCount = 0, notes = '' }) {

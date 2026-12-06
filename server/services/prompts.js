@@ -57,9 +57,11 @@ export const REELS_RULES = [
   `- Her sahne en çok ${REELS_LIMITS.maxScene} saniye (Flow'un tek klip sınırı), en az ${REELS_LIMITS.minScene} saniye; sahneler 8 saniye olmak zorunda değil. Toplam süre hedefi ${REELS_LIMITS.targetMax} saniye civarı, kesin üst sınır ${REELS_LIMITS.maxTotal} saniye.`,
   '- İlk 1-2 saniyede dikkat çekici bir olay (kanca); giriş, selamlama, tanıtım yok.',
   '- Saniye saniye aksiyon 0\'dan başlar, aralıklar boşluksuz ve çakışmasız ilerler, son aralık sahnenin son saniyesinde biter.',
+  '- SIFIR ÖLÜ SANİYE KURALI: 2-3 saniye boş boş durma veya hareketsiz bekleme KESİNLİKLE YASAK. Her 1-1,5 saniyelik aralıkta somut bir görsel hareket, jest/mimik değişimi, nesne etkileşimi, ışık/odak geçişi veya kamera planı değişimi yaz.',
+  '- DETAY YOĞUNLUĞU KURALI: Yüzeysel özet cümlelerle geçiştirme; her sahnede somut malzeme/doku, ışık yönü ve rengi, arka plan derinliği, karakterin bakış yönü ve ortam sesini ayrıntılı tarif et.',
   `- Karakter her sahnede konuşur; konuşma sahnenin en az %70'ini kaplar. Türkçe konuşma hızı saniyede yaklaşık ${REELS_LIMITS.speechRate} kelimedir: replik konuşma süresini doldurur ama aşmaz (8 saniyelik sahnede 12-16 kelime). Konuşmanın başladığı ve bittiği saniyeyi yaz.`,
   '- Konuşmada geçen nesne ya da olay görüntüde somut olarak gösterilir; bilgi veren konularda en çarpıcı somut bilgi (rakam, süre, sonuç) söylenir, emin olunmayan bilgi uydurulmaz.',
-  '- Kamera 2-3 saniyede bir plan değiştirir (yakın, detay, geniş); \'yavaş\', \'ağır çekim\' gibi tempoyu düşüren ifadeler yok.',
+  '- Kamera her 1-2 saniyede bir dinamik plan veya açı değiştirir (yakın, detay, orta plan, hafif push-in/pan); \'yavaş\', \'ağır çekim\', \'sabit bekler\' gibi tempoyu düşüren ifadeler yok.',
   '- Son sahne konunun asıl esprisini ya da en çarpıcı bilgisini açıkça söyleyerek biter; mümkünse son kare ilk sahneye bağlanır (döngü).',
   '- Altyazı, ekranda konuşma metni, logo ve gerçek kişi/marka adı yok; karakter tasarımı bütün sahnelerde aynı kalır.'
 ].join('\n');
@@ -780,8 +782,8 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
         const how = text(instruction, { field: 'Talimat', max: 500 });
         if (action === 'rewrite' && !how) throw badRequest('Bu sahnede neyi değiştirmek istediğini yaz.');
         ask = action === 'extend'
-          ? `YALNIZCA sahne ${i + 1}'i daha uzun ve ayrıntılı yaz: aksiyonu çoğalt, saniye saniye akışı genişlet, ayrıntı ekle. Diğer sahnelerle tutarlı kalsın.`
-          : `YALNIZCA sahne ${i + 1}'i şu talimata göre yeniden yaz: ${how}. Beğenilmeyen kısmı değiştir, geri kalanı ve diğer sahnelerle tutarlılığı koru.`;
+          ? `YALNIZCA sahne ${i + 1}'i çok daha detaylı, sinematik ve akıcı yaz: her 1-1,5 saniyelik dilime somut görsel aksiyon, jest/mimik, nesne hareketi, ışık/doku ayrıntısı ve kamera değişimi koy; 2-3 saniyelik boş veya durağan aralık BIRAKMA.${how ? ` Ek istek: ${how}` : ''} Diğer sahnelerle tutarlı kalsın.`
+          : `YALNIZCA sahne ${i + 1}'i şu talimata göre yeniden yaz: ${how}. Yüzeysel özet yazma; ışık, doku, kamera açısı ve her 1-1,5 saniyelik somut aksiyonu ayrıntılı ver, 2-3 saniyelik ölü boşluk bırakma. Diğer sahnelerle tutarlılığı koru.`;
         note = action === 'extend' ? `Sahne ${i + 1} uzatıldı` : `Sahne ${i + 1} değiştirildi`;
       } else throw badRequest('Geçersiz sahne işlemi.');
       // Planlı Reels: sahne işlemi planı da günceller (süre, saniye saniye aksiyon, replik); kapak yazısı yalnız ilk sahnede kalır
@@ -792,7 +794,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
         if (totalSeconds(plan) + REELS_LIMITS.minScene > REELS_LIMITS.maxTotal) throw badRequest(`Video ${totalSeconds(plan)} saniye; yeni sahne ${REELS_LIMITS.maxTotal} saniye üst sınırını aşar.`);
       }
       const planAsk = plan ? [planBlock(plan), '',
-        `PLANLI SAHNE KURALI: Değişen sahnenin plandaki karşılığını da 'planScene' alanında ver (duration, start, beats [from, to, action, camera, sound], line, lineFrom, lineTo, endFrame). Sahne en fazla ${REELS_LIMITS.maxScene} saniye; "uzatmak" saniye eklemek değil, akışı ve ayrıntıyı zenginleştirmektir. Toplam süre ${REELS_LIMITS.maxTotal} saniyeyi aşmasın. Sahne prompt'u planScene ile birebir uyumlu olsun (aynı süre, aynı saniye aralıkları, replik kelimesi kelimesine). Konuşma süresi saniyede yaklaşık ${REELS_LIMITS.speechRate} kelimeyi aşmasın.`,
+        `PLANLI SAHNE KURALI: Değişen sahnenin plandaki karşılığını da 'planScene' alanında ver (duration, start, beats [from, to, action, camera, sound], line, lineFrom, lineTo, endFrame). Sahne en fazla ${REELS_LIMITS.maxScene} saniye; "uzatmak" saniye eklemek değil, akışı ve ayrıntıyı zenginleştirmektir. 'beats' dizisinde 2 saniyeden uzun tek parça hareketsiz aralık olmasın (en az 4-5 yoğun adım). Toplam süre ${REELS_LIMITS.maxTotal} saniyeyi aşmasın. Sahne prompt'u planScene ile birebir uyumlu olsun (aynı süre, aynı saniye aralıkları, replik kelimesi kelimesine). Konuşma süresi saniyede yaklaşık ${REELS_LIMITS.speechRate} kelimeyi aşmasın.`,
         at > 0 ? `Bu sahne ${at + 1}. sahne: kapak yazısı bölümüne yalnızca "${NO_COVER}" yaz.` : ''].filter(Boolean).join('\n') : '';
       const shape = plan ? { title: 'Sahne adı', prompt: 'Sahnenin tam prompt\'u', planScene: { duration: 7, start: '...', beats: [{ from: 0, to: 7, action: '...', camera: '...', sound: '' }], line: 'Replik', lineFrom: 0.5, lineTo: 7, endFrame: '...' } } : { title: 'Sahne adı', prompt: 'Sahnenin tam prompt\'u' };
       const prompt = ['PROMPT STUDIO · SAHNE', `Sen '${b.name}' markası için profesyonel prompt yazarısın.`, '', context(b, r.kind), '', rulesFor(r), '',

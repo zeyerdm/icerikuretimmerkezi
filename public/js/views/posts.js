@@ -110,7 +110,7 @@ export async function renderPosts(view, brand, sub) {
   view.innerHTML = `
     ${pageHead({
       title: 'Post stüdyosu', desc: `${esc(brand.name)} için post, afiş, carousel, story, Reels kapağı, reklam ve bilgi grafiği tasarımları. Metinler marka diliyle yazılır; renk, font, logo ve maskot otomatik uygulanır.`,
-      actions: `<a class="btn btn-primary" href="${base(brand)}/yeni">${icon('plus')}Yeni tasarım</a><button class="btn" data-upload-design>${icon('upload')}Tasarım yükle</button><button class="btn" data-blank>Boş tasarım</button>
+      actions: `<a class="btn btn-primary" href="${base(brand)}/yeni">${icon('plus')}Yeni tasarım</a><button class="btn" data-upload-design>${icon('upload')}Tasarım yükle</button><button class="btn" data-visual-lib>${icon('image')}Görsel kütüphanesi</button><button class="btn" data-blank>Boş tasarım</button>
         <details class="menu-dd"><summary class="btn btn-ghost">Diğer ▾</summary><div class="menu-dd-list" role="menu">
           ${aiReady ? `<button type="button" role="menuitem" data-ref><b>${icon('image')} Referanstan şablon</b><span class="xsmall muted">Beğendiğin bir tasarımdan şablon çıkar</span></button>
           <button type="button" role="menuitem" data-new><b>${icon('sparkle')} Konudan üret (gelişmiş)</b><span class="xsmall muted">Tür, boyut ve model seçerek</span></button>` : ''}
@@ -454,6 +454,7 @@ export async function renderPosts(view, brand, sub) {
       bindCostHint(m.form.querySelector('[data-cost]'), models, () => ({ task: 'yazim', ref: pm ? pm.value : '', job: 'post' }), [pm]);
       return wireKind(m);
     }
+    if (e.target.closest('[data-visual-lib]')) { openVisualLibraryModal(brand); return; }
     if (e.target.closest('[data-upload-design]')) {
       const m = openModal({
         title: 'Tasarım yükle ve metinleri düzenle', submitLabel: 'Yükle ve düzenle',
@@ -609,18 +610,31 @@ async function renderGrid(view, brand) {
   try { withDrafts = localStorage.getItem('ium.grid.drafts') === '1'; } catch { /* varsayılan */ }
   const [{ posts }, { reels }, { contents }, logos] = await Promise.all([api.posts(brand.id), api.reelsList(brand.id), api.contents({ brandId: brand.id }), api.assets(brand.id, 'logo')]);
   const logo = logos.assets[0];
-  // YouTube kapakları Instagram ızgarasına girmez
-  const igPosts = posts.filter(p => p.kind !== 'youtube' && p.kind !== 'linkedin' && p.kind !== 'seri');
+  // YouTube ve LinkedIn kapakları Instagram ızgarasına girmez; seri tasarımlar kare kare açılır
+  const igPosts = posts.filter(p => p.kind !== 'youtube' && p.kind !== 'linkedin');
   const postById = new Map(igPosts.map(p => [p.id, p]));
   const reelsById = new Map(reels.map(r => [r.id, r]));
+
+  const expandEntry = e => {
+    if (e.post && meta.formats[e.post.data.format] && meta.formats[e.post.data.format].cols) {
+      const F = meta.formats[e.post.data.format];
+      const cols = F.cols; const rows = F.rows || 1; const tw = Math.round(F.w / cols); const th = Math.round(F.h / rows);
+      const out = [];
+      for (let i = 0; i < cols * rows; i++) {
+        out.push(Object.assign({}, e, { key: `${e.key}_t${i}`, title: `${e.title} (${i + 1}/${cols * rows})`, tile: { col: i % cols, row: Math.floor(i / cols), w: tw, h: th } }));
+      }
+      return out;
+    }
+    return [e];
+  };
 
   function items() {
     const sched = contents.filter(c => (c.postId && postById.has(c.postId)) || (c.reelsId && reelsById.has(c.reelsId)))
       .sort((a, b) => new Date(b.scheduledAt || 0) - new Date(a.scheduledAt || 0))
-      .map(c => ({ key: c.id, when: c.scheduledAt, status: c.statusLabel, post: c.postId ? postById.get(c.postId) : null, reels: c.reelsId ? reelsById.get(c.reelsId) : null, title: c.title }));
+      .flatMap(c => expandEntry({ key: c.id, when: c.scheduledAt, status: c.statusLabel, post: c.postId ? postById.get(c.postId) : null, reels: c.reelsId ? reelsById.get(c.reelsId) : null, title: c.title }));
     if (!withDrafts) return sched;
     const used = new Set(sched.filter(x => x.post).map(x => x.post.id));
-    const drafts = igPosts.filter(p => !used.has(p.id)).map(p => ({ key: 'd' + p.id, when: null, status: 'Taslak', post: p, title: p.title, draft: true }));
+    const drafts = igPosts.filter(p => !used.has(p.id)).flatMap(p => expandEntry({ key: 'd' + p.id, when: null, status: 'Taslak', post: p, title: p.title, draft: true }));
     return drafts.concat(sched);
   }
 
@@ -650,7 +664,7 @@ async function renderGrid(view, brand) {
     if (x.post) {
       const F = meta.formats[x.post.data.format];
       await resolveImages(x.post.data.slides[0]);
-      drawSlide(src, x.post.data.slides[0], F);
+      drawSlide(src, x.post.data.slides[0], F, x.tile ? { tile: x.tile, maxSide: 540 } : { maxSide: 540 });
     } else {
       src.width = 1080; src.height = 1920;
       const s = src.getContext('2d');
@@ -859,6 +873,74 @@ async function referenceFlow(brand, models, refresh) {
   }
 }
 
+async function openVisualLibraryModal(brand, onApply = null) {
+  let lib = await api.postVisualLibrary(brand.id).catch(() => ({ backgrounds: [], objects: [], defaults: {} }));
+  const m = openModal({
+    title: `${brand.name} · Post Stüdyosu Görsel Kütüphanesi`,
+    body: `<div id="vl-body">Yükleniyor…</div>`,
+    submitLabel: 'Kapat',
+    onSubmit: () => true
+  });
+  const renderLib = () => {
+    const defBg = (lib.defaults && lib.defaults.bgAssetId) || '';
+    const defObj = (lib.defaults && lib.defaults.objectAssetId) || '';
+    const card = (a, kind, isDef) => `
+      <div class="card" style="padding:8px;display:flex;flex-direction:column;gap:6px;">
+        <img src="${esc(a.url)}" alt="${esc(a.label)}" style="width:100%;height:92px;object-fit:cover;border-radius:8px;background:#f3f1ec;">
+        <div class="xsmall truncate" title="${esc(a.label)}"><b>${esc(a.label || 'Görsel')}</b></div>
+        <div class="row wrap" style="gap:4px;">
+          ${onApply ? `<button type="button" class="btn btn-sm btn-primary" data-vl-use="${esc(a.id)}" data-vl-kind="${kind}">${kind === 'bg' ? 'Arka plana koy' : 'Sahneye ekle'}</button>` : ''}
+          <button type="button" class="btn btn-sm ${isDef ? 'btn-primary' : 'btn-ghost'}" data-vl-def="${esc(a.id)}" data-vl-kind="${kind}" data-vl-cur="${isDef ? '1' : '0'}">${isDef ? 'Varsayılan ✓' : 'Varsayılan yap'}</button>
+        </div>
+      </div>`;
+    m.form.querySelector('#vl-body').innerHTML = `
+      <p class="small muted mb-3">Bu marka için arka planlar ve cisimler/objeler yükle. <b>Varsayılan</b> işaretlediğin görseller yeni post üretirken otomatik kullanılır.</p>
+      <div class="row wrap mb-3" style="gap:8px;">
+        <label class="btn btn-sm">${icon('upload')}Arka plan yükle<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-vl-up="background"></label>
+        <label class="btn btn-sm">${icon('upload')}Cisim / Obje yükle<input type="file" accept="image/png,image/jpeg,image/webp" hidden data-vl-up="sticker"></label>
+      </div>
+      <h4 class="ed-sub">Arka Planlar (${lib.backgrounds.length})</h4>
+      ${lib.backgrounds.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;" class="mb-3">${lib.backgrounds.map(a => card(a, 'bg', a.id === defBg)).join('')}</div>` : '<p class="xsmall muted mb-3">Henüz arka plan yüklenmemiş.</p>'}
+      <h4 class="ed-sub">Cisimler & Objeler (${lib.objects.length})</h4>
+      ${lib.objects.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;">${lib.objects.map(a => card(a, 'obj', a.id === defObj)).join('')}</div>` : '<p class="xsmall muted">Henüz cisim/obje yüklenmemiş.</p>'}
+    `;
+  };
+  renderLib();
+  m.form.addEventListener('change', async ev => {
+    const inp = ev.target.closest('[data-vl-up]');
+    if (!inp || !inp.files[0]) return;
+    const f = inp.files[0];
+    const cat = inp.dataset.vlUp;
+    try {
+      await api.uploadAsset(brand.id, f, cat, f.name.replace(/\.[^.]+$/, '').slice(0, 80));
+      lib = await api.postVisualLibrary(brand.id);
+      renderLib();
+      toast('Görsel kütüphaneye eklendi.', 'success');
+    } catch (err) { toast(err.message, 'error'); }
+  });
+  m.form.addEventListener('click', async ev => {
+    const defBtn = ev.target.closest('[data-vl-def]');
+    if (defBtn) {
+      const kind = defBtn.dataset.vlKind;
+      const nextId = defBtn.dataset.vlCur === '1' ? '' : defBtn.dataset.vlDef;
+      const body = kind === 'bg' ? { bgAssetId: nextId } : { objectAssetId: nextId };
+      try {
+        const r = await api.savePostVisualDefaults(brand.id, body);
+        lib.defaults = r.defaults;
+        renderLib();
+        toast(nextId ? 'Varsayılan görsel ayarlandı.' : 'Varsayılan kaldırıldı.', 'success');
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    const useBtn = ev.target.closest('[data-vl-use]');
+    if (useBtn && onApply) {
+      const all = [...lib.backgrounds, ...lib.objects];
+      const asset = all.find(x => x.id === useBtn.dataset.vlUse);
+      if (asset) { onApply(asset, useBtn.dataset.vlKind); m.close(); }
+    }
+  });
+}
+
 // ------------------------------------------------------------ Editör (Canva benzeri yerleşim)
 // Tam ekran: üstte Dosya / Yeniden boyutlandır / Paylaş menüleri; solda araç rayı ve tıklandıkça açılıp kapanan panel;
 // ortada sabit tasarım alanı (sayfa kaymaz); altta sayfa şeridi ve yakınlaştırma; sağda yalnızca bir öğe seçiliyken ayarlar.
@@ -888,6 +970,15 @@ async function renderEditor(view, brand, id, models) {
   let zoom = 100;
   let assetCache = null;
   const format = () => meta.formats[data.format];
+  let activeTile = format().cols ? 0 : null; // seri tasarımlarda varsayılan olarak tek tek kare düzenleme
+  const tileInfo = () => {
+    const F = format();
+    if (!F.cols || activeTile === null) return null;
+    const rows = F.rows || 1;
+    const total = F.cols * rows;
+    const idx = Math.max(0, Math.min(total - 1, activeTile));
+    return { idx, col: idx % F.cols, row: Math.floor(idx / F.cols), w: Math.round(F.w / F.cols), h: Math.round(F.h / rows), total, cols: F.cols };
+  };
   const slide = () => data.slides[current];
   const layer = () => slide().layers.find(l => l.id === selected) || null;
   const $ = s => view.querySelector(s);
@@ -940,6 +1031,15 @@ async function renderEditor(view, brand, id, models) {
           <nav class="ed-rail" aria-label="Araçlar">${RAIL.map(([k, label, ic]) => `<button type="button" class="${panel === k ? 'active' : ''}" data-rail="${k}" aria-pressed="${panel === k}">${icon(ic)}<span>${label}</span></button>`).join('')}</nav>
           <aside class="ed-panel" ${panel ? '' : 'hidden'}><div id="ed-panel-body"></div><button type="button" class="ed-collapse" data-rail-close aria-label="Paneli kapat">${icon('chevronLeft')}</button></aside>
           <main class="ed-stage" id="ed-stage-area">
+            ${format().cols ? (() => {
+              const F = format(); const total = F.cols * (F.rows || 1);
+              return `<div class="row wrap mb-2" id="ed-tile-bar" style="justify-content:center;gap:6px;">
+                <span class="xsmall muted">Kare düzenle:</span>
+                ${Array.from({ length: total }, (_, i) => `<button type="button" class="btn btn-sm ${activeTile === i ? 'btn-primary' : 'btn-ghost'}" data-tile-pick="${i}">${i + 1}</button>`).join('')}
+                <button type="button" class="btn btn-sm ${activeTile === null ? 'btn-primary' : 'btn-ghost'}" data-tile-pick="all">Tüm pano</button>
+                <button type="button" class="btn btn-sm" data-act="ig-series-preview">${icon('eye')}Instagram'da nasıl görünecek?</button>
+              </div>`;
+            })() : ''}
             <div class="ed-ctxbar" id="ed-ctxbar" role="toolbar" aria-label="Seçili öğe araçları" hidden></div>
             <div class="ed-canvas-wrap"><canvas id="stage" tabindex="0" aria-label="Slayt; öğe seçmek için tıkla, taşımak için sürükle, ince ayar için ok tuşları"></canvas></div>
           </main>
@@ -1083,21 +1183,22 @@ async function renderEditor(view, brand, id, models) {
     const c = $('#stage');
     const area = $('#ed-stage-area');
     if (!c || !area) return;
-    const F = format();
-    const k = Math.min((area.clientWidth - 48) / F.w, (area.clientHeight - 48) / F.h) * (zoom / 100);
+    const F = tileInfo() || format();
+    const k = Math.min((area.clientWidth - 48) / F.w, (area.clientHeight - 72) / F.h) * (zoom / 100);
     c.style.width = `${Math.max(120, Math.round(F.w * k))}px`;
     c.style.height = `${Math.max(120, Math.round(F.h * k))}px`;
   }
 
   async function redraw({ keepProps = false } = {}) {
     const s = slide();
+    const t = tileInfo();
     // Tuval, görsel ve yazı tipleri yüklenmeden önce de boyutunu alır (yerleşim sıçramasın)
     const c0 = $('#stage');
-    if (c0) { const F = format(); if (c0.width !== F.w || c0.height !== F.h) { c0.width = F.w; c0.height = F.h; } fit(); }
+    if (c0) { const F = t || format(); if (c0.width !== F.w || c0.height !== F.h) { c0.width = F.w; c0.height = F.h; } fit(); }
     await resolveImages(s);
     const c = $('#stage');
     if (!c) return;
-    drawSlide(c, s, format(), { selectedId: multi || selected, handles: true, showHidden: true, guides });
+    drawSlide(c, s, format(), { selectedId: multi || selected, handles: true, showHidden: true, guides, tile: t });
     fit();
     drawList();
     // Panelden çıkarken (change) panel yeniden çizilmez: aynı anda basılan düğmenin tıklaması kaybolmasın
@@ -1108,7 +1209,7 @@ async function renderEditor(view, brand, id, models) {
   const quick = () => {
     drawCtxBar();
     const c = $('#stage'); if (!c) return;
-    const s = slide(); const opts = () => ({ selectedId: multi || selected, handles: true, showHidden: true, guides });
+    const s = slide(); const t = tileInfo(); const opts = () => ({ selectedId: multi || selected, handles: true, showHidden: true, guides, tile: t });
     drawSlide(c, s, format(), opts());
     if (s.layers.some(l => l.type === 'vector')) resolveImages(s).then(() => { const c2 = $('#stage'); if (c2 && slide() === s) drawSlide(c2, s, format(), opts()); });
   };
@@ -1550,6 +1651,7 @@ async function renderEditor(view, brand, id, models) {
           <label class="small" for="bg-dim">Karartma</label><input type="range" id="bg-dim" min="0" max="80" step="5" value="${bi.dim || 0}">
           <div class="row mt-2"><button type="button" class="btn btn-sm" data-bg-image>Değiştir</button><button type="button" class="btn btn-sm btn-ghost" data-bg-remove>Kaldır</button></div>`
         : `<button type="button" class="btn btn-sm" data-bg-image>${icon('image')}Kütüphaneden zemin görseli seç</button>`}
+        <button type="button" class="btn btn-sm mt-2" data-ed-visual-lib>${icon('image')}Görsel kütüphanesi (Arka plan & Cisimler)</button>
         <h4 class="ed-sub">Bütün sayfalar</h4>
         <div class="stack-sm">${data.slides.length > 1 ? `<button type="button" class="btn btn-sm" data-bg-all>${icon('grid')}Bu zemini bütün sayfalara uygula</button>` : ''}
         <label class="chip-check"><input type="checkbox" id="bg-pin" ${data.bgPin ? 'checked' : ''}><span>Zemini sabitle (yeni sayfalar bu zeminle açılır)</span></label></div>`;
@@ -1751,7 +1853,14 @@ async function renderEditor(view, brand, id, models) {
   function wireStage() {
     const c = $('#stage');
     let drag = null;
-    const point = e => { const r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) }; };
+    const point = e => {
+      const r = c.getBoundingClientRect();
+      const t = tileInfo();
+      return {
+        x: (e.clientX - r.left) * (c.width / r.width) + (t ? t.col * t.w : 0),
+        y: (e.clientY - r.top) * (c.height / r.height) + (t ? t.row * t.h : 0)
+      };
+    };
     // Öğeler panelinden sürükle-bırak
     c.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('text/x-element')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
     c.addEventListener('drop', e => { const id = e.dataTransfer.getData('text/x-element'); const it = id && elMap.get(id); if (!it) return; e.preventDefault(); const p = point(e); const F = format(); addElement(it, { x: p.x * (F.w / c.width), y: p.y * (F.h / c.height) }); });
@@ -2350,6 +2459,19 @@ async function renderEditor(view, brand, id, models) {
       const sh = pr === 'line' ? { w: 600, h: 10, radius: 5 } : pr === 'rounded' ? { w: 360, h: 260, radius: 40 } : { w: 300, h: 300, radius: 0 };
       return addLayer(Object.assign({ id: uid(), type: 'shape', shape: 'rect', x: 90, y: 90, color: brand.colors.primary || '#5b55e6' }, sh));
     }
+    const tp = t.closest('[data-tile-pick]');
+    if (tp) { activeTile = tp.dataset.tilePick === 'all' ? null : Number(tp.dataset.tilePick); setSelected(null); return shell(); }
+    if (t.closest('[data-ed-visual-lib]')) {
+      return openVisualLibraryModal(brand, (asset, kind) => {
+        if (kind === 'bg') {
+          slide().bgImage = { src: asset.url, fit: 'cover', zoom: 100, ox: 0, oy: 0, dim: 18 };
+          markDirty(); drawPanelBody(); redraw();
+          toast(format().cols ? 'Arka plan tüm 3/6/9 kareye kesintisiz yayıldı.' : 'Arka plan uygulandı.', 'success');
+        } else {
+          addAssetLayer(asset);
+        }
+      });
+    }
     const aa = t.closest('[data-add-asset]');
     if (aa) { const a = (await assets()).find(x => x.id === aa.dataset.addAsset); if (a) addAssetLayer(a); return; }
     const sp = t.closest('[data-sticker-pack]');
@@ -2437,6 +2559,32 @@ async function renderEditor(view, brand, id, models) {
           const blob = await slideBlob(slide(), format());
           const logo = (await api.assets(brand.id, 'logo')).assets[0];
           return youtubePreview(brand, URL.createObjectURL(blob), { title: post.title, logoUrl: logo ? logo.url : null });
+        }
+        if (a === 'ig-series-preview') {
+          const F = format();
+          const cols = F.cols || 3; const rows = F.rows || 1;
+          const tw = Math.round(F.w / cols); const th = Math.round(F.h / rows);
+          const total = cols * rows;
+          const m = openModal({
+            title: "Instagram'da Nasıl Görünecek? (Kareye tıklayarak tek tek düzenle)",
+            body: `<p class="small muted mb-2">Instagram profilinde yan yana ${cols} sütun halinde böyle bütün görünür. Düzenlemek istediğin kareye tıkla.</p>
+              <div class="ig-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));gap:4px;max-width:520px;margin:0 auto;">
+                ${Array.from({ length: total }, (_, i) => `<button type="button" class="ig-cell ${activeTile === i ? 'is-active' : ''}" data-ig-pick="${i}" style="border:none;padding:0;cursor:pointer;position:relative;"><canvas data-ig-tile="${i}" style="width:100%;display:block;border-radius:4px;"></canvas><span class="ig-date">${i + 1}/${total}</span></button>`).join('')}
+              </div>`,
+            submitLabel: 'Kapat',
+            onSubmit: () => true
+          });
+          resolveImages(slide()).then(() => {
+            for (let i = 0; i < total; i++) {
+              const cv = m.form.querySelector(`[data-ig-tile="${i}"]`);
+              if (cv) drawSlide(cv, slide(), F, { tile: { col: i % cols, row: Math.floor(i / cols), w: tw, h: th }, maxSide: 360 });
+            }
+          });
+          m.form.addEventListener('click', ev => {
+            const pk = ev.target.closest('[data-ig-pick]');
+            if (pk) { activeTile = Number(pk.dataset.igPick); m.close(); shell(); }
+          });
+          return;
         }
         if (a === 'template') {
           return saveAsTemplateModal(brand, post, { currentTplId: data.template ? data.template.id : null,

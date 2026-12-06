@@ -181,14 +181,16 @@ export function drawThumb(canvas, slide, format) {
   thumbObserver.observe(canvas);
 }
 
-export function drawSlide(canvas, slide, format, { selectedId = null, handles = false, guides = [], showHidden = false, maxSide = 0 } = {}) {
+export function drawSlide(canvas, slide, format, { selectedId = null, handles = false, guides = [], showHidden = false, maxSide = 0, tile = null } = {}) {
   const selSet = new Set([].concat(selectedId || [])); // tek katman ya da Ctrl+A ile çoklu seçim
+  const outW = tile ? tile.w : format.w;
+  const outH = tile ? tile.h : format.h;
   // Küçük önizleme: büyük panolar (seri 3240×4050) tam çözünürlükte çizilmez, en uzun kenar maxSide'a indirilir
-  const k = maxSide ? Math.min(1, maxSide / Math.max(format.w, format.h)) : 1;
-  canvas.width = Math.round(format.w * k);
-  canvas.height = Math.round(format.h * k);
+  const k = maxSide ? Math.min(1, maxSide / Math.max(outW, outH)) : 1;
+  canvas.width = Math.round(outW * k);
+  canvas.height = Math.round(outH * k);
   const ctx = canvas.getContext('2d');
-  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.setTransform(k, 0, 0, k, tile ? -tile.col * tile.w * k : 0, tile ? -tile.row * tile.h * k : 0);
   ctx.clearRect(0, 0, format.w, format.h);
   ctx.fillStyle = slide.bgGradient ? gradientFill(ctx, slide.bgGradient, 0, 0, format.w, format.h) : (slide.bg || '#ffffff');
   ctx.fillRect(0, 0, format.w, format.h);
@@ -292,14 +294,14 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
       ctx.strokeRect(b.x - 8, b.y - 8, b.w + 16, b.h + 16);
       if (handles && selSet.size === 1) {
         ctx.setLineDash([]);
-        const s = Math.max(16, Math.round(format.w / 60));
+        const s = Math.max(16, Math.round(outW / 60));
         for (const [hx, hy] of Object.values(handlesOf(ctx, l))) { ctx.fillStyle = '#ffffff'; ctx.lineWidth = 3; ctx.fillRect(hx - s / 2, hy - s / 2, s, s); ctx.strokeRect(hx - s / 2, hy - s / 2, s, s); }
       }
       ctx.restore();
     }
   }
-  // Seri panosu (yalnız düzenleyicide): kesim çizgileri, profil ızgarasının 3:4 kırpımında görünmeyen kenarlar, kare numaraları
-  if (handles && format.cols) drawSeriesGuides(ctx, format);
+  // Seri panosu (yalnız düzenleyicide ve tüm pano açıkken): kesim çizgileri, profil ızgarasının 3:4 kırpımında görünmeyen kenarlar, kare numaraları
+  if (handles && format.cols && !tile) drawSeriesGuides(ctx, format);
   // Hizalama çizgileri (sürüklerken mıknatısın tuttuğu yer)
   if (guides.length) {
     ctx.save(); ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 3; ctx.setLineDash([]);

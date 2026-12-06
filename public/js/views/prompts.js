@@ -41,15 +41,15 @@ export async function renderPrompts(view, brand, sub) {
 
   view.innerHTML = `
     ${pageHead({
-      title: 'Prompt Studio', desc: `${esc(brand.name)} için Google Flow'da üretilecek Reels senaryoları: saniye saniye, sahne sahne, sabit şablona bağlı. Görsel, video, metin, reklam ve post prompt'ları da yazılır; marka kimliği her prompt'a otomatik eklenir.`,
-      actions: `${aiReady ? `<button class="btn" data-bulk-reels title="Havuzdan birkaç Reels fikri seç; senaryoları arka planda yazılır, bitince haber verilir">${icon('grid')}Toplu Reels</button>` : ''}<button class="btn" data-builder>${icon('sparkle')}Şablon oluşturucu</button>
+    title: 'Prompt Studio', desc: `${esc(brand.name)} için Google Flow'da üretilecek Reels senaryoları: saniye saniye, sahne sahne, sabit şablona bağlı. Görsel, video, metin, reklam ve post prompt'ları da yazılır; marka kimliği her prompt'a otomatik eklenir.`,
+    actions: `${aiReady ? `<button class="btn" data-bulk-reels title="Havuzdan birkaç Reels fikri seç; senaryoları arka planda yazılır, bitince haber verilir">${icon('grid')}Toplu Reels</button>` : ''}<button class="btn" data-builder>${icon('sparkle')}Şablon oluşturucu</button>
         <details class="menu-dd"><summary class="btn">${icon('notes')}Kütüphanem ▾</summary><div class="menu-dd-list" role="menu">
           <button type="button" role="menuitem" data-rules><b>Kural şablonlarım</b><span class="xsmall muted">Bu markanın uzun prompt iskeletleri</span></button>
           <button type="button" role="menuitem" data-recipes><b>Tariflerim</b><span class="xsmall muted">Kaydettiğin hazır prompt'lar; başka markadan da kopyalanır</span></button>
           <button type="button" role="menuitem" data-reels-settings><b>Reels ayarları</b><span class="xsmall muted">Konuşan karakterin adı, görsel stil, kapak yazısı stili</span></button>
           <button type="button" role="menuitem" data-manual><b>Elle prompt kaydet</b><span class="xsmall muted">Başka yerde yazdığın prompt'u buraya ekle</span></button>
         </div></details>`
-    })}
+  })}
     <section class="card mb-4">
       <div class="tabs mb-3" role="tablist" aria-label="Prompt Studio"><button type="button" role="tab" class="active" aria-selected="true" data-ps-tab="yeni">Yeni prompt</button><button type="button" role="tab" aria-selected="false" data-ps-tab="hizli">Hızlı görsel</button></div>
       <div id="ps-pane-hizli" hidden><p class="small muted mb-2">İki soruyla tek parça AI görseli: prompt yazılır, Prompt Studio'ya kaydedilir ve görsel üretilir. Görsel kütüphaneye "AI görseli" olarak düşer; Post stüdyosunda Yüklemeler ya da Zemin panelinden kullanabilirsin.</p><div id="ps-tpl"></div></div>
@@ -437,7 +437,34 @@ async function renderDetail(view, brand, id, models) {
     const panelBox = (k, title, inner) => `<div class="ed-pane" data-pane="${k}" ${panel === k ? '' : 'hidden'}><h3 class="ed-panel-title">${title}</h3>${inner}</div>`;
     const toolMap = (meta.kinds[p.kind] || {}).tools || {};
     const hasTools = Object.keys(toolMap).length > 0;
-    const rails = [...(p.kind === 'reels' ? [['yayin', 'Yayın', 'film']] : []), ['gelistir', 'Geliştir', 'sparkle'], ...(hasTools ? [['arac', 'Hedef araç', 'wand']] : []), ...(IMAGE_KINDS[p.kind] ? [['gorsel', 'Görsel üret', 'image']] : []), ['surumler', 'Sürümler', 'refresh']];
+    const rails = [...(p.kind === 'reels' ? [['yayin', 'Yayın', 'film']] : []), ['onizleme', 'Önizleme', 'eye'], ['gelistir', 'Geliştir', 'sparkle'], ...(hasTools ? [['arac', 'Hedef araç', 'wand']] : []), ...(IMAGE_KINDS[p.kind] ? [['gorsel', 'Görsel üret', 'image']] : []), ['surumler', 'Sürümler', 'refresh']];
+    const renderPreviewPane = () => {
+      if (p.plan && Array.isArray(p.plan.scenes) && p.plan.scenes.length) {
+        const totalSec = p.plan.scenes.reduce((s, x) => s + (Number(x.duration) || 0), 0);
+        return `
+          <div class="xsmall muted mb-2">${p.plan.scenes.length} sahne · Toplam ${Number(totalSec.toFixed(1))} sn${p.plan.screenTitle ? ` · Kapak: <b>"${esc(p.plan.screenTitle)}"</b>` : ''}</div>
+          ${p.plan.setting ? `<div class="xsmall muted mb-2"><b>Mekân/Işık:</b> ${esc(p.plan.setting)}</div>` : ''}
+          <div class="stack-sm">
+            ${p.plan.scenes.map((sc, idx) => {
+          const beats = Array.isArray(sc.beats) ? sc.beats : [];
+          const slowBeat = beats.some(b => (Number(b.to) - Number(b.from)) > 2.2);
+          return `
+                <div class="card" style="padding:10px 12px;">
+                  <div class="row-between mb-1"><b>Sahne ${idx + 1}</b><span class="tag">${Number(sc.duration) || 0} sn</span></div>
+                  ${slowBeat ? '<div class="xsmall" style="color:#b45309;margin-bottom:4px;">2 sn üzeri tek parça aralık var; "Uzat" ile akışı sıklaştırabilirsin.</div>' : ''}
+                  ${beats.length ? `<ul class="xsmall" style="margin:0 0 6px 16px;padding:0;">${beats.map(b => `<li><b>${b.from}–${b.to} sn:</b> ${esc(b.action || '')}${b.camera ? ` <span class="muted">(${esc(b.camera)})</span>` : ''}</li>`).join('')}</ul>` : ''}
+                  ${sc.line ? `<div class="xsmall"><b>Replik${sc.lineFrom != null ? ` (${sc.lineFrom}–${sc.lineTo} sn)` : ''}:</b> "${esc(sc.line)}"</div>` : ''}
+                </div>`;
+        }).join('')}
+          </div>
+          ${p.plan.punchline ? `<div class="xsmall muted mt-2"><b>Asıl espri / final:</b> ${esc(p.plan.punchline)}</div>` : ''}
+        `;
+      }
+      if (p.scenes && p.scenes.length) {
+        return `<div class="stack-sm">${p.scenes.map((s, idx) => `<div class="card" style="padding:10px 12px;"><b>Sahne ${idx + 1}: ${esc(s.title || '')}</b><pre class="xsmall mt-1" style="white-space:pre-wrap;font-family:inherit;">${esc(s.text || '')}</pre></div>`).join('')}</div>`;
+      }
+      return `<div class="xsmall muted mb-2">${p.text.length} karakter</div><pre class="small" style="white-space:pre-wrap;font-family:inherit;line-height:1.55;">${esc(p.text || '')}</pre>`;
+    };
     const to = p.toolOutput;
     const outBox = (label, key, value, rows) => `<div class="field mt-2"><div class="row"><span class="field-label grow">${label}</span><button type="button" class="btn btn-sm btn-ghost" data-copy-tool="${key}">Kopyala</button></div><textarea class="textarea" rows="${rows}" readonly data-tool-out="${key}">${esc(value)}</textarea></div>`;
     const toolPane = hasTools ? panelBox('arac', 'Hedef araç', `<p class="small muted mb-3">Aynı prompt seçtiğin araca göre biçimlenir: oran yazımı, negatif prompt alanı ve uzunluk. Araç seçiliyken yapılan geliştirmeler de bu araca göre yazılır.</p>
@@ -461,6 +488,7 @@ async function renderDetail(view, brand, id, models) {
             </div></div>
           <span class="spacer"></span>
           <h1 class="ed-title" title="${esc(p.title)}">${esc(p.title)}</h1>
+          <button type="button" class="ed-top-btn" data-rail="onizleme">${icon('eye')}<span>Önizle</span></button>
           <button type="button" class="ed-top-btn ed-save" data-save>Kaydet</button>
           <button type="button" class="ed-share" data-copy="text">Prompt'u kopyala</button>
         </header>
@@ -478,7 +506,7 @@ async function renderDetail(view, brand, id, models) {
               <div class="field mt-3"><label for="pp-brief">Girişi değiştir</label>
                 <textarea class="textarea" id="pp-brief" rows="3" maxlength="2000" placeholder="Yeni isteği yaz; prompt baştan yazılır">${esc(p.brief)}</textarea>
                 <button class="btn btn-sm mt-2" data-rebrief>Yeni girişe göre yeniden yaz</button></div>`
-              : '<div class="notice"><div><strong>AI bağlı değil.</strong> Geliştirme işlemleri için bir sağlayıcı bağla. Elle düzenleyip kaydedebilirsin.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>')}
+      : '<div class="notice"><div><strong>AI bağlı değil.</strong> Geliştirme işlemleri için bir sağlayıcı bağla. Elle düzenleyip kaydedebilirsin.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>')}
             ${toolPane}
             ${p.kind === 'reels' ? panelBox('yayin', 'Yayın paketi', `<div class="field"><label for="pp-status">Durum</label><select class="select" id="pp-status">${Object.entries(meta.statuses || {}).map(([k, v]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
               <div class="stack-sm mt-3">${p.content ? `<a class="btn btn-sm" href="#/m/${esc(brand.id)}/takvim">${icon('calendar')}Takvimde · ${esc(when(p.content.scheduledAt || p.updatedAt))}</a>` : `<button type="button" class="btn btn-sm" data-rl-schedule>${icon('calendar')}Takvime ekle</button>`}
@@ -494,14 +522,15 @@ async function renderDetail(view, brand, id, models) {
               ${p.plan.scenes.some(x => x.firstFrame) ? `<p class="xsmall muted mb-2">Her sahnenin ilk karesi için görsel prompt'u: stil, karakterin sabit görünüşü ve mekân her sahnede birebir aynı. Görseli üretip Flow'da "görselden video" ile sahneyi başlat.</p>
                 ${p.plan.scenes.map((x, i) => x.firstFrame ? `<div class="field mt-2"><div class="row"><span class="grow small strong">Sahne ${i + 1}</span><button type="button" class="btn btn-sm btn-ghost" data-ff-copy="${i}">Kopyala</button></div><textarea class="textarea" rows="4" readonly>${esc(x.firstFrame)}</textarea></div>` : '').join('')}
                 <div class="row mt-2"><button type="button" class="btn btn-sm btn-ghost" data-ff-write>Yeniden yaz</button></div>`
-              : `<p class="xsmall muted mb-2">Flow'da karakterin ve mekânın sahneden sahneye değişmemesi için her sahneye ilk kare görseli prompt'u yazılır (karakter kitabındaki görünüş ve plandaki mekân aynen girer).</p><button type="button" class="btn btn-sm" data-ff-write>İlk kare prompt'larını yaz</button>`}` : ''}
+            : `<p class="xsmall muted mb-2">Flow'da karakterin ve mekânın sahneden sahneye değişmemesi için her sahneye ilk kare görseli prompt'u yazılır (karakter kitabındaki görünüş ve plandaki mekân aynen girer).</p><button type="button" class="btn btn-sm" data-ff-write>İlk kare prompt'larını yaz</button>`}` : ''}
               <hr class="sep">
               <div class="field-label">İngilizce (Flow için, isteğe bağlı)</div>
               ${p.scenesEn && p.scenesEn.length ? `<p class="xsmall muted mb-2">Replikler ve kapak yazısı Türkçe kaldı. Türkçe sahneleri değiştirirsen İngilizcesi silinir, yeniden çevirirsin.</p>
                 ${p.scenesEn.map((x, i) => `<div class="field mt-2"><div class="row"><span class="grow small strong">Sahne ${i + 1}</span><button type="button" class="btn btn-sm btn-ghost" data-en-copy="${i}">Kopyala</button></div><textarea class="textarea" rows="4" readonly data-en-text="${i}">${esc(x.text)}</textarea></div>`).join('')}
                 <div class="row mt-2"><button type="button" class="btn btn-sm btn-ghost" data-en-all>Hepsini kopyala</button><button type="button" class="btn btn-sm btn-ghost" data-translate>Yeniden çevir</button></div>`
-              : `<p class="xsmall muted mb-2">Senaryo Türkçe yazılır. Flow'da İngilizce daha iyi sonuç verirse buradan çevir; replikler ve kapak yazısı Türkçe kalır.</p><button type="button" class="btn btn-sm" data-translate>İngilizceye çevir</button>`}`) : ''}
+          : `<p class="xsmall muted mb-2">Senaryo Türkçe yazılır. Flow'da İngilizce daha iyi sonuç verirse buradan çevir; replikler ve kapak yazısı Türkçe kalır.</p><button type="button" class="btn btn-sm" data-translate>İngilizceye çevir</button>`}`) : ''}
             ${IMAGE_KINDS[p.kind] ? panelBox('gorsel', "Bu prompt'la görsel üret", '<p class="small muted mb-3">Prompt kutusundaki metin seçtiğin görsel modeline gönderilir; sonuç kütüphaneye kaydedilir.</p><div id="pp-image"></div>') : ''}
+            ${panelBox('onizleme', 'Sahne & Prompt Önizleme', renderPreviewPane())}
             ${panelBox('surumler', `Sürümler <span class="small muted">${p.versions.length}</span>`, `<ul class="version-list">${p.versions.map((v, i) => `<li><div class="grow"><div class="small strong">${esc(v.note)}</div><div class="xsmall muted">${esc(when(v.createdAt))}${v.modelLabel ? ` · ${esc(v.modelLabel)}` : ''}</div></div>
               <button class="btn btn-sm btn-ghost" data-show="${esc(v.id)}">Göster</button>
               ${i === 0 ? '<span class="xsmall muted">Şu anki</span>' : `<button class="btn btn-sm btn-ghost" data-restore="${esc(v.id)}">Geri dön</button>`}</li>`).join('')}</ul>`)}
@@ -519,6 +548,18 @@ async function renderDetail(view, brand, id, models) {
                       <div class="row"><button type="button" class="btn btn-sm" data-scene-act="extend" data-i="${i}">Uzat</button><input class="input input-sm" data-scene-how="${i}" maxlength="500" placeholder="Beğenmediğin kısmı nasıl değiştireyim?" aria-label="Sahne ${i + 1} için talimat"><button type="button" class="btn btn-sm" data-scene-act="rewrite" data-i="${i}">Değiştir</button></div>
                     </article>`).join('')}
                     <div class="row"><button type="button" class="btn btn-sm btn-primary" data-scene-act="add">${icon('plus')}Bir sahne daha üret (devamı)</button><span class="xsmall muted">Sahneleri elle de düzenleyebilirsin; Kaydet'e bas.</span></div></div>
+                  ${(() => {
+          const speechLines = p.scenes.map((s, i) => {
+            const planLine = p.plan && p.plan.scenes && p.plan.scenes[i] && p.plan.scenes[i].line;
+            const m = String(s.text || '').match(/(?:Söyleyeceği cümle|Konuşma[^:\n]*|Replik)\s*:\s*["“]?([^"\n”]+)["”]?/i) || String(s.text || '').match(/["“]([^"\n”]{8,})["”]/);
+            const line = (planLine || (m && m[1]) || '').trim();
+            const dur = p.plan && p.plan.scenes && p.plan.scenes[i] && p.plan.scenes[i].duration;
+            return { idx: i + 1, line, dur };
+          });
+          return speechLines.some(x => x.line)
+            ? `<div class="card mt-3" style="padding:12px 14px;background:var(--surface-2,#faf8f5);"><div class="row-between mb-2"><b>Maskotun Konuşma Önizlemesi</b><span class="xsmall muted">Tüm sahnelerdeki replikler</span></div><ol class="small" style="margin:0 0 0 18px;padding:0;display:grid;gap:6px;">${speechLines.map(x => `<li><b>Sahne ${x.idx}${x.dur ? ` (${x.dur} sn)` : ''}:</b> ${x.line ? `"${esc(x.line)}"` : '<span class="muted">Replik bulunamadı</span>'}</li>`).join('')}</ol></div>`
+            : '';
+        })()}
                   <textarea class="textarea prompt-text" id="pp-text" rows="6" maxlength="30000" readonly hidden>${esc(p.text)}</textarea>` : `<textarea class="textarea prompt-text" id="pp-text" rows="12" maxlength="30000">${esc(p.text)}</textarea>`}</div>
                 ${p.english && p.lang !== 'tr' ? `<div class="field mt-3"><label for="pp-tr">Türkçesi (okumak için)</label><textarea class="textarea" id="pp-tr" rows="7" maxlength="30000">${esc(p.textTr)}</textarea></div>` : ''}
                 ${p.plan ? `<div class="ps-plan-check mt-2 ${p.planIssues.length ? 'warn' : 'ok'}" role="status"><b>Senaryo planına uyum${p.planIssues.length ? `: ${p.planIssues.length} uyarı` : ': replikler ve süreler birebir ✓'}</b>${p.planIssues.length ? `<ul>${p.planIssues.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</div>` : ''}
@@ -705,7 +746,7 @@ function rulesModal(brand, meta, kind, onChange) {
     body: `<p class="small muted mb-3">Prompt'ların hep aynı yapıda yazılmasını istiyorsan şablonunu buraya kaydet. <b>[Köşeli parantez]</b> içindeki alanları yapay zekâ isteğine göre doldurur; başlıklar ve diğer bütün cümleler kelimesi kelimesine aynen kalır. Sahneli üretimde her sahne bu şablonun bir kopyası olur.</p>
       <div id="rl-list"><p class="small muted">Yükleniyor…</p></div>
       <div class="row mt-3"><button type="button" class="btn btn-primary" data-rl-builder>${icon('sparkle')}Şablon oluşturucu</button><button type="button" class="btn" data-rl-new>${icon('plus')}Boş şablon</button>${RULE_EXAMPLES.map(x => `<button type="button" class="btn btn-ghost" data-rl-example="${esc(x.id)}">${icon('notes')}Hazır örnek: ${esc(x.name)}</button>`).join('')}</div>`,
-    onSubmit: async () => {}
+    onSubmit: async () => { }
   });
   const box = m.form.querySelector('#rl-list');
   let list = [];
