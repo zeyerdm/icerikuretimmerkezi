@@ -693,10 +693,51 @@ async function renderGrid(view, brand) {
     return [e];
   };
 
+  // Sıra değiştirme: ızgaradaki yer paylaşım zamanından gelir (en yeni sol üstte). Bir kare sürüklenince takvimdeki
+  // paylaşım saatleri yeni sıraya dağıtılır: aynı saat aralıkları kalır, yalnız hangi gönderinin hangi saatte çıkacağı değişir.
+  // Yayınlanmış ve tarihsiz gönderiler yerinde kalır. Aynı saate düşen gönderiler 5'er dakika ayrılır (yoksa sıra belirsiz olur).
+  const movable = c => Boolean(c.scheduledAt) && c.status !== 'yayinlandi';
+  const order = () => contents.filter(c => ((c.postId && postById.has(c.postId)) || (c.reelsId && reelsById.has(c.reelsId))) && movable(c))
+    .sort((a, b) => new Date(b.scheduledAt) - new Date(a.scheduledAt));
+  const seriesOf = c => { const p = c.postId && postById.get(c.postId); return p && p.data.series && p.data.series.boardId ? p.data.series : null; };
+  let saving = false;
+  async function applyOrder(next, msg) {
+    if (saving) return;
+    const cur = order();
+    const slots = []; cur.forEach((c, i) => { const t = new Date(c.scheduledAt).getTime(); slots.push(i ? Math.min(t, slots[i - 1] - 5 * 60000) : t); });
+    const ch = next.map((c, i) => ({ c, at: new Date(slots[i]).toISOString() })).filter(x => new Date(x.c.scheduledAt).getTime() !== new Date(x.at).getTime());
+    if (!ch.length) return toast('Sıra zaten böyle.', 'info');
+    saving = true;
+    try {
+      for (const x of ch) { await api.updateContent(x.c.id, { scheduledAt: x.at }); x.c.scheduledAt = x.at; }
+      toast(msg || 'Sıra değişti; takvimdeki paylaşım saatleri buna göre güncellendi.', 'success', 5000);
+    } catch (err) { toast(err.message, 'error', 6000); }
+    finally { saving = false; draw(); }
+  }
+  // Serileri yan yana diz: aynı serinin kareleri 1 … n sırasıyla arka arkaya gelir ve satır başından başlar
+  // (satır başına denk gelmiyorsa araya sonraki tekil gönderiler çekilir).
+  function seriesOrder() {
+    const cur = order(); const seen = new Set(); const units = [];
+    for (const c of cur) {
+      if (seen.has(c.id)) continue;
+      const s = seriesOf(c);
+      if (!s) { seen.add(c.id); units.push([c]); continue; }
+      const block = cur.filter(x => { const sx = seriesOf(x); return sx && sx.boardId === s.boardId; }).sort((a, b) => seriesOf(a).index - seriesOf(b).index);
+      block.forEach(x => seen.add(x.id)); units.push(block);
+    }
+    const out = [];
+    while (units.length) {
+      const u = units.shift();
+      if (u.length > 1) while (out.length % 3) { const j = units.findIndex(x => x.length === 1); if (j < 0) break; out.push(units.splice(j, 1)[0][0]); }
+      out.push(...u);
+    }
+    return out;
+  }
+
   function items() {
     const sched = contents.filter(c => (c.postId && postById.has(c.postId)) || (c.reelsId && reelsById.has(c.reelsId)))
       .sort((a, b) => new Date(b.scheduledAt || 0) - new Date(a.scheduledAt || 0))
-      .flatMap(c => expandEntry({ key: c.id, when: c.scheduledAt, status: c.statusLabel, post: c.postId ? postById.get(c.postId) : null, reels: c.reelsId ? reelsById.get(c.reelsId) : null, title: c.title }));
+      .flatMap(c => expandEntry({ key: c.id, cid: movable(c) ? c.id : null, when: c.scheduledAt, status: c.statusLabel, post: c.postId ? postById.get(c.postId) : null, reels: c.reelsId ? reelsById.get(c.reelsId) : null, title: c.title }));
     if (!withDrafts) return sched;
     const used = new Set(sched.filter(x => x.post).map(x => x.post.id));
     const drafts = igPosts.filter(p => !used.has(p.id)).flatMap(p => expandEntry({ key: 'd' + p.id, when: null, status: 'Taslak', post: p, title: p.title, draft: true }));
@@ -707,11 +748,12 @@ async function renderGrid(view, brand) {
     const list = items();
     view.innerHTML = `
       ${pageHead({ title: 'Izgara önizlemesi', desc: 'Planlanan gönderilerin Instagram profilinde nasıl duracağı (en yeni sol üstte). Renk dengesi ve tekrar eden düzenleri paylaşmadan önce gör.',
-        actions: `<label class="check"><input type="checkbox" id="gr-drafts" ${withDrafts ? 'checked' : ''}> Takvimde olmayan tasarımları da göster</label><a class="btn btn-ghost" href="${base(brand)}">${icon('back')}Post stüdyosu</a>` })}
+        actions: `${order().some(seriesOf) ? `<button type="button" class="btn" id="gr-series" title="Aynı serinin kareleri 1, 2, 3 sırasıyla yan yana ve satır başından gelsin">${icon('grid')}Serileri yan yana diz</button>` : ''}<label class="check"><input type="checkbox" id="gr-drafts" ${withDrafts ? 'checked' : ''}> Takvimde olmayan tasarımları da göster</label><a class="btn btn-ghost" href="${base(brand)}">${icon('back')}Post stüdyosu</a>` })}
+      ${order().length > 1 ? '<p class="small muted ig-hint">Sırayı değiştirmek için bir kareyi tutup başka bir karenin üstüne bırak. Takvimdeki paylaşım saatleri kendiliğinden yer değiştirir.</p>' : ''}
       <div class="ig-phone">
         <div class="ig-head">${logo ? `<img class="ig-avatar" src="${esc(logo.url)}" alt="">` : `<div class="ig-avatar ig-avatar-txt" style="background:${esc(brand.colors.primary || '#5b55e6')}">${esc(brand.name.charAt(0))}</div>`}
           <div><div class="strong">${esc(brand.name)}</div><div class="xsmall muted">${esc(brand.slogan || brand.sector || '')}</div><div class="xsmall">${list.length} gönderi</div></div></div>
-        ${list.length ? `<div class="ig-grid">${list.map(x => `<a class="ig-cell ${x.draft ? 'is-draft' : ''}" href="${x.post ? `${base(brand)}/${esc(x.post.id)}` : `#/m/${esc(brand.id)}/reels/${esc(x.reels.id)}`}" title="${esc(x.title)}${x.when ? ' · ' + esc(new Date(x.when).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })) : ''} · ${esc(x.status)}">
+        ${list.length ? `<div class="ig-grid">${list.map(x => `<a class="ig-cell ${x.draft ? 'is-draft' : ''} ${x.cid ? 'can-move' : ''}" ${x.cid ? `draggable="true" data-cid="${esc(x.cid)}"` : 'draggable="false"'} href="${x.post ? `${base(brand)}/${esc(x.post.id)}` : `#/m/${esc(brand.id)}/reels/${esc(x.reels.id)}`}" title="${esc(x.title)}${x.when ? ' · ' + esc(new Date(x.when).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })) : ''} · ${esc(x.status)}">
             <canvas data-cell="${esc(x.key)}" width="1080" height="1350"></canvas>
             ${x.reels ? `<span class="ig-badge">${icon('film')}</span>` : x.post && x.post.data.slides.length > 1 ? `<span class="ig-badge">${icon('grid')}</span>` : ''}
             <span class="ig-date">${x.draft ? 'taslak' : x.when ? esc(new Date(x.when).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })) : 'tarihsiz'}</span></a>`).join('')}</div>`
@@ -744,6 +786,20 @@ async function renderGrid(view, brand) {
     ctx.drawImage(src, (1080 - w) / 2, (1350 - h) / 2, w, h);
   }
 
+  let dragId = null;
+  view.ondragstart = e => { const c = e.target.closest && e.target.closest('.ig-cell[data-cid]'); if (!c) return; dragId = c.dataset.cid; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', dragId); } catch { /* bazı tarayıcılar */ } c.classList.add('is-drag'); };
+  view.ondragend = () => { dragId = null; view.querySelectorAll('.ig-cell.is-drag, .ig-cell.is-over').forEach(x => x.classList.remove('is-drag', 'is-over')); };
+  view.ondragover = e => { const c = e.target.closest && e.target.closest('.ig-cell[data-cid]'); if (!dragId || !c) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; view.querySelectorAll('.ig-cell.is-over').forEach(x => { if (x !== c) x.classList.remove('is-over'); }); if (c.dataset.cid !== dragId) c.classList.add('is-over'); };
+  view.ondrop = e => {
+    const c = e.target.closest && e.target.closest('.ig-cell[data-cid]'); if (!dragId || !c) return;
+    e.preventDefault();
+    const cur = order(); const from = cur.findIndex(x => x.id === dragId); const to = cur.findIndex(x => x.id === c.dataset.cid);
+    dragId = null;
+    if (from < 0 || to < 0 || from === to) return;
+    const next = cur.slice(); next.splice(to, 0, next.splice(from, 1)[0]);
+    applyOrder(next);
+  };
+  view.onclick = e => { if (e.target.closest('#gr-series')) applyOrder(seriesOrder(), 'Seriler yan yana dizildi; takvimdeki paylaşım saatleri buna göre güncellendi.'); };
   view.onchange = e => {
     if (e.target.id !== 'gr-drafts') return;
     withDrafts = e.target.checked;

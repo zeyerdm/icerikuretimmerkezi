@@ -1006,6 +1006,10 @@ body.editor-mode #daily-slot { display: none; }
 .ig-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; background: var(--line); }
 .ig-cell { position: relative; display: block; background: #f1f1f5; }
 .ig-cell canvas { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; }
+.ig-cell.can-move { cursor: grab; }
+.ig-cell.is-drag { opacity: .35; }
+.ig-cell.is-over { outline: 3px solid var(--brand); outline-offset: -3px; }
+.ig-hint { max-width: 420px; margin: 0 auto 10px; text-align: center; }
 .ig-cell.is-draft { opacity: .65; outline: 2px dashed var(--brand); outline-offset: -2px; }
 .ig-badge { position: absolute; top: 6px; right: 6px; color: #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 .ig-badge svg { width: 16px; height: 16px; }
