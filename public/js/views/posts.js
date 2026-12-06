@@ -1901,6 +1901,7 @@ async function renderEditor(view, brand, id, models) {
     if (panel === 'ai') {
       const cmds = [['kisalt', 'Kısalt'], ['kanca', 'Güçlü kanca'], ['samimi', 'Samimi'], ['resmi', 'Resmi'], ['cta', "CTA'yı güçlendir"], ['sade', 'Sadeleştir'], ['yazim', 'Yazımı düzelt'], ['kontrol', 'Kontrol et']];
       box.innerHTML = `${head}
+        <input class="input mb-2" id="bf-topic" maxlength="200" aria-label="Bu post ne hakkında?" placeholder="Bu post ne hakkında? (ör. içtihat arama modülü)" value="${esc(view._fillTopic || '')}">
         <button type="button" class="btn btn-primary w-full mb-3" data-brand-fill title="Logoyu yerine koyar, boş görsel alanlarını markanın görselleriyle doldurur, örnek metinleri marka için yeniden yazar (metinleri onayına sunar)">${icon('sparkle')}Markaya göre doldur</button>
         <h4 class="ed-sub">Hızlı düzen <span class="xsmall muted">· AI'sız</span></h4>
         <div class="chips chips-wrap mb-3">
@@ -2447,9 +2448,46 @@ async function renderEditor(view, brand, id, models) {
   // 11.8 Tüm slaytlara uygula: seçili katmanın karşılığı öbür slaytlarda bulunur ve aynı hâle getirilir.
   // Yazı: aynı roldeki yazının stili (metni değil). Görsel: aynı kaynaklı (değiştirildiyse eski kaynaklı) ya da aynı yerdeki
   // görsel; hiç yoksa slayta eklenir (ör. logo). Şekil/QR: aynı türde ve yakın yerdeki katman.
+  // Seri panosu: seçili katman her panonun her karesinde aynı göreli yere işlenir (logo, etiket, yazı stili).
+  // Kareden geniş katmanlar (panoya yayılan çizgi, fotoğraf) bu yola girmez.
+  function applyAllTiles(src, ref, F) {
+    const rows = F.rows || 1; const tw = F.w / F.cols; const th = F.h / rows;
+    const hOf = o => o.h || o.size || 0;
+    const tileAt = o => ({ c: Math.max(0, Math.min(F.cols - 1, Math.floor((o.x + (o.w || 0) / 2) / tw))), r: Math.max(0, Math.min(rows - 1, Math.floor((o.y + hOf(o) / 2) / th))) });
+    const near = (a, b) => Math.abs(a.x - b.x) < 60 && Math.abs(a.y - b.y) < 60;
+    const st = tileAt(ref);
+    const STYLE = ['font', 'weight', 'size', 'color', 'align', 'w', 'opacity'];
+    let changed = 0; let added = 0;
+    data.slides.forEach((sl, i) => {
+      for (let r = 0; r < rows; r++) for (let c = 0; c < F.cols; c++) {
+        if (i === current && c === st.c && r === st.r) continue;
+        const dx = (c - st.c) * tw; const dy = (r - st.r) * th;
+        const at = { x: ref.x + dx, y: ref.y + dy };
+        const pool = sl.layers.filter(l => l !== src);
+        let match;
+        if (src.type === 'text') match = pool.find(l => l.type === 'text' && near(l, at) && Math.abs((l.size || 0) - (ref.size || 0)) < (ref.size || 40) * 0.5);
+        else if (src.type === 'image') match = pool.find(l => l.type === 'image' && near(l, at) && Math.abs(l.w - ref.w) < 80)
+          || pool.find(l => { if (l.type !== 'image' || !(l.src === ref.src || (src.prevSrc && l.src === src.prevSrc) || (ref.assetId && l.assetId === ref.assetId))) return false; const t = tileAt(l); return t.c === c && t.r === r && l.w <= tw * 1.1; });
+        else match = pool.find(l => l.type === src.type && (l.shape || '') === (ref.shape || '') && near(l, at));
+        if (match) {
+          if (src.type === 'text') { STYLE.forEach(k => { if (src[k] !== undefined) match[k] = src[k]; }); ['italic', 'underline', 'strike', 'upper', 'highlight', 'lineHeight', 'letterSpacing'].forEach(k => { if (src[k] !== undefined) match[k] = src[k]; else delete match[k]; }); }
+          else Object.assign(match, JSON.parse(JSON.stringify(Object.assign({}, src, { id: match.id }))));
+          match.x = src.x + dx; match.y = src.y + dy; changed++;
+        } else if (src.type !== 'text') {
+          sl.layers.push(JSON.parse(JSON.stringify(Object.assign({}, src, { id: Math.random().toString(36).slice(2, 10), x: src.x + dx, y: src.y + dy }))));
+          added++;
+        }
+      }
+    });
+    if (!changed && !added) return toast('Öbür karelerde bu katmanın karşılığı bulunamadı.', 'info');
+    selSnap = JSON.parse(JSON.stringify(src));
+    markDirty(); redraw();
+    toast(`Bütün panolarda ${changed} karede güncellendi${added ? `, ${added} kareye eklendi` : ''}. Geri almak için Ctrl+Z.`, 'success', 4500);
+  }
   function applyAll() {
     const src = layer();
     const ref = selSnap && selSnap.id === src.id ? selSnap : src;
+    { const F = format(); if (F.cols && (src.w || 0) <= (F.w / F.cols) * 1.1) return applyAllTiles(src, ref, F); }
     const near = (a, b) => Math.abs(a.x - b.x) < 60 && Math.abs(a.y - b.y) < 60;
     const STYLE = ['font', 'weight', 'size', 'color', 'align', 'w', 'x', 'y', 'opacity'];
     let changed = 0; let added = 0;
@@ -2488,10 +2526,20 @@ async function renderEditor(view, brand, id, models) {
   // Yalnızca yazı girilen alanlar "yazıyor" sayılır; renk, kaydırıcı, seçim, kutucuk ve sayı alanında kısayollar çalışır
   const typing = el => el && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && ['text', 'search', 'email', 'url', 'tel', 'password', ''].includes(el.type || '')));
   const alive = () => view.isConnected && $('#stage');
+  const toOpenTile = list => {
+    const ti = tileInfo(); if (!ti || !list.length) return;
+    const a = list[0]; if ((a.w || 0) > ti.w * 1.1) return;
+    const rowsN = Math.max(1, Math.round(ti.total / ti.cols));
+    const col = Math.max(0, Math.min(ti.cols - 1, Math.floor((a.x + (a.w || 0) / 2) / ti.w)));
+    const row = Math.max(0, Math.min(rowsN - 1, Math.floor((a.y + (a.h || a.size || 0) / 2) / ti.h)));
+    const dx = (ti.col - col) * ti.w; const dy = (ti.row - row) * ti.h;
+    list.forEach(c => { c.x += dx; c.y += dy; });
+  };
   const pasteLayer = l => {
     // Çoklu kopya: hepsi birlikte yapıştırılır ve seçili kalır
     if (Array.isArray(l)) {
       const copies = l.map(x => Object.assign(JSON.parse(JSON.stringify(x)), { id: Math.random().toString(36).slice(2, 10) }));
+      toOpenTile(copies);
       const same = copies.every(c => slide().layers.some(o => o.x === c.x && o.y === c.y));
       copies.forEach(c => { if (same) { c.x += 24; c.y += 24; } slide().layers.push(c); });
       setSelected(null); multi = copies.map(c => c.id); markDirty(); return redraw();
@@ -2499,6 +2547,7 @@ async function renderEditor(view, brand, id, models) {
     // Tek katman: hedef sayfada o konum boşsa TAM AYNI yere yapışır (logoyu öbür sayfaya aynı yere koymak için);
     // aynı yerde zaten bir katman varsa üst üste binmesin diye biraz kaydırılır
     const c = JSON.parse(JSON.stringify(l)); c.id = Math.random().toString(36).slice(2, 10);
+    toOpenTile([c]);
     if (slide().layers.some(o => o.x === c.x && o.y === c.y)) { c.x += 24; c.y += 24; }
     addLayer(c);
   };
@@ -2733,7 +2782,7 @@ async function renderEditor(view, brand, id, models) {
       const texts = aiTexts('all', 'serbest');
       if (texts.length) {
         try {
-          const r = await busyTimer(btn, () => api.postBrandFill(brand.id, { texts, modelRef: ($('#pw-model') || {}).value || null }));
+          const r = await busyTimer(btn, () => api.postBrandFill(brand.id, { texts, topic: view._fillTopic || '', modelRef: ($('#pw-model') || {}).value || null }));
           if (r.changes.length) { applyAi(r.changes); nText = r.changes.length; drawList(); }
           if (!r.usedSources) srcNote = 'Markada okunmuş web sitesi ya da kaynak içeriği bulunamadı; yalnız marka kimliği kullanıldı.';
           if (r.failedParts) srcNote += ' Bazı sayfalar yazılamadı; yeniden dene.';
@@ -3123,7 +3172,7 @@ async function renderEditor(view, brand, id, models) {
     }
     const qk = t.closest('[data-quick]'); if (qk) { quickCmd(qk.dataset.quick); return; }
     const asc = t.closest('[data-ai-scope]'); if (asc) { aiScope = asc.dataset.aiScope; view.querySelectorAll('[data-ai-scope]').forEach(b => b.classList.toggle('active', b === asc)); return; }
-    const bfl = t.closest('[data-brand-fill]'); if (bfl) { await brandFill(bfl); return; }
+    const bfl = t.closest('[data-brand-fill]'); if (bfl) { view._fillTopic = (($('#bf-topic') || {}).value || '').trim(); await brandFill(bfl); return; }
     const acm = t.closest('[data-ai-cmd]'); if (acm) { await runAi(acm.dataset.aiCmd, acm); return; }
     const ash = t.closest('[data-ai-short]'); if (ash) { const iss = (($('#ed-panel-body') || {})._issues || [])[Number(ash.dataset.aiShort)]; if (iss) await runAi('kisalt', ash, iss.layer); return; }
     if (t.closest('[data-ai-apply]')) { const picks = [...view.querySelectorAll('[data-ai-pick]')].filter(x => x.checked).map(x => aiPending[Number(x.dataset.aiPick)]); applyAi(picks); aiPending = null; $('#ai-result').innerHTML = ''; toast(`${picks.length} metin güncellendi. Geri almak için Ctrl+Z.`, 'success'); return; }

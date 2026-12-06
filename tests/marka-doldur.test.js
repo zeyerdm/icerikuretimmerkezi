@@ -16,7 +16,7 @@ test('Markaya göre doldur: her sayfa ayrı istekle yazılır, sınırı aşan m
     const texts = [{ id: 'a1', text: 'Sabah Kahvesi', slide: 0, max: 20 }, { id: 'a2', text: 'Güne yavaş başla', slide: 0, max: 200 }, { id: 'b1', text: 'Sonuç cümlesi', slide: 1, max: 200 }];
     const r = await s.request('POST', `/api/brands/${b.id}/posts/brand-fill`, { texts });
     assert.equal(r.status, 200, JSON.stringify(r.data));
-    assert.equal(calls, 2, 'iki sayfa iki ayrı istek');
+    assert.equal(calls, 3, 'bir plan isteği + iki sayfa için iki ayrı istek');
     assert.deepEqual(r.data.changes.map(c => c.id).sort(), ['a1', 'a2', 'b1']);
     assert.ok(r.data.changes.find(c => c.id === 'a1').text.length <= 20, 'karakter sınırı korunur');
     assert.equal(r.data.usedSources, false);
