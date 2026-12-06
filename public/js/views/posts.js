@@ -1289,6 +1289,13 @@ async function renderEditor(view, brand, id, models) {
   }
 
   let replaceTarget = null;
+  // Şablondaki yer tutucu: gri kutu ve üstündeki "… alanı" etiketi (etiketin kimliği kutununki + 't')
+  const phOf = l => {
+    if (!l) return null; const ls = slide().layers;
+    if (l.type === 'shape') { const label = ls.find(x => x.id === l.id + 't' && x.type === 'text' && /alanı$/.test(x.text || '')); return label ? { shape: l, label } : null; }
+    if (l.type === 'text' && /alanı$/.test(l.text || '') && l.id.endsWith('t')) { const shape = ls.find(x => x.type === 'shape' && x.id + 't' === l.id); return shape ? { shape, label: l } : null; }
+    return null;
+  };
   // Seçili öğenin üstündeki araç çubuğu (Canva benzeri): hızlı yazı boyutu, kalın, büyük harf, hizalama, renk, çevir, saydamlık, konum, çoğalt, kilitle, sil
   function drawCtxBar() {
     const bar = $('#ed-ctxbar'); if (!bar) return;
@@ -1306,7 +1313,8 @@ async function renderEditor(view, brand, id, models) {
     const alignLabel = l && l.align === 'center' ? 'Orta' : l && l.align === 'right' ? 'Sağ' : 'Sol';
     bar.hidden = false;
     bar.innerHTML = many ? [b('arrange', 'layers', 'Konumlandır'), b('group', 'group', 'Grupla'), sep, b('dup', 'copy', 'Çoğalt'), b('del', 'trash', 'Sil', 'class="cb-btn cb-danger"')].join('')
-      : [twinChanged(l) ? b('apply-all', 'grid', 'Diğer sayfalara da uygula', 'data-cb-apply title="Bu öğe öbür sayfalarda da var: yaptığın değişiklik hepsine işlenir"') + sep : '',
+      : [phOf(l) ? b('ph-fill', 'image', 'Görsel ekle', 'data-cb-apply title="Bu alana kendi görselini koy"') + sep : '',
+        twinChanged(l) ? b('apply-all', 'grid', 'Diğer sayfalara da uygula', 'data-cb-apply title="Bu öğe öbür sayfalarda da var: yaptığın değişiklik hepsine işlenir"') + sep : '',
         aiReady && l.type === 'text' ? b('ai', 'sparkle', "AI'ya sor") : '',
         l.type === 'text' ? b('edit', 'edit', 'Metni yaz') : b('edit', 'edit', 'Düzenle'),
         l.type === 'text' ? `<span class="cb-size-grp" title="Yazı boyutu"><button type="button" data-cb="size-" aria-label="Yazıyı küçült">−</button><span class="cb-size-val">${Math.round(l.size)}</span><button type="button" data-cb="size+" aria-label="Yazıyı büyüt">+</button></span>` : '',
@@ -1335,6 +1343,7 @@ async function renderEditor(view, brand, id, models) {
     if (k === 'size+' && l && l.type === 'text') { l.size = Math.min(300, Math.round(l.size + 4)); markDirty(false, `${l.id}:size`); return redraw({ keepProps: false }); }
     if (k === 'bold' && l && l.type === 'text') { l.weight = (l.weight || 700) >= 700 ? 400 : 800; markDirty(); return redraw({ keepProps: false }); }
     if (k === 'bg-panel') return openPanel('zemin');
+    if (k === 'ph-fill' && l) { replaceTarget = l.id; if (panel !== 'yuklemeler') openPanel('yuklemeler'); return toast('Yüklemelerden bir görsele tıkla; bu alana yerleşir.', 'info', 3500); }
     if (k === 'apply-all' && l) return applyAll();
     if (['italic', 'underline', 'strike'].includes(k) && l && l.type === 'text') { if (l[k]) delete l[k]; else l[k] = true; markDirty(); return redraw({ keepProps: false }); }
     if (k === 'upper' && l && l.type === 'text') { l.upper = !l.upper; markDirty(); return redraw({ keepProps: false }); }
@@ -2557,6 +2566,14 @@ async function renderEditor(view, brand, id, models) {
     const rep = replaceTarget ? slide().layers.find(x => x.id === replaceTarget) : null;
     replaceTarget = null;
     if (rep && rep.type === 'image') { rep.src = a.url; rep.assetId = a.id; markDirty(); return redraw(); }
+    const ph = phOf(rep || layer());
+    if (ph) {
+      const s = ph.shape; const sl = slide();
+      const img = Object.assign({ id: uid(), type: 'image', src: a.url, assetId: a.id, x: s.x, y: s.y, w: s.w, h: s.h, fit: 'cover' }, s.shape === 'circle' ? { circle: true } : { radius: s.radius || 0 }, a.category === 'mascot' ? { role: 'mascot' } : {});
+      sl.layers.splice(sl.layers.indexOf(s), 1, img);
+      sl.layers = sl.layers.filter(x => x !== ph.label);
+      setSelected(img.id); markDirty(); drawList(); return redraw();
+    }
     if (a.category === 'mascot') return placeMascot(a);
     const F = format(); const small = a.category === 'logo' || a.category === 'sticker'; const s = small ? 240 : 480;
     if (a.category === 'logo' && data.slides.length > 1) toast('Logoyu yerine koyduktan sonra sağ tıkla → "Bütün sayfalara aynı yere ekle" ile öbür sayfalara da aynı konumda eklenir.', 'info', 6000);

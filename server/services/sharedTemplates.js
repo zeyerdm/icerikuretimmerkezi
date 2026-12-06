@@ -75,7 +75,9 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
   function theme(tpl, b) {
     const f = b.fonts || {};
     const pick = cat => assets.list(b.id, cat)[0] || null;
-    const files = { logo: pick('logo'), mascot: pick('mascot'), sticker: pick('sticker'), image: pick('brand_image') || pick('product') || pick('ai_image') };
+    // Fotoğraf alanı markanın rastgele bir görseliyle doldurulmaz (alakasız görsel tasarımı bozar): her markada aynı
+    // "Görsel alanı" yer tutucusu gelir, kullanıcı kendi görselini koyar. Logo, maskot ve sticker markadan gelir.
+    const files = { logo: pick('logo'), mascot: pick('mascot'), sticker: pick('sticker'), image: null };
     const slides = tpl.slides.map(s => {
       const bg = s.bgRole ? roleColor(b, s.bgRole, s.bg) : s.bg;
       const layers = [];
