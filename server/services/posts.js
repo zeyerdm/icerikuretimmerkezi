@@ -1063,8 +1063,9 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
       const F = POST_FORMATS[data.format];
       if (!F || !F.cols) throw badRequest('Bu tasarım bir seri panosu değil.');
       const W = F.w / F.cols; const H = F.h / F.rows;
-      const board = (data.slides || [])[0] || { layers: [] };
-      if (board.bgImage) throw badRequest('Panonun tamamına yayılan zemin görseli henüz bölünemiyor; görseli katman olarak ekle.');
+      const boards = (data.slides || []).length ? data.slides : [{ layers: [] }];
+      const board = boards[0];
+      if (boards.some(x => x.bgImage)) throw badRequest('Panonun tamamına yayılan zemin görseli henüz bölünemiyor; görseli katman olarak ekle.');
       // Önceki kareler: panoda kayıtlı liste; yoksa (pano seri bilgisi olmadan kaydedildiyse) karelerin kendi bağından bulunur
       let prev = (data.series && Array.isArray(data.series.children)) ? data.series.children : [];
       if (!prev.length) {
@@ -1075,18 +1076,20 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
       const t = now();
       for (let r = 0; r < F.rows; r++) for (let c = 0; c < F.cols; c++) {
         const k = r * F.cols + c + 1;
-        const layers = (board.layers || []).filter(l => {
+        // Panonun her slaytı karenin bir sayfasıdır: 1. slayt kapak, sonrakiler kaydırmalı postun devam sayfaları
+        // (o karede yazı ya da görsel yoksa sayfa atlanır)
+        const cut = bd => (bd.layers || []).filter(l => {
           const lw = l.w || 0; const lh = l.h || (l.type === 'text' ? (l.size || 40) * 3 : 0);
           return l.x < (c + 1) * W && l.x + lw > c * W && l.y < (r + 1) * H && l.y + lh > r * H;
         }).map(l => Object.assign({}, l, { id: `${String(l.id).slice(0, 12)}s${k}`, x: l.x - c * W, y: l.y - r * H }));
-        const slide = Object.assign({}, board, { layers });
-        const cdata = { format: '4:5', slides: [slide], caption: '', hashtags: [], series: { boardId: p.id, index: k, row: r, col: c, rows: F.rows, cols: F.cols } };
+        const pages = boards.map((bd, i) => ({ bd, layers: cut(bd), i })).filter(x => x.i === 0 || x.layers.some(l => l.type === 'text' || l.type === 'image'));
+        const cdata = { format: '4:5', slides: pages.map(x => Object.assign({}, x.bd, { layers: x.layers })), caption: '', hashtags: [], series: { boardId: p.id, index: k, row: r, col: c, rows: F.rows, cols: F.cols } };
         const title = `${p.title} · ${k}/${F.rows * F.cols}`;
         const old = prev[k - 1] && db.prepare('SELECT id FROM posts WHERE id = ? AND brand_id = ?').get(prev[k - 1], b.id);
         if (old) db.prepare('UPDATE posts SET title = ?, data = ?, updated_at = ? WHERE id = ?').run(title, JSON.stringify(cleanData(cdata, b.id)), t, old.id);
         else {
           const nid = newId();
-          db.prepare("INSERT INTO posts (id, brand_id, title, kind, data, model, created_at, updated_at) VALUES (?, ?, ?, 'post', ?, '', ?, ?)").run(nid, b.id, title, JSON.stringify(cleanData(cdata, b.id)), t, t);
+          db.prepare("INSERT INTO posts (id, brand_id, title, kind, data, model, created_at, updated_at) VALUES (?, ?, ?, ?, ?, '', ?, ?)").run(nid, b.id, title, pages.length > 1 ? 'carousel' : 'post', JSON.stringify(cleanData(cdata, b.id)), t, t);
           children[k - 1] = nid; continue;
         }
         children[k - 1] = old.id;

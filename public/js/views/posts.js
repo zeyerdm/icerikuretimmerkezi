@@ -1186,12 +1186,13 @@ async function renderEditor(view, brand, id, models) {
         }
         toast(added ? `${added} kare takvime paylaşım sırasıyla eklendi.` : 'Bütün kareler zaten takvimde.', 'success', 5000);
       } });
-    const blobs = async () => { const out = []; for (const p of r.posts) out.push(await slideBlob(p.data.slides[0], cell)); return out; };
+    // Kaydırmalı karelerde bütün sayfalar iner: 01-1, 01-2 …
+    const blobs = async () => { const out = []; for (let i = 0; i < r.posts.length; i++) { const ss = r.posts[i].data.slides; for (let j = 0; j < ss.length; j++) out.push({ bl: await slideBlob(ss[j], cell), name: `${String(i + 1).padStart(2, '0')}${ss.length > 1 ? '-' + (j + 1) : ''}-${safeName(post.title)}.png` }); } return out; };
     r.posts.forEach((p, i) => { const c = m.form.querySelector(`[data-sr-c="${i}"]`); resolveImages(p.data.slides[0]).then(() => { if (c && c.isConnected) drawSlide(c, p.data.slides[0], cell); }); });
-    m.form.querySelector('[data-sr-png]').onclick = e => busy(e.currentTarget, async () => { (await blobs()).forEach((bl, i) => downloadBlob(bl, `${String(i + 1).padStart(2, '0')}-${safeName(post.title)}.png`)); }).catch(err => toast(err.message, 'error'));
+    m.form.querySelector('[data-sr-png]').onclick = e => busy(e.currentTarget, async () => { (await blobs()).forEach(x => downloadBlob(x.bl, x.name)); }).catch(err => toast(err.message, 'error'));
     m.form.querySelector('[data-sr-zip]').onclick = e => busy(e.currentTarget, async () => {
       const files = []; const bl = await blobs();
-      for (let i = 0; i < bl.length; i++) files.push({ name: `${String(i + 1).padStart(2, '0')}-${safeName(post.title)}.png`, bytes: new Uint8Array(await bl[i].arrayBuffer()) });
+      for (const x of bl) files.push({ name: x.name, bytes: new Uint8Array(await x.bl.arrayBuffer()) });
       downloadBlob(filesToZip(files), `${safeName(post.title)}.zip`);
     }).catch(err => toast(err.message, 'error'));
   }

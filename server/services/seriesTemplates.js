@@ -32,7 +32,35 @@ const IC = {
 };
 // İnce çerçeve (içi boş dikdörtgen): dört çizgi
 const frame = (x, y, w, h, color, t = 4, extra = {}) => [R(x, y, w, t, color, extra), R(x, y + h - t, w, t, color, extra), R(x, y, t, h, color, extra), R(x + w - t, y, t, h, color, extra)];
-const tpl = (id0, name, format, bg, layers, bgRole = null) => ({ id: id0, name, kind: 'seri', data: { format, slides: [Object.assign({ bg, layers }, bgRole ? { bgRole } : {})] } });
+// more: ek panolar (kaydırmalı post için). 1. pano kapaklar (giriş), sonrakiler her karenin devam sayfaları (gelişme, sonuç);
+// "Böl ve paylaş" her kareyi bu sayfalarla birlikte kaydırmalı posta çevirir.
+const tpl = (id0, name, format, bg, layers, bgRole = null, more = []) => ({ id: id0, name, kind: 'seri', data: { format, slides: [layers, ...more].map(ls => Object.assign({ bg, layers: ls }, bgRole ? { bgRole } : {})) } });
+// Devam sayfaları: her kare için bir "gelişme" (üç madde) ve bir "sonuç" (kapanış cümlesi + çağrı) sayfası; kapakla aynı renk ve yazı
+const story = (p, tiles) => {
+  const tag = (x, t) => [T('text', '{{BRAND}}', x + 90, 96, 600, 26, p.accent, p.bodyFont, { weight: 700, letterSpacing: 6, upper: true, fontRole: 'body', colorRole: p.accentRole }),
+    T('text', t, x + 590, 96, 400, 26, p.soft, p.bodyFont, { weight: 600, align: 'right', letterSpacing: 4, upper: true, fontRole: 'body' })];
+  const mid = tiles.flatMap((c, i) => { const x = i * W; return [
+    ...tag(x, 'Devamı'),
+    T('text', c.kicker, x + 90, 220, 900, 26, p.accent, p.bodyFont, { weight: 700, letterSpacing: 5, upper: true, fontRole: 'body', colorRole: p.accentRole }),
+    T('title', c.title, x + 90, 270, 900, 76, p.ink, p.headFont, { weight: p.headWeight, lineHeight: 1.06, fontRole: 'heading' }),
+    ...c.points.flatMap(([t, d], j) => { const y = 540 + j * 210; return [
+      T('text', '0' + (j + 1), x + 90, y, 150, 64, p.accent, p.headFont, { weight: p.headWeight, fontRole: 'heading', colorRole: p.accentRole }),
+      T('text', t, x + 250, y, 740, 40, p.ink, p.bodyFont, { weight: 700, fontRole: 'body' }),
+      T('body', d, x + 250, y + 60, 740, 30, p.soft, p.bodyFont, { weight: 500, lineHeight: 1.4, fontRole: 'body' }),
+      R(x + 90, y + 170, 900, 2, p.accent, { colorRole: p.accentRole, opacity: 35 })]; }),
+    T('text', 'Kaydır', x + 90, 1226, 200, 26, p.soft, p.bodyFont, { weight: 600, letterSpacing: 4, upper: true, fontRole: 'body' }),
+    V(IC.arrow, x + 250, 1220, 38, 38, p.accent, { colorRole: p.accentRole })]; });
+  const end = tiles.flatMap((c, i) => { const x = i * W; return [
+    C(x + 400, 760, 680, 680, p.accent, { colorRole: p.accentRole, opacity: 16 }),
+    ...tag(x, 'Sonuç'),
+    V(IC.quote, x + 90, 250, 90, 90, p.accent, { colorRole: p.accentRole }),
+    T('title', c.end, x + 90, 380, 900, 92, p.ink, p.headFont, { weight: p.headWeight, lineHeight: 1.06, fontRole: 'heading' }),
+    T('body', c.endBody, x + 90, 740, 760, 34, p.soft, p.bodyFont, { weight: 500, lineHeight: 1.45, fontRole: 'body' }),
+    R(x + 90, 920, 420, 88, p.accent, { radius: 44, colorRole: p.accentRole }),
+    T('cta', c.cta, x + 90, 948, 420, 30, p.onAccent, p.bodyFont, { weight: 700, align: 'center', fontRole: 'body' }),
+    T('text', 'markan.com', x + 90, 1230, 600, 24, p.soft, p.bodyFont, { weight: 600, letterSpacing: 4, fontRole: 'body' })]; });
+  return [mid, end];
+};
 
 // 1) Lansman üçlüsü (Lexonomi lansman serisinden): Neden biz? · logo ve vaat · Biz kimiz? — altın ufuk yayı birleştirir
 function launchTrio() {
@@ -297,19 +325,26 @@ function ribbonTrio() {
   const body = (t, x, y, w, extra = {}) => T('body', t, x, y, w, 32, SOFT, 'Inter', Object.assign({ weight: 500, lineHeight: 1.45, fontRole: 'body' }, extra));
   const tag = (k, t) => { const [x] = at(k); return [T('text', '{{BRAND}}', x + 90, 96, 600, 26, GOLD, 'Inter', { weight: 700, letterSpacing: 6, upper: true, fontRole: 'body', colorRole: 'accent' }),
     T('text', t, x + 620, 96, 280, 26, SOFT, 'Inter', { weight: 600, align: 'right', letterSpacing: 4, fontRole: 'body' }), ...dots(x + 920, 102, GOLD, 'accent')]; };
-  const ribbon = 'M -80 1060 C 380 720 700 1320 1080 1010 S 1700 520 2160 800 S 2900 1260 3320 700';
-  const thin = 'M -80 1140 C 380 800 700 1400 1080 1090 S 1700 600 2160 880 S 2900 1340 3320 780';
+  // Kurdele: aynı eğrinin beş ince paralel çizgisi (kalın bant yerine zarif bir akış)
+  const wave = dy => `M -80 ${1040 + dy} C 380 ${700 + dy} 700 ${1300 + dy} 1080 ${990 + dy} S 1700 ${500 + dy} 2160 ${780 + dy} S 2900 ${1240 + dy} 3320 ${680 + dy}`;
+  const ribbon = [0, 26, 52, 78, 104].map(wave);
   return tpl('hazir-seri-kurdele', 'Kurdele · 1×3 bağlı', 'S1x3', NAVY, [
     // fotoğrafların arkasında taşan lekeler
     C(470, 520, 640, 640, GOLD, { colorRole: 'accent', opacity: 22 }), C(1230, 500, 780, 780, GOLD, { colorRole: 'accent', opacity: 22 }), R(2640, 110, 520, 640, GOLD, { radius: 60, colorRole: 'accent', opacity: 22 }),
     PH(560, 600, 430, 660, { radius: 215 }), PH(1300, 560, 640, 640, { circle: true }), PH(2690, 160, 450, 560, { radius: 44 }),
-    V(board([thin], 1350, { fill: false, sw: 5 }), 0, 0, 3240, 1350, WHITE, { fit: 'stretch', locked: true, opacity: 55 }),
-    V(board([ribbon], 1350, { fill: false, sw: 64 }), 0, 0, 3240, 1350, GOLD, { fit: 'stretch', locked: true, colorRole: 'accent' }),
+    V(board(ribbon, 1350, { fill: false, sw: 6 }), 0, 0, 3240, 1350, GOLD, { fit: 'stretch', locked: true, colorRole: 'accent' }),
     ...tag(1, '01 / 03'), head('Yeni bir\nhikâye\nbaşlıyor', 90, 200, 620, 100), body('Üç paylaşımda kim olduğumuzu\nve sana ne sunduğumuzu\nanlatıyoruz.', 90, 540, 440),
     ...tag(2, '02 / 03'), head('Neden biz?', 1170, 200, 900, 110), body('Özenle seçiyor, güvenle ulaştırıyoruz.', 1170, 340, 860),
     ...tag(3, '03 / 03'), head('Şimdi\ntanışalım', 2250, 200, 430, 78), body('Sorun mu var?\nBize yaz, hemen\ndönelim.', 2250, 400, 400),
     R(2250, 590, 340, 78, GOLD, { radius: 39, colorRole: 'accent' }), T('cta', 'Profili ziyaret et', 2250, 613, 340, 27, NAVY, 'Inter', { weight: 700, align: 'center', fontRole: 'body' })
-  ], 'dark');
+  ], 'dark', story({ ink: WHITE, soft: SOFT, accent: GOLD, accentRole: 'accent', onAccent: NAVY, headFont: 'Outfit', bodyFont: 'Inter', headWeight: 800 }, [
+    { kicker: 'Hikâyemiz', title: 'Nereden\nyola çıktık?', points: [['Bir ihtiyaçla başladı', 'Aradığımızı bulamayınca kendimiz yapmaya karar verdik.'], ['Küçük adımlarla büyüdü', 'Her geri bildirimi dinledik, her seferinde biraz daha iyisini yaptık.'], ['Bugün seninle', 'Aynı özeni şimdi sana ulaştırıyoruz.']],
+      end: 'Hikâyenin\ndevamını\nbirlikte yazalım', endBody: 'Bizi takip et; yeni bölümleri ilk sen gör.', cta: 'Takip et' },
+    { kicker: 'Farkımız', title: 'Neden bizi\nseçmelisin?', points: [['Özenle seçiyoruz', 'Her ürün, işini bilen ellerden geçerek sana ulaşır.'], ['Güvenle ulaştırıyoruz', 'Siparişin kapına gelene kadar her adımı takip ederiz.'], ['Her zaman yanındayız', 'Sorularını aynı gün içinde yanıtlarız.']],
+      end: 'Kalite\nşansa\nbırakılmaz', endBody: 'Farkı ilk siparişinde kendin gör.', cta: 'Ürünleri incele' },
+    { kicker: 'İletişim', title: 'Bize nasıl\nulaşırsın?', points: [['Mesaj at', 'Profilimizden yaz; en geç bir gün içinde dönüş yaparız.'], ['Sitemizi ziyaret et', 'Bütün ürünler ve ayrıntılar tek yerde.'], ['Mağazaya uğra', 'Yüz yüze tanışmayı her zaman tercih ederiz.']],
+      end: 'Tanışmak\niçin tek\nmesaj yeter', endBody: 'Aklındaki soruyu şimdi yaz.', cta: 'Mesaj gönder' }
+  ]));
 }
 
 // 12) Geçiş daireleri (1×3, bağlı): iki büyük fotoğraf dairesi kare sınırlarının tam üstünde durur; arkalarında kaymış
@@ -331,7 +366,14 @@ function bridgeCircles() {
     ...brand(2), head('Kalite,\nher adımda', 1170, 190, 600, 84), body('Üretimden paketlemeye\nher aşamayı biz takip\nediyoruz.', 1500, 900, 560),
     ...brand(3), head('Bugün\ndene', 2600, 230, 560, 108), body('İlk siparişine özel fırsatlar\nprofilimizde.', 2250, 880, 640),
     R(2250, 1020, 340, 80, GREEN, { radius: 40, colorRole: 'dark' }), T('cta', 'Hemen incele', 2250, 1044, 340, 28, '#ffffff', 'Inter', { weight: 700, align: 'center', fontRole: 'body' })
-  ], 'light');
+  ], 'light', story({ ink: INK, soft: INK, accent: GREEN, accentRole: 'dark', onAccent: '#ffffff', headFont: 'Playfair Display', bodyFont: 'Inter', headWeight: 700 }, [
+    { kicker: 'Kaynağımız', title: 'Doğadan\nnasıl geliyor?', points: [['Doğru yerden', 'Ürünlerimizi tanıdığımız üreticilerden alıyoruz.'], ['Doğru zamanda', 'Mevsiminde toplanır, bekletilmeden hazırlanır.'], ['Katkısız', 'İçinde ne varsa etiketinde o yazar.']],
+      end: 'Sofrana\ngelen her şey\nözenle seçildi', endBody: 'Mevsimin ürünlerini profilimizde bulabilirsin.', cta: 'Ürünlere bak' },
+    { kicker: 'Sürecimiz', title: 'Her adımda\nne yapıyoruz?', points: [['Seçiyoruz', 'Her partiyi tek tek kontrol ediyoruz.'], ['Hazırlıyoruz', 'Temiz ve denetlenen bir ortamda paketliyoruz.'], ['Ulaştırıyoruz', 'Tazeliğini koruyarak kapına getiriyoruz.']],
+      end: 'Kalite,\ntesadüf\ndeğildir', endBody: 'Üretimden paketlemeye her aşama bizim kontrolümüzde.', cta: 'Süreci gör' },
+    { kicker: 'İlk sipariş', title: 'Denemek\nçok kolay', points: [['Ürününü seç', 'Sana en uygun paketi profilimizden incele.'], ['Siparişini ver', 'Birkaç adımda tamamla; aynı gün hazırlayalım.'], ['Tadını çıkar', 'Beğenmezsen bize yaz, çözelim.']],
+      end: 'İlk siparişine\nözel fırsat\nseni bekliyor', endBody: 'Ayrıntılar profilimizdeki bağlantıda.', cta: 'Hemen incele' }
+  ]));
 }
 
 // 13) Ortak başlık (2×3, bağlı): üst sırada tek fotoğraf üç kareye yayılır, dev başlık kare başına bir kelimeyle okunur;
