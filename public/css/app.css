@@ -2689,3 +2689,10 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 #ed-panel-body { min-width: 0; }
 .ed-panel .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
 .ed-panel .chips .chip { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }
+/* Sabit metinler: kapalı gelir, başlığa tıklayınca açılır */
+#text-pools summary.card-head { cursor: pointer; list-style: none; gap: 10px; }
+#text-pools summary.card-head::-webkit-details-marker { display: none; }
+#text-pools summary.card-head::before { content: '›'; font-size: 22px; line-height: 1; color: var(--muted); transition: transform .15s; }
+#text-pools details[open] > summary.card-head::before { transform: rotate(90deg); }
+#text-pools summary.card-head h3 { flex: 1; }
+#text-pools details:not([open]) > summary.card-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }

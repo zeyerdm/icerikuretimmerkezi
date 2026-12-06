@@ -114,7 +114,7 @@ export async function renderPosts(view, brand, sub) {
   if (!lastTpl && defTpl) lastTpl = defTpl.id;
   view.innerHTML = `
     ${pageHead({
-      title: 'Post stüdyosu', desc: `${esc(brand.name)} için post, afiş, carousel, story, Reels kapağı, reklam ve bilgi grafiği tasarımları. Metinler marka diliyle yazılır; renk, font, logo ve maskot otomatik uygulanır.`,
+      title: 'Post stüdyosu',
       actions: `<a class="btn btn-primary" href="${base(brand)}/yeni">${icon('plus')}Yeni tasarım</a><button class="btn" data-upload-design>${icon('upload')}Tasarım yükle</button><button class="btn" data-visual-lib>${icon('image')}Görsel kütüphanesi</button><button class="btn" data-blank>Boş tasarım</button>
         <details class="menu-dd"><summary class="btn btn-ghost">Diğer ▾</summary><div class="menu-dd-list" role="menu">
           ${aiReady ? `<button type="button" role="menuitem" data-ref><b>${icon('image')} Referanstan şablon</b><span class="xsmall muted">Beğendiğin bir tasarımdan şablon çıkar</span></button>
@@ -167,7 +167,7 @@ export async function renderPosts(view, brand, sub) {
   // Sabit metinler tasarımların üstünde (önce kurulur, sonra tasarımlar ve şablonlar)
   const poolAnchor = view.querySelector('.ps-h') || view.querySelector('.ps-start');
   const poolPos = view.querySelector('.ps-h') ? 'beforebegin' : poolAnchor ? 'afterend' : 'beforeend';
-  (poolAnchor || view).insertAdjacentHTML(poolPos, `<section class="card mb-4" id="text-pools"><details ${tp.cta.length + tp.closing.length + tp.speech.length ? '' : 'open'}><summary class="card-head"><h3>Sabit metinler <span class="small muted">yapay zekâya gitmez</span></h3><span class="small muted">${tp.cta.length + tp.closing.length + tp.speech.length} cümle</span></summary>
+  (poolAnchor || view).insertAdjacentHTML(poolPos, `<section class="card mb-4" id="text-pools"><details><summary class="card-head" title="Açmak için tıkla"><h3>Sabit metinler <span class="small muted">yapay zekâya gitmez</span></h3><span class="small muted">${tp.cta.length + tp.closing.length + tp.speech.length} cümle</span></summary>
     <p class="small muted mb-3">Şablondaki <b>Buton yazısı</b>, <b>Kapanış cümlesi</b> ve <b>Maskot konuşması</b> kutuları her postta buradan sırayla dolar; yapay zekâ yalnızca başlık ve içeriği yazar. Her satıra bir cümle. Boş bırakılan havuz için yapay zekâ yazar.</p>
     <form id="pool-form" class="form-grid">
       ${[['cta', 'Buton / CTA', 'Kaydet ve paylaş\nHemen dene\nProfildeki linke tıkla'], ['closing', 'Kapanış cümlesi', 'Daha fazlası için takipte kal.\nSoruların varsa yoruma yaz.'], ['speech', 'Maskot konuşması', 'Kaydırarak incele 👀\nBunu bilmiyordun değil mi?\nKaydetmeyi unutma!']].map(([k, l, ph]) => `<div class="field"><label for="pool-${k}">${l} <span class="xsmall muted">${tp[k].length}</span></label><textarea class="textarea" id="pool-${k}" name="${k}" rows="5" placeholder="${ph}">${esc(tp[k].join('\n'))}</textarea></div>`).join('')}
