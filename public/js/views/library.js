@@ -53,7 +53,7 @@ export async function renderLibrary(view, brand) {
         <span>${icon('upload')}</span><span class="strong">${esc(g.label)} yükle</span><span class="small muted">Sürükle bırak ya da tıkla · en fazla ${Math.round(state.meta.maxAssetBytes / 1048576)} MB</span>
       </label>
       <div class="row mt-2 lib-upload-opts">${g.cats.length > 1 ? `<label class="small" for="lib-cat">Tür</label><select class="select w-auto input-sm" id="lib-cat">${g.cats.map(c => `<option value="${c}">${esc(cats[c])}</option>`).join('')}</select>` : ''}
-        <span class="spacer"></span>${g.id === 'gorseller' ? `<button type="button" class="btn btn-sm btn-primary" data-stock-find title="Markanın alanına uygun ücretsiz stok fotoğrafları arar; seçtiklerin kütüphaneye iner">${icon('search')}Stok görsel bul</button>` : ''}<button type="button" class="btn btn-sm btn-ghost" data-pack-upload>${icon('upload')}ZIP ya da paket yükle</button></div>
+        <span class="spacer"></span>${g.id === 'gorseller' || g.id === 'tasarimlar' ? `<button type="button" class="btn btn-sm btn-primary" data-brand-gen title="Markanın renkleri ve tarzıyla arka plan, desen ya da illüstrasyon üretir (yapay zekâ)">${icon('sparkle')}Marka için görsel üret</button>` : ''}${g.id === 'gorseller' ? `<button type="button" class="btn btn-sm" data-stock-find title="Markanın alanına uygun ücretsiz stok fotoğrafları arar; seçtiklerin kütüphaneye iner">${icon('search')}Stok görsel bul</button>` : ''}<button type="button" class="btn btn-sm btn-ghost" data-pack-upload>${icon('upload')}ZIP ya da paket yükle</button></div>
       ${list.length
         ? `<div class="lib-grid">${list.map(a => `
           <figure class="lib-item asset" data-asset-id="${esc(a.id)}">
@@ -149,6 +149,47 @@ export async function renderLibrary(view, brand) {
     });
   }
 
+  // Marka için görsel üret: hazır kurumsal türlerden biri seçilir; istem markanın alanıyla kurulur, renkler ve marka
+  // görsel kimliği sunucuda eklenir (images.generate). Sonuç kütüphaneye "Tasarımlarım" altına kaydedilir.
+  async function brandGenModal() {
+    let ov;
+    try { ov = await api.imageOverview(); } catch (err) { return toast(err.message, 'error'); }
+    const models = ov.models.filter(x => x.available);
+    if (!models.length) return openModal({ title: 'Marka için görsel üret', submitLabel: 'Sağlayıcılara git', body: '<p>Görsel üretmek için bir görsel modeli bağlı olmalı (Gemini, OpenAI ya da OpenRouter anahtarı). Yapay zekâ → Sağlayıcılar bölümünden ekleyebilirsin.</p>', onSubmit: async () => { location.hash = '#/ai/modeller'; } });
+    const about = String(brand.sector || '').trim();
+    const subj = t => (t ? `about "${t}"` : about ? `for a brand in the field of "${about}"` : 'for a modern brand');
+    const KINDS = [
+      ['arkaplan', 'Arka plan', t => `Clean, professional social media background ${subj(t)}. Soft abstract composition with smooth gradients and a few subtle organic shapes in the brand colors, calm and uncluttered, large empty area for text overlay, modern corporate look, high quality.`],
+      ['desen', 'Desen / doku', t => `Elegant repeating pattern ${subj(t)}: simple line icons and geometric motifs in the brand colors, flat vector style, even spacing, corporate stationery quality, no focal object.`],
+      ['illustrasyon', 'İllüstrasyon', t => `Modern flat vector illustration ${subj(t)}. Simple rounded shapes, limited palette based on the brand colors, friendly but corporate editorial style, clean plain background, generous empty space on one side for text.`],
+      ['soyut', 'Soyut şekiller', t => `Abstract geometric composition ${subj(t)}: overlapping circles, arcs and rounded blocks in the brand colors, minimal and premium brand-kit style, balanced layout with a large empty area for text.`],
+      ['sahne', 'Fotoğraf sahnesi', t => `Professional editorial photograph ${subj(t)}: natural light, shallow depth of field, tidy composition with empty space for text, realistic, color grading that harmonizes with the brand colors.`]
+    ];
+    const ASP = [['4:5', 'Post (4:5)'], ['1:1', 'Kare (1:1)'], ['9:16', 'Story (9:16)'], ['16:9', 'Yatay (16:9)']].filter(([k]) => ov.aspects[k]);
+    let made = 0;
+    const m = openModal({ title: 'Marka için görsel üret', submitLabel: 'Tamam',
+      body: `<div class="field"><span class="label">Ne üretelim?</span><div class="chips chips-wrap" role="group">${KINDS.map(([k, v], i) => `<label class="chip-check"><input type="radio" name="kind" value="${k}" ${i === 0 ? 'checked' : ''}><span>${v}</span></label>`).join('')}</div></div>
+        <div class="field mt-3"><label for="bg-topic">Konu <span class="muted small">· isteğe bağlı</span></label><input class="input" id="bg-topic" name="topic" maxlength="120" value="${esc(about)}" placeholder="Ör. zeytin hasadı, yeni sezon, ekip"></div>
+        <div class="row mt-3"><div class="field" style="flex:1"><label for="bg-asp">Boyut</label><select class="select" id="bg-asp" name="aspect">${ASP.map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+          <div class="field" style="flex:1"><label for="bg-model">Model</label><select class="select" id="bg-model" name="model">${models.map(x => `<option value="${esc(x.ref)}" ${x.ref === ov.default ? 'selected' : ''}>${esc(x.label || x.ref)}</option>`).join('')}</select></div></div>
+        <p class="xsmall muted mt-2">Markanın renkleri ve görsel kimliği kendiliğinden eklenir; görsele yazı ve logo konmaz.</p>
+        <button type="button" class="btn btn-primary w-full mt-3" id="bg-go">${icon('sparkle')}Üret</button><div id="bg-out" class="mt-3"></div>`,
+      onSubmit: async () => {} });
+    m.form.querySelector('#bg-go').addEventListener('click', e => busy(e.currentTarget, async () => {
+        const fd = new FormData(m.form);
+        const kind = KINDS.find(x => x[0] === fd.get('kind')) || KINDS[0];
+        const out = m.form.querySelector('#bg-out');
+        out.innerHTML = '<p class="small muted">Üretiliyor… (yarım dakika kadar sürebilir)</p>';
+        try {
+          const r = await api.generateImage(brand.id, { prompt: kind[2](String(fd.get('topic') || '').trim()), aspect: String(fd.get('aspect') || '1:1'), model: String(fd.get('model') || '') || undefined, useColors: true, useMascot: false });
+          made++;
+          out.innerHTML = `<img src="${esc(r.asset.url)}" alt="Üretilen görsel" style="max-width:100%;max-height:42vh;border-radius:12px;display:block;margin:0 auto"><p class="xsmall muted mt-2">Kütüphaneye kaydedildi (Tasarımlarım)${r.ai && r.ai.modelLabel ? ' · ' + esc(r.ai.modelLabel) : ''}. Beğenmediysen yeniden "Üret"e bas ya da türü değiştir.</p>`;
+          all = (await api.assets(brand.id)).assets; group = 'tasarimlar'; draw();
+        } catch (err) { out.innerHTML = ''; throw err; }
+      }).catch(err => toast(err.message, 'error', 6000)));
+    void made;
+  }
+
   // Stok görsel bul: markanın sektörü ve açıklamasından arama önerileri çıkar; sonuçlardan seçilenler kütüphaneye iner
   // ("stok" etiketiyle; ortak şablonlardaki fotoğraf alanları bu görsellerle dolar)
   function stockModal() {
@@ -201,6 +242,7 @@ export async function renderLibrary(view, brand) {
     body.querySelector('#lib-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { query = e.target.value.trim(); draw(); const i = body.querySelector('#lib-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); });
     body.querySelector('[data-pack-upload]').addEventListener('click', packModal);
     const sf = body.querySelector('[data-stock-find]'); if (sf) sf.addEventListener('click', stockModal);
+    const bg = body.querySelector('[data-brand-gen]'); if (bg) bg.addEventListener('click', brandGenModal);
   }
 
   tabs.addEventListener('click', e => { const b = e.target.closest('[data-group]'); if (b && b.dataset.group !== group) { group = b.dataset.group; query = ''; draw(); } });
