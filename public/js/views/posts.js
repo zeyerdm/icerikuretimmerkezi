@@ -799,6 +799,7 @@ async function renderGrid(view, brand) {
     const next = cur.slice(); next.splice(to, 0, next.splice(from, 1)[0]);
     applyOrder(next);
   };
+  view.ondblclick = e => { const c = e.target.closest('.ig-cell'); if (c && c.getAttribute('href')) { e.preventDefault(); location.hash = c.getAttribute('href'); } };
   view.onclick = e => { if (e.target.closest('#gr-series')) applyOrder(seriesOrder(), 'Seriler yan yana dizildi; takvimdeki paylaşım saatleri buna göre güncellendi.'); };
   view.onchange = e => {
     if (e.target.id !== 'gr-drafts') return;
@@ -2028,6 +2029,7 @@ async function renderEditor(view, brand, id, models) {
           toast('Açıklama yazıldı; okuyup düzenleyebilirsin. Kaydet\'e basmayı unutma.', 'success', 5000);
         } catch (err) { toast(err.message, 'error', 6000); }
       });
+      if (gen && !(data.caption || '').trim() && view._capAuto !== post.id && data.slides.some(s => s.layers.some(l => l.type === 'text' && String(l.text || '').trim().length > 2))) { view._capAuto = post.id; gen.click(); }
       box.querySelector('#pc-copy').addEventListener('click', async () => {
         const txt = [box.querySelector('#pc-caption').value.trim(), box.querySelector('#pc-tags').value.trim()].filter(Boolean).join('\n\n');
         if (!txt) return toast('Kopyalanacak açıklama yok.', 'info');

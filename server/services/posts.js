@@ -695,7 +695,8 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
           : '2) İlk satır kaydırmayı durduran bir kanca olsun (en çok 125 karakter: somut bir sorun, soru ya da fayda). Ardından boş satırla ayrılmış 2-4 kısa paragraf, sonda tek ve net bir çağrı (kaydet, paylaş, siteyi ziyaret et ya da bir yorum sorusu). Toplam 700-1500 karakter.',
     '3) Yalnızca yukarıdaki marka bilgilerinde, kaynaklarda ve tasarımda geçen bilgileri kullan. Orada olmayan sayı, fiyat, tarih, ödül, müşteri sayısı ya da iddia UYDURMA. Gerçek kişi ya da başka marka adı kullanma.',
     '4) Türkçe yaz, markanın iletişim diline uy; okura doğrudan seslen, etken ve kısa cümle kur. "Keşfedin", "kalite", "güven" gibi her markaya uyan boş sözlerden kaçın. Emoji en çok 2-3 tane, yerinde.',
-    `5) Hashtag'leri açıklamanın içine yazma; "hashtags" alanına ${kind === 'youtube' || kind === 'linkedin' ? 'en çok 3' : '3-5'} tane, konuya ve sektöre özgü, Türkçe karakterli olabilir, boşluksuz yaz.`
+    `5) Hashtag'leri açıklamanın içine yazma; "hashtags" alanına ${kind === 'youtube' || kind === 'linkedin' ? 'en çok 3' : '3-5'} tane yaz: boşluksuz, konuyla doğrudan ilgili ve insanların gerçekten aradığı yaygın etiketler olsun; uydurma ya da konuyla ilgisiz etiket (başka meslek, başka konu) yazma.`,
+    kind === 'youtube' || kind === 'linkedin' ? '' : '6) Instagram açıklamasında bağlantı tıklanmaz: web adresi (https://…) yazma; gerekiyorsa "profildeki bağlantı" de.'
   ].join('\n');
   const capOut = o => ({
     caption: String((o && o.caption) || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 2200),
