@@ -2081,7 +2081,7 @@ async function renderEditor(view, brand, id, models) {
     const sy = h.includes('s') ? dy : north ? -dy : 0;
     if (l.type === 'text') {
       if (h === 'e' || h === 'w') { l.w = Math.max(60, Math.round(o.w + sx)); if (west) l.x = Math.round(o.x + o.w - l.w); return; }
-      const k = Math.max(0.15, (b.w + sx) / b.w);
+      const k = Math.max(0.15, Math.abs(sx / b.w) >= Math.abs(sy / b.h) ? (b.w + sx) / b.w : (b.h + sy) / b.h);
       l.size = Math.max(10, Math.min(300, Math.round(o.size * k))); l.w = Math.max(60, Math.round(o.w * k));
       if (o.maxH) l.maxH = Math.round(o.maxH * k);
       if (west) l.x = Math.round(o.x + o.w - l.w);
@@ -2093,7 +2093,7 @@ async function renderEditor(view, brand, id, models) {
     // köşe tutamacı oranı korur
     if (l.type === 'vector' && (h.length === 1 || shift)) l.fit = 'stretch';
     let w = Math.max(12, o.w + sx); let hh = Math.max(12, o.h + sy);
-    if (keep && h.length === 2) { const k = Math.max(w / o.w, hh / o.h); w = o.w * k; hh = o.h * k; }
+    if (keep && h.length === 2) { const k = Math.max(12 / Math.min(o.w, o.h), Math.abs(sx / o.w) >= Math.abs(sy / o.h) ? (o.w + sx) / o.w : (o.h + sy) / o.h); w = o.w * k; hh = o.h * k; }
     if (l.type === 'qr') hh = w;
     l.w = Math.round(w); l.h = Math.round(hh);
     if (west) l.x = Math.round(o.x + o.w - l.w);
@@ -2105,7 +2105,7 @@ async function renderEditor(view, brand, id, models) {
     const h = d.resize; const isText = l.type === 'text';
     if (l.type === 'qr' || (isText && h.length === 2)) return [];
     const ctx = c.getContext('2d');
-    const F = format(); const T = Math.max(8, F.w / 110);
+    const F = format(); const T = Math.max(6, (F.cols ? F.w / F.cols : F.w) / 135);
     const xs = [0, F.w / 2, F.w]; const ys = [0, F.h / 2, F.h];
     for (const o of slide().layers) { if (o.id === l.id || o.hidden) continue; const ob = layerBox(ctx, o); xs.push(ob.x, ob.x + ob.w / 2, ob.x + ob.w); ys.push(ob.y, ob.y + ob.h / 2, ob.y + ob.h); }
     const near = (v, list) => { let best = null; for (const t of list) { const dd = t - v; if (Math.abs(dd) <= T && (best === null || Math.abs(dd) < Math.abs(best - v))) best = t; } return best; };
@@ -2124,7 +2124,7 @@ async function renderEditor(view, brand, id, models) {
   }
   function snapLayer(c, l) {
     const ctx = c.getContext('2d');
-    const F = format(); const T = Math.max(8, F.w / 110);
+    const F = format(); const T = Math.max(6, (F.cols ? F.w / F.cols : F.w) / 135);
     const b = layerBox(ctx, l);
     const xs = [0, F.w / 2, F.w]; const ys = [0, F.h / 2, F.h];
     for (const o of slide().layers) { if (o.id === l.id || o.hidden) continue; const ob = layerBox(ctx, o); xs.push(ob.x, ob.x + ob.w / 2, ob.x + ob.w); ys.push(ob.y, ob.y + ob.h / 2, ob.y + ob.h); }
@@ -2200,6 +2200,7 @@ async function renderEditor(view, brand, id, models) {
   function wireStage() {
     const c = $('#stage');
     let drag = null;
+    const unrot = (p, rc) => { if (!rc) return p; const dx = p.x - rc.cx; const dy = p.y - rc.cy; return { x: rc.cx + dx * Math.cos(rc.a) - dy * Math.sin(rc.a), y: rc.cy + dx * Math.sin(rc.a) + dy * Math.cos(rc.a) }; };
     const point = e => {
       const r = c.getBoundingClientRect();
       const t = tileInfo();
@@ -2245,11 +2246,13 @@ async function renderEditor(view, brand, id, models) {
       const sel = layer();
       if (sel && !multi && !sel.locked) {
         const ctx = c.getContext('2d');
-        const tol = Math.max(18, c.width / 45);
-        const hk = Object.entries(handlesOf(ctx, sel)).find(([, [hx, hy]]) => Math.abs(p.x - hx) <= tol && Math.abs(p.y - hy) <= tol);
+        const b = layerBox(ctx, sel);
+        const rc = sel.rot ? { cx: b.x + b.w / 2, cy: b.y + b.h / 2, a: -sel.rot * Math.PI / 180 } : null;
+        const q = unrot(p, rc);
+        const tol = Math.max(10, Math.min(Math.max(18, c.width / 45), Math.min(b.w, b.h) / 3 + 8));
+        const hk = Object.entries(handlesOf(ctx, sel)).map(([k, [hx, hy]]) => [k, Math.max(Math.abs(q.x - hx), Math.abs(q.y - hy))]).filter(x => x[1] <= tol).sort((x, y) => x[1] - y[1])[0];
         if (hk) {
-          const b = layerBox(ctx, sel);
-          drag = { resize: hk[0], id: sel.id, start: p, orig: JSON.parse(JSON.stringify(sel)), box: b, moved: false };
+          drag = { resize: hk[0], id: sel.id, start: q, rc, orig: JSON.parse(JSON.stringify(sel)), box: b, moved: false };
           c.setPointerCapture(e.pointerId); c.focus(); return;
         }
       }
@@ -2284,7 +2287,7 @@ async function renderEditor(view, brand, id, models) {
       if (drag.group) { drag.group.forEach(g => { g.l.x = Math.round(g.x + p.x - drag.sx); g.l.y = Math.round(g.y + p.y - drag.sy); }); drag.moved = true; return quick(); }
       const l = slide().layers.find(x => x.id === drag.id);
       if (!l) return;
-      if (drag.resize) { resizeLayer(l, drag, p, e.shiftKey); guides = e.altKey ? [] : snapResize(c, l, drag, e.shiftKey); drag.moved = true; return quick(); }
+      if (drag.resize) { resizeLayer(l, drag, unrot(p, drag.rc), e.shiftKey); guides = e.altKey ? [] : snapResize(c, l, drag, e.shiftKey); drag.moved = true; return quick(); }
       l.x = Math.round(p.x - drag.dx); l.y = Math.round(p.y - drag.dy);
       // Mıknatıs: sayfanın ortası/kenarları ve diğer katmanların kenar/ortaları (Alt basılıysa kapalı)
       guides = e.altKey ? [] : snapLayer(c, l);
@@ -2624,64 +2627,129 @@ async function renderEditor(view, brand, id, models) {
     if (slide().layers.some(o => o.x === c.x && o.y === c.y)) { c.x += 24; c.y += 24; }
     addLayer(c);
   };
-  // Arka plan kaldırma: kenarlardan başlayıp zemin rengine yakın pikselleri saydam yapar. Düz renkli zeminde (logo,
-  // ürün görseli, ekran görüntüsü) iyi çalışır; karmaşık fotoğraf zemininde çalışmaz ve bunu açıkça söyler.
-  // Sonuç yeni bir PNG olarak kütüphaneye eklenir; asıl dosya değişmez (Ctrl+Z ile geri dönülür).
+  // Arka plan kaldırma. Zemin rengi görselin bütün kenarından okunur (iki tonlu zemin de tanınır); kenardan içeri doğru
+  // zemine benzeyen pikseller silinir, hafif renk geçişleri (gölge, gradyan) izlenir. Kenar pikselleri yarı saydamlaşır ve
+  // zemin renginden arındırılır (beyaz hale kalmaz). Önizleme penceresinde hassasiyet ayarlanır; istenirse içte kalan
+  // zemin boşlukları da (harflerin içi) silinir. Karmaşık fotoğraf zemininde iyi sonuç vermez ve bunu açıkça söyler.
+  function cutBg(d, w, h, o = {}) {
+    const N = w * h;
+    const bs = []; const sx = Math.max(1, w >> 8); const sy = Math.max(1, h >> 8);
+    for (let x = 0; x < w; x += sx) bs.push(x, (h - 1) * w + x);
+    for (let y = 0; y < h; y += sy) bs.push(y * w, y * w + w - 1);
+    let clear = 0; const bins = new Map();
+    for (const p of bs) { const i = p * 4; if (d[i + 3] < 20) { clear++; continue; } const k = ((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4); const v = bins.get(k) || [0, 0, 0, 0]; v[0]++; v[1] += d[i]; v[2] += d[i + 1]; v[3] += d[i + 2]; bins.set(k, v); }
+    if (clear > bs.length * 0.6) return { already: true };
+    const solidN = Math.max(1, bs.length - clear);
+    const pal = [...bins.values()].sort((x, y) => y[0] - x[0]).filter((v, i) => i === 0 || (i < 4 && v[0] >= solidN * 0.08)).map(v => [v[1] / v[0], v[2] / v[0], v[3] / v[0]]);
+    let NB = 0;
+    const nd = i => { let m = 1e12; for (let k = 0; k < pal.length; k++) { const c = pal[k]; const dr = d[i] - c[0]; const dg = d[i + 1] - c[1]; const db = d[i + 2] - c[2]; const v = dr * dr + dg * dg + db * db; if (v < m) { m = v; NB = k; } } return Math.sqrt(m); };
+    // Otomatik hassasiyet: kenardaki renk dalgalanmasına göre (JPEG gürültüsü, hafif gölge)
+    let sum = 0; for (const p of bs) { if (d[p * 4 + 3] >= 20) sum += Math.min(80, nd(p * 4)); }
+    const auto = Math.round(Math.max(24, Math.min(70, 26 + 2.2 * (sum / solidN))));
+    const T = o.tol > 0 ? o.tol : auto; const T2 = T * 2.2; const G = Math.max(6, T * 0.22);
+    let flatN = 0; for (const p of bs) { if (d[p * 4 + 3] >= 20 && nd(p * 4) < T) flatN++; }
+    const seen = new Uint8Array(N); const st = new Int32Array(N); let sp = 0;
+    const tryPush = (p, q) => {
+      if (seen[p]) return; const i = p * 4;
+      if (d[i + 3] < 20) { seen[p] = 1; st[sp++] = p; return; }
+      const v = nd(i);
+      if (v < T) { seen[p] = 1; st[sp++] = p; return; }
+      if (q >= 0 && v < T2) { const j = q * 4; if (d[j + 3] >= 20 && Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]) < G) { seen[p] = 1; st[sp++] = p; } }
+    };
+    for (let x = 0; x < w; x++) { tryPush(x, -1); tryPush((h - 1) * w + x, -1); }
+    for (let y = 0; y < h; y++) { tryPush(y * w, -1); tryPush(y * w + w - 1, -1); }
+    let removed = 0;
+    while (sp) {
+      const p = st[--sp]; removed++;
+      const x = p % w; const y = (p - x) / w;
+      if (x > 0) tryPush(p - 1, p); if (x < w - 1) tryPush(p + 1, p); if (y > 0) tryPush(p - w, p); if (y < h - 1) tryPush(p + w, p);
+    }
+    // İçte kalan zemin boşlukları: zemine çok yakın renkli, yeterince büyük kapalı bölgeler
+    if (o.holes) {
+      const TH = T * 0.6; const minA = Math.max(24, Math.round(N * 0.0003)); const lab = new Uint8Array(N);
+      for (let s0 = 0; s0 < N; s0++) {
+        if (seen[s0] || lab[s0] || d[s0 * 4 + 3] < 20 || nd(s0 * 4) >= TH) continue;
+        let n = 0; sp = 0; st[sp++] = s0; lab[s0] = 1; const first = removed;
+        const comp = [];
+        while (sp) {
+          const p = st[--sp]; comp.push(p); n++;
+          const x = p % w; const y = (p - x) / w;
+          for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) { if (q < 0 || seen[q] || lab[q] || d[q * 4 + 3] < 20 || nd(q * 4) >= TH) continue; lab[q] = 1; st[sp++] = q; }
+        }
+        if (n >= minA) { for (const p of comp) seen[p] = 1; removed = first + n; }
+      }
+    }
+    // Kenar: silinen bölgeye komşu pikseller zemine yakınlığı kadar saydamlaşır ve zemin renginden arındırılır
+    const edge = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const p = y * w + x; if (seen[p]) continue;
+      if ((x > 0 && seen[p - 1]) || (x < w - 1 && seen[p + 1]) || (y > 0 && seen[p - w]) || (y < h - 1 && seen[p + w])) edge.push(p);
+    }
+    for (const p of edge) {
+      const i = p * 4; const v = nd(i); const a = Math.max(0.12, Math.min(1, (v - T * 0.3) / (T * 1.5)));
+      if (a >= 1) continue;
+      const c = pal[NB];
+      d[i] = Math.max(0, Math.min(255, Math.round((d[i] - c[0] * (1 - a)) / a))); d[i + 1] = Math.max(0, Math.min(255, Math.round((d[i + 1] - c[1] * (1 - a)) / a))); d[i + 2] = Math.max(0, Math.min(255, Math.round((d[i + 2] - c[2] * (1 - a)) / a)));
+      d[i + 3] = Math.round(d[i + 3] * a);
+    }
+    for (let p = 0; p < N; p++) if (seen[p]) d[p * 4 + 3] = 0;
+    return { removed: removed / N, flat: flatN / solidN, tol: T };
+  }
   async function removeBg(btn) {
     const l = layer();
     if (!l || l.type !== 'image') return;
+    let img;
     try {
-      const res = await busy(btn, async () => {
+      img = await busy(btn, async () => {
         const blob = await (await fetch(l.src)).blob();
-        const img = new Image(); const u = URL.createObjectURL(blob); img.src = u;
-        try { await img.decode(); } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
-        const k = Math.min(1, 1600 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-        const w = Math.max(1, Math.round((img.naturalWidth || 600) * k)); const h = Math.max(1, Math.round((img.naturalHeight || 600) * k));
-        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-        const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h);
-        const im = cx.getImageData(0, 0, w, h); const d = im.data;
-        // Zemin rengi: dört köşe ve kenar ortalarından en çok tekrar eden renk
-        const pts = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1], [w >> 1, 0], [w >> 1, h - 1], [0, h >> 1], [w - 1, h >> 1]];
-        const cols = pts.map(([x, y]) => { const i = (y * w + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; });
-        if (cols.filter(c => c[3] < 20).length >= 5) return { already: true };
-        const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
-        const solid = cols.filter(c => c[3] >= 20);
-        const bg = solid.map(c => [c, solid.filter(o => dist(c, o) < 36).length]).sort((a, b) => b[1] - a[1])[0];
-        if (!bg || bg[1] < 4) return { busyBg: true };
-        const B = bg[0]; const TOL = 60; const SOFT = 120;
-        const seen = new Uint8Array(w * h); const stack = [];
-        const push = (x, y) => { const p = y * w + x; if (seen[p]) return; const i = p * 4; if (d[i + 3] < 20 || Math.abs(d[i] - B[0]) + Math.abs(d[i + 1] - B[1]) + Math.abs(d[i + 2] - B[2]) < TOL) { seen[p] = 1; stack.push(p); } };
-        for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
-        for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
-        let removed = 0;
-        while (stack.length) {
-          const p = stack.pop(); removed++; d[p * 4 + 3] = 0;
-          const x = p % w; const y = (p - x) / w;
-          if (x > 0) push(x - 1, y); if (x < w - 1) push(x + 1, y); if (y > 0) push(x, y - 1); if (y < h - 1) push(x, y + 1);
-        }
-        if (removed < w * h * 0.03) return { busyBg: true };
-        if (removed > w * h * 0.985) return { empty: true };
-        // Kenar yumuşatma: silinen bölgeye komşu, zemine yakın renkli pikseller kısmen saydamlaşır (beyaz hale kalmasın)
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-          const p = y * w + x; if (seen[p]) continue;
-          if (!((x > 0 && seen[p - 1]) || (x < w - 1 && seen[p + 1]) || (y > 0 && seen[p - w]) || (y < h - 1 && seen[p + w]))) continue;
-          const i = p * 4; const dd = Math.abs(d[i] - B[0]) + Math.abs(d[i + 1] - B[1]) + Math.abs(d[i + 2] - B[2]);
-          if (dd < SOFT) d[i + 3] = Math.round(d[i + 3] * Math.max(0.15, dd / SOFT));
-        }
-        cx.putImageData(im, 0, 0);
-        const out = await new Promise(r => cv.toBlob(r, 'image/png'));
-        const file = new File([out], 'arka-plansiz.png', { type: 'image/png' });
-        const { asset } = await api.uploadAsset(brand.id, file, 'brand_image', 'Arka planı kaldırılmış görsel');
-        return { asset };
+        const im = new Image(); const u = URL.createObjectURL(blob); im.src = u;
+        try { await im.decode(); } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
+        return im;
       });
-      if (res.already) return toast('Bu görselin arka planı zaten saydam.', 'info');
-      if (res.busyBg) return toast('Arka plan düz bir renk değil (fotoğraf ya da desen); bu araç yalnız tek renkli zemini silebiliyor.', 'error', 6000);
-      if (res.empty) return toast('Görselin neredeyse tamamı zemin rengiyle aynı; silinecek bir arka plan ayırt edilemedi.', 'error', 6000);
-      assetCache = null;
-      Object.assign(l, { prevSrc: l.prevSrc || l.src, prevAssetId: l.prevAssetId || l.assetId, src: res.asset.url, assetId: res.asset.id });
-      markDirty(); redraw();
-      toast('Arka plan kaldırıldı (asıl görsel kütüphanede duruyor; Ctrl+Z ile geri alınır).', 'success', 4500);
-    } catch (err) { toast(err.message, 'error'); }
+    } catch (err) { return toast(err.message, 'error'); }
+    const grab = max => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const w = Math.max(1, Math.round((img.naturalWidth || 600) * k)); const h = Math.max(1, Math.round((img.naturalHeight || 600) * k));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h);
+      return { cv, cx, w, h, im: cx.getImageData(0, 0, w, h) };
+    };
+    const pv = grab(560);
+    const first = cutBg(new Uint8ClampedArray(pv.im.data), pv.w, pv.h, {});
+    if (first.already) return toast('Bu görselin arka planı zaten saydam.', 'info');
+    const m = openModal({
+      title: 'Arka planı kaldır', submitLabel: 'Uygula',
+      body: `<div class="bgr-prev"><canvas id="bgr-cv" width="${pv.w}" height="${pv.h}"></canvas></div>
+        <div class="field mt-3"><label for="bgr-tol">Hassasiyet <span class="xsmall muted">· zemin kalıyorsa artır, görselin kendisi siliniyorsa azalt</span></label><input type="range" id="bgr-tol" min="6" max="130" step="2" value="${first.tol}"></div>
+        <label class="row small"><input type="checkbox" id="bgr-holes"> <span>İçte kalan zemin boşluklarını da sil (harflerin içi, kulp arası gibi)</span></label>
+        <p class="small muted mt-2" id="bgr-note"></p>`,
+      onSubmit: async () => {
+        const full = grab(1800);
+        const r = cutBg(full.im.data, full.w, full.h, { tol: Number(m.form.querySelector('#bgr-tol').value), holes: m.form.querySelector('#bgr-holes').checked });
+        if (r.removed < 0.005) throw new Error('Silinecek zemin bulunamadı. Hassasiyeti artırıp yeniden dene.');
+        if (r.removed > 0.985) throw new Error('Görselin neredeyse tamamı siliniyor. Hassasiyeti azalt.');
+        full.cx.putImageData(full.im, 0, 0);
+        const out = await new Promise(res => full.cv.toBlob(res, 'image/png'));
+        const { asset } = await api.uploadAsset(brand.id, new File([out], 'arka-plansiz.png', { type: 'image/png' }), 'brand_image', 'Arka planı kaldırılmış görsel');
+        assetCache = null;
+        Object.assign(l, { prevSrc: l.prevSrc || l.src, prevAssetId: l.prevAssetId || l.assetId, src: asset.url, assetId: asset.id });
+        markDirty(); redraw();
+        toast('Arka plan kaldırıldı (asıl görsel kütüphanede duruyor; Ctrl+Z ile geri alınır).', 'success', 4500);
+      }
+    });
+    const cvp = m.form.querySelector('#bgr-cv'); const cxp = cvp.getContext('2d'); const note = m.form.querySelector('#bgr-note');
+    const draw = () => {
+      const im = new ImageData(new Uint8ClampedArray(pv.im.data), pv.w, pv.h);
+      const r = cutBg(im.data, pv.w, pv.h, { tol: Number(m.form.querySelector('#bgr-tol').value), holes: m.form.querySelector('#bgr-holes').checked });
+      cxp.clearRect(0, 0, pv.w, pv.h); cxp.putImageData(im, 0, 0);
+      note.textContent = r.removed < 0.005 ? 'Henüz silinen bir zemin yok; hassasiyeti artır.'
+        : r.removed > 0.985 ? 'Görselin neredeyse tamamı siliniyor; hassasiyeti azalt.'
+          : r.flat < 0.55 ? 'Bu görselin zemini tek renk değil (fotoğraf ya da desen). Bu araç düz ya da hafif geçişli zeminde iyi çalışır; sonuç kusurlu olabilir.'
+            : `Görselin yüzde ${Math.round(r.removed * 100)} kadarı zemin olarak siliniyor. Damalı alan saydam kalacak yerdir.`;
+    };
+    m.form.querySelector('#bgr-tol').addEventListener('input', draw);
+    m.form.querySelector('#bgr-holes').addEventListener('change', draw);
+    draw();
   }
   async function pasteImage(file) {
     try {

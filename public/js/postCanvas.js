@@ -170,7 +170,10 @@ export function handlesOf(ctx, l) {
   const P = 8;
   const pts = { nw: [b.x - P, b.y - P], ne: [b.x + b.w + P, b.y - P], sw: [b.x - P, b.y + b.h + P], se: [b.x + b.w + P, b.y + b.h + P] };
   if (l.type === 'text') { pts.w = [b.x - P, b.y + b.h / 2]; pts.e = [b.x + b.w + P, b.y + b.h / 2]; }
-  else if (l.type !== 'qr') { pts.n = [b.x + b.w / 2, b.y - P]; pts.s = [b.x + b.w / 2, b.y + b.h + P]; pts.w = [b.x - P, b.y + b.h / 2]; pts.e = [b.x + b.w + P, b.y + b.h / 2]; }
+  else if (l.type !== 'qr') {
+    if (b.w >= 110) { pts.n = [b.x + b.w / 2, b.y - P]; pts.s = [b.x + b.w / 2, b.y + b.h + P]; }
+    if (b.h >= 110) { pts.w = [b.x - P, b.y + b.h / 2]; pts.e = [b.x + b.w + P, b.y + b.h / 2]; }
+  }
   return pts;
 }
 
