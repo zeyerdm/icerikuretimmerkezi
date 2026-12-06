@@ -115,28 +115,26 @@ export async function renderPosts(view, brand, sub) {
   view.innerHTML = `
     ${pageHead({
       title: 'Post stüdyosu',
-      actions: `<a class="btn btn-primary" href="${base(brand)}/yeni">${icon('plus')}Yeni tasarım</a><button class="btn" data-upload-design>${icon('upload')}Tasarım yükle</button><button class="btn" data-visual-lib>${icon('image')}Görsel kütüphanesi</button><button class="btn" data-blank>Boş tasarım</button>
-        <details class="menu-dd"><summary class="btn btn-ghost">Diğer ▾</summary><div class="menu-dd-list" role="menu">
+      actions: `<a class="btn btn-primary" href="${base(brand)}/yeni">${icon('plus')}Yeni tasarım</a>
+        <details class="menu-dd"><summary class="btn">Diğer ▾</summary><div class="menu-dd-list" role="menu">
+          <button type="button" role="menuitem" data-blank><b>${icon('plus')} Boş tasarım</b><span class="xsmall muted">Sıfırdan kendin kur</span></button>
+          <button type="button" role="menuitem" data-upload-design><b>${icon('upload')} Tasarım yükle</b><span class="xsmall muted">Hazır görselini içeri al</span></button>
+          <button type="button" role="menuitem" data-visual-lib><b>${icon('image')} Görsel kütüphanesi</b><span class="xsmall muted">Markanın görselleri</span></button>
           ${aiReady ? `<button type="button" role="menuitem" data-ref><b>${icon('image')} Referanstan şablon</b><span class="xsmall muted">Beğendiğin bir tasarımdan şablon çıkar</span></button>
           <button type="button" role="menuitem" data-new><b>${icon('sparkle')} Konudan üret (gelişmiş)</b><span class="xsmall muted">Tür, boyut ve model seçerek</span></button>` : ''}
           <a role="menuitem" href="${base(brand)}/izgara"><b>${icon('grid')} Izgara önizlemesi</b><span class="xsmall muted">Profilde nasıl görüneceğini gör</span></a>
         </div></details>`
     })}
     ${aiReady ? `<section class="ps-start mb-4">
-      <button type="button" class="card ps-pool" data-from-idea>
-        <span class="ps-pool-ic">${icon('idea')}</span>
-        <span class="ps-pool-tx"><b>Havuzdan fikir seç</b><small>Fikri seç, tasarımı ve sayfa sayısını belirle; metinleri yapay zekâ yazsın</small></span>
-        <span class="btn btn-primary">Başla →</span>
-      </button>
       <form class="card ps-topic" id="quick-post">
-        <label class="ps-topic-l" for="qp-topic"><b>ya da konuyu yaz</b></label>
-        <div class="ps-topic-row"><input class="input grow" id="qp-topic" name="topic" maxlength="1000" required placeholder="Ör. Sınav haftasında kahve nasıl içilir?" aria-label="Post konusu"><button class="btn btn-primary" type="submit">${icon('sparkle')}Üret</button></div>
-        <div class="ps-opts">
+        <div class="ps-topic-row"><input class="input grow" id="qp-topic" name="topic" maxlength="1000" required placeholder="Ne hakkında post üretelim? Ör. Sınav haftasında kahve nasıl içilir?" aria-label="Post konusu"><button class="btn" type="button" data-from-idea title="Fikir havuzundan bir fikir seç">${icon('idea')}Havuzdan seç</button><button class="btn btn-primary" type="submit">${icon('sparkle')}Üret</button></div>
+        <details class="ps-notes ps-set"><summary class="small">Ayarlar <span class="muted" id="qp-sum"></span></summary>
+        <div class="ps-opts mt-2">
           <label>Tasarım<select class="select input-sm" name="templateId" id="qp-tpl" aria-label="Tasarım"><option value="">Otomatik</option>${templates.filter(t => !t.match.frame).map(t => `<option value="${esc(t.id)}" ${t.id === lastTpl ? 'selected' : ''}>${t.match.isDefault ? '★ ' : ''}${esc(t.name)}</option>`).join('')}</select></label>
           <label>Sayfa<select class="select input-sm" name="slides" id="qp-slides" aria-label="Slayt sayısı">${[['1', '1 (Tek / Afiş)'], ...[3, 4, 5, 6, 7, 8].map(n => [String(n), String(n)])].map(([v, l]) => `<option value="${v}" ${v === '5' ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           ${noMascot(brand) ? '<input type="hidden" name="mascot" value="none">' : `<label>Maskot<select class="select input-sm" name="mascot" aria-label="Maskot" title="Maskot kullanımı">${MASCOT_OPTS}</select></label>`}
-        </div>
-        <details class="ps-notes"><summary class="small">Kendi maddelerini ekle (isteğe bağlı)</summary>
+        </div></details>
+        <details class="ps-notes"><summary class="small">Kendi maddelerini ekle</summary>
           <textarea class="textarea mt-2" name="notes" rows="4" maxlength="3000" aria-label="Kendi maddelerin" placeholder="Her satıra bir madde. Ör.&#10;Kahveyi aç karnına içme&#10;Günde en çok 3 fincan&#10;Sınavdan 1 saat önce son fincan"></textarea>
           <span class="xsmall muted">Slaytlar bu maddelerden kurulur; yapay zekâ özünü korur, kanca ve kapanışı ekler.</span></details>
       </form>
@@ -154,6 +152,9 @@ export async function renderPosts(view, brand, sub) {
   // Sabit metin havuzları: buton, kapanış cümlesi ve maskot konuşması AI'ya gitmeden havuzdan sırayla dolar
   const tp = brand.textPools || { cta: [], closing: [], speech: [] };
   const qpTopicEl = view.querySelector('#qp-topic');
+  // Ayarlar kapalıyken seçili değerler özet olarak görünür
+  const qpSum = () => { const f = view.querySelector('#quick-post'); const o = view.querySelector('#qp-sum'); if (!f || !o) return; const tpl = f.querySelector('#qp-tpl'); o.textContent = `· ${tpl.selectedOptions[0].textContent.trim()} · ${f.querySelector('#qp-slides').value} sayfa`; };
+  qpSum(); if (qpTopicEl) qpTopicEl.form.addEventListener('change', qpSum);
   if (qpTopicEl && location.hash.includes('konu=')) {
     const k = new URLSearchParams(location.hash.split('?')[1] || '').get('konu');
     if (k) qpTopicEl.value = k;
@@ -167,8 +168,8 @@ export async function renderPosts(view, brand, sub) {
   // Sabit metinler tasarımların üstünde (önce kurulur, sonra tasarımlar ve şablonlar)
   const poolAnchor = view.querySelector('.ps-h') || view.querySelector('.ps-start');
   const poolPos = view.querySelector('.ps-h') ? 'beforebegin' : poolAnchor ? 'afterend' : 'beforeend';
-  (poolAnchor || view).insertAdjacentHTML(poolPos, `<section class="card mb-4" id="text-pools"><details><summary class="card-head" title="Açmak için tıkla"><h3>Sabit metinler <span class="small muted">yapay zekâya gitmez</span></h3><span class="small muted">${tp.cta.length + tp.closing.length + tp.speech.length} cümle</span></summary>
-    <p class="small muted mb-3">Şablondaki <b>Buton yazısı</b>, <b>Kapanış cümlesi</b> ve <b>Maskot konuşması</b> kutuları her postta buradan sırayla dolar; yapay zekâ yalnızca başlık ve içeriği yazar. Her satıra bir cümle. Boş bırakılan havuz için yapay zekâ yazar.</p>
+  (poolAnchor || view).insertAdjacentHTML(poolPos, `<section class="card mt-4" id="text-pools"><details><summary class="card-head" title="Açmak için tıkla"><h3>Sabit metinler <span class="small muted">yapay zekâya gitmez</span></h3><span class="small muted">${tp.cta.length + tp.closing.length + tp.speech.length} cümle</span></summary>
+    <p class="small muted mb-3">Her satıra bir cümle; boş bırakırsan yapay zekâ yazar.</p>
     <form id="pool-form" class="form-grid">
       ${[['cta', 'Buton / CTA', 'Kaydet ve paylaş\nHemen dene\nProfildeki linke tıkla'], ['closing', 'Kapanış cümlesi', 'Daha fazlası için takipte kal.\nSoruların varsa yoruma yaz.'], ['speech', 'Maskot konuşması', 'Kaydırarak incele 👀\nBunu bilmiyordun değil mi?\nKaydetmeyi unutma!']].map(([k, l, ph]) => `<div class="field"><label for="pool-${k}">${l} <span class="xsmall muted">${tp[k].length}</span></label><textarea class="textarea" id="pool-${k}" name="${k}" rows="5" placeholder="${ph}">${esc(tp[k].join('\n'))}</textarea></div>`).join('')}
       <div class="full"><button class="btn btn-primary btn-sm" type="submit">${icon('check')}Havuzları kaydet</button></div>
@@ -196,12 +197,28 @@ export async function renderPosts(view, brand, sub) {
   }
 
   // Ortak şablon kütüphanesi: bütün markalarda kullanılır; önizleme bu markanın renk, font, logo ve maskotuyla
-  view.insertAdjacentHTML('beforeend', `<section class="card mt-4"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span></div>
-    ${sharedTpls.length ? `<p class="small muted mb-3">Önizlemeler ${esc(brand.name)} markasının renkleri, yazı tipleri, logosu ve maskotuyla gösteriliyor. "Şablonlarıma ekle" dersen tasarım bu markanın şablonlarına girer; post üretirken "Tasarım" listesinden seçilir ve yalnızca yazılar değişir.</p><div class="post-grid">${sharedTpls.map(t => `<div class="post-card tpl-card">
+  const shCatOf = t => (t.builtin ? t.kindLabel : 'Markalardan');
+  const shCats = [...sharedTpls.reduce((m, t) => m.set(shCatOf(t), (m.get(shCatOf(t)) || 0) + 1), new Map())].sort((a, b) => (a[0] === 'Markalardan') - (b[0] === 'Markalardan') || b[1] - a[1]);
+  view.insertAdjacentHTML('beforeend', `<section class="card mt-4" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span></div>
+    ${sharedTpls.length ? `<div class="chips mb-3" id="sh-cats" role="group" aria-label="Şablon kategorisi"><button type="button" class="chip active" data-sh-cat="">Tümü <small>${sharedTpls.length}</small></button>${shCats.map(([k, n]) => `<button type="button" class="chip" data-sh-cat="${esc(k)}">${esc(k)} <small>${n}</small></button>`).join('')}</div><div class="post-grid" id="sh-grid">${sharedTpls.map(t => `<div class="post-card tpl-card" data-sh-item="${esc(shCatOf(t))}">
       <div class="post-thumb"><canvas data-shared-thumb="${esc(t.id)}" aria-hidden="true"></canvas></div>
       <div class="strong truncate">${t.builtin ? '<span class="badge">Hazır</span> ' : ''}${esc(t.name)}</div><div class="xsmall muted">${esc(t.kindLabel)} · ${(t.data && t.data.slides.length) || 1} slayt${t.sourceBrandName ? ` · ${esc(t.sourceBrandName)} markasından` : ''}</div>
       <div class="row mt-2"><button class="btn btn-sm" data-use-shared="${esc(t.id)}">Tasarım aç</button><button class="btn btn-sm btn-ghost" data-shared-tobrand="${esc(t.id)}">Şablonlarıma ekle</button>${t.builtin ? '' : `<button class="btn btn-sm btn-ghost icon-btn" data-del-shared="${esc(t.id)}" aria-label="Ortak şablonu sil">${icon('trash')}</button>`}</div>
-    </div>`).join('')}</div>` : '<p class="card-text">Henüz ortak şablon yok. Bir tasarımın düzenleyicisinde Dosya → "Ortak şablon kütüphanesine kaydet" ile ekle; sonra her markada o markanın kimliğiyle kullanılır.</p>'}</section>`);
+    </div>`).join('')}</div><button type="button" class="btn btn-sm btn-ghost w-full mt-3" id="sh-more" hidden></button>` : '<p class="card-text">Henüz ortak şablon yok. Bir tasarımın düzenleyicisinde Dosya → "Ortak şablon kütüphanesine kaydet" ile ekle; sonra her markada o markanın kimliğiyle kullanılır.</p>'}</section>`);
+  // Kategori süzgeci: seçilen türde ilk 8 tasarım görünür, gerisi düğmeyle açılır
+  let shCat = ''; let shAll = false;
+  const shApply = () => {
+    const more = view.querySelector('#sh-more'); if (!more) return;
+    let n = 0; let total = 0;
+    view.querySelectorAll('[data-sh-item]').forEach(el => { const ok = !shCat || el.dataset.shItem === shCat; if (ok) total++; el.hidden = !ok || (!shAll && ++n > 8); });
+    more.hidden = total <= 8; more.textContent = shAll ? 'Daha az göster' : `Tümünü göster (${total})`;
+    view.querySelectorAll('[data-sh-cat]').forEach(b => b.classList.toggle('active', b.dataset.shCat === shCat));
+  };
+  shApply();
+  const shBox = view.querySelector('#sh-cats');
+  if (shBox) { shBox.addEventListener('click', e => { const b = e.target.closest('[data-sh-cat]'); if (!b) return; shCat = b.dataset.shCat; shAll = false; shApply(); }); view.querySelector('#sh-more').addEventListener('click', () => { shAll = !shAll; shApply(); }); }
+  // Sabit metinler bir kez doldurulan ayardır: sayfanın en altında durur
+  const poolsEl = view.querySelector('#text-pools'); if (poolsEl) view.appendChild(poolsEl);
   for (const t of sharedTpls) {
     const c = view.querySelector(`[data-shared-thumb="${CSS.escape(t.id)}"]`);
     if (c && t.data) drawThumb(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5']);

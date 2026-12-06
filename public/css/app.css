@@ -2231,7 +2231,14 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 .fi-count { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .fi-count .fi-design { justify-content: center; }
 @media (max-width: 560px) { .fi-count { grid-template-columns: repeat(2, 1fr); } }
-.ps-start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; }
+.ps-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.ps-topic-row { flex-wrap: wrap; }
+.ps-topic-row .input { min-width: 220px; height: 46px; }
+.ps-topic-row .btn { height: 46px; }
+.ps-set > summary #qp-sum { font-weight: 400; }
+#sh-cats { display: flex; flex-wrap: wrap; gap: 6px; }
+#sh-cats .chip small { opacity: .6; margin-left: 2px; }
+.post-card[hidden] { display: none; }
 @media (max-width: 900px) { .ps-start { grid-template-columns: 1fr; } }
 .ps-pool { display: flex; align-items: center; gap: 14px; padding: 18px; text-align: left; cursor: pointer; border: 2px solid var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface, #fff)); font: inherit; color: inherit; }
 .ps-pool:hover { box-shadow: 0 10px 26px color-mix(in srgb, var(--brand) 22%, transparent); }
