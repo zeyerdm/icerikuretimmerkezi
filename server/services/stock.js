@@ -27,6 +27,40 @@ const upstream = (status, name) => {
   return new HttpError(502, 'UPSTREAM_ERROR', `${name} şu an yanıt vermiyor (${status}).`);
 };
 
+// Markaya göre arama önerileri (AI'sız): sektör ve açıklamadaki anahtar kelimeler, stok sitelerinde iyi sonuç veren
+// somut, fotoğraflanabilir arama ifadelerine çevrilir. Soyut kelimeler ("analitiği", "kaynakları") öneri olmaz.
+const SUGGEST = [
+  [/teknoloji|yazılım|bilişim|saas|platform|uygulama|dijital|yapay zek|veri|analiti/, ['laptop', 'yazılım kod', 'veri analizi', 'modern ofis', 'teknoloji soyut', 'akıllı telefon']],
+  [/hukuk|avukat|adalet|mevzuat|dava|noter/, ['adalet terazisi', 'avukat', 'sözleşme imza', 'hukuk kitapları', 'mahkeme salonu', 'tokmak']],
+  [/zeytin/, ['zeytin', 'zeytinyağı', 'zeytin ağacı', 'zeytin hasadı', 'akdeniz sofrası']],
+  [/kahve|kafe|cafe/, ['kahve', 'kahve çekirdeği', 'barista', 'kafe', 'latte']],
+  [/gıda|yemek|restoran|lokanta|mutfak|pasta|fırın|tatlı/, ['yemek', 'mutfak', 'şef', 'sofra', 'taze sebze', 'tatlı']],
+  [/moda|giyim|tekstil|butik|takı|ayakkabı/, ['moda', 'giyim mağazası', 'kumaş', 'gardırop', 'takı']],
+  [/güzellik|kozmetik|kuaför|cilt|bakım|estetik/, ['cilt bakımı', 'kozmetik', 'makyaj', 'kuaför', 'spa']],
+  [/sağlık|klinik|hastane|doktor|diş|eczane|psikolo/, ['doktor', 'klinik', 'sağlık', 'stetoskop', 'diş hekimi']],
+  [/eğitim|okul|kurs|öğren|akademi|üniversite/, ['öğrenci', 'sınıf', 'kitaplar', 'ders çalışma', 'online eğitim']],
+  [/emlak|gayrimenkul|inşaat|mimar|yapı|dekorasyon|mobilya/, ['modern ev', 'iç mekan', 'mimari', 'inşaat', 'anahtar teslim']],
+  [/finans|muhasebe|sigorta|banka|yatırım|danışman/, ['finans', 'hesap makinesi', 'grafik büyüme', 'iş toplantısı', 'el sıkışma']],
+  [/spor|fitness|yoga|pilates|salon/, ['fitness', 'yoga', 'koşu', 'spor salonu', 'antrenman']],
+  [/turizm|otel|seyahat|tatil|tur /, ['otel', 'seyahat', 'plaj', 'valiz', 'manzara']],
+  [/otomotiv|araba|oto |servis|lastik/, ['araba', 'oto servis', 'direksiyon', 'yol']],
+  [/tarım|çiftlik|organik|bahçe|bitki|çiçek/, ['çiftlik', 'tarla', 'hasat', 'bitki', 'çiçek']],
+  [/ajans|reklam|pazarlama|tasarım|kreatif|sosyal medya/, ['yaratıcı ekip', 'tasarım masası', 'beyin fırtınası', 'sosyal medya', 'renk paleti']],
+  [/e-?ticaret|mağaza|perakende|kargo|lojistik/, ['online alışveriş', 'kargo paketi', 'depo', 'mağaza', 'teslimat']],
+  [/çocuk|bebek|oyuncak|anne/, ['çocuk oyun', 'bebek', 'oyuncak', 'aile']],
+  [/evcil|veteriner|kedi|köpek|pet/, ['köpek', 'kedi', 'veteriner', 'evcil hayvan']]
+];
+const GENERIC = ['ekip toplantısı', 'el sıkışma', 'modern ofis', 'soyut arka plan', 'şehir manzarası'];
+export function stockSuggest(brand) {
+  const hay = `${brand.sector || ''} ${brand.description || ''} ${brand.audience || ''}`.toLocaleLowerCase('tr-TR');
+  const groups = SUGGEST.filter(([re]) => re.test(hay)).map(x => x[1]);
+  const out = [];
+  // Eşleşen alanlar sırayla birer öneri verir (ör. hukuk + teknoloji markasında ikisi de üstte görünür)
+  for (let i = 0; i < 6; i++) for (const g of groups) if (g[i] && !out.includes(g[i])) out.push(g[i]);
+  for (const g of GENERIC) if (out.length < 12 && !out.includes(g)) out.push(g);
+  return out.slice(0, 12);
+}
+
 export function createStockService({ settings, assets, elements, fetchImpl = (...a) => fetch(...a) }) {
   const keyOf = id => settings.get(`stock.${id}.apiKey`) || '';
   const searches = new Map(); // "sağlayıcı|sorgu|sayfa" → { at, items }
@@ -73,7 +107,7 @@ export function createStockService({ settings, assets, elements, fetchImpl = (..
     clearKey(id) { if (!STOCK_PROVIDERS[id]) throw notFound('Sağlayıcı bulunamadı.'); settings.remove(`stock.${id}.apiKey`); return this.status(); },
 
     async searchPhotos(query, { page = 1, provider = '' } = {}) {
-      const q = String(query || '').trim().slice(0, 100);
+      const q = String(query || '').replace(/[\/|,;&+]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
       if (q.length < 2) throw badRequest('Aramak için en az iki harf yaz.');
       const pg = Math.min(20, Math.max(1, Number(page) || 1));
       const ids = Object.keys(STOCK_PROVIDERS).filter(id => keyOf(id) && (!provider || provider === id));

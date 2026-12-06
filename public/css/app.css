@@ -2084,6 +2084,8 @@ body.editor-mode .radial-fab { display: none; }
 .el-tile-pv img { width: 62%; height: 62%; object-fit: contain; }
 .el-tile-name { line-height: 1.2; overflow-wrap: anywhere; }
 /* Düzenleyici paneli: kısa çip grupları sarılır (iki satırı geçmeyen gruplar), kapsam seçici paneli doldurur */
+.sf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-chips .chip { height: 30px; }
 .sf-row { display: flex; gap: 8px; align-items: center; }
 .sf-row .input { flex: 1; min-width: 0; }
 .sf-row .btn { flex: none; }

@@ -24,7 +24,7 @@ import { createPromptService } from './services/prompts.js';
 import { createPresetService } from './services/promptPresets.js';
 import { createGenQueue } from './services/genQueue.js';
 import { createElementService, MAX_ELEMENT_BYTES } from './services/elements.js';
-import { createStockService } from './services/stock.js';
+import { createStockService, stockSuggest } from './services/stock.js';
 import { createPerfService } from './services/perf.js';
 import { createImageService } from './services/images.js';
 import { createFeedbackService } from './services/feedback.js';
@@ -1048,6 +1048,24 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     res.send(f.buffer);
   }));
   api.post('/stock/icons', route(async (req, res) => res.status(201).json({ element: await stock.importIcon(String((req.body || {}).id || '')) })));
+  // Markaya göre stok arama önerileri: hazır sözlükten hemen; ?ai=1 ile marka kimliğine bakan yapay zekâ önerileri
+  api.get('/brands/:brandId/stock/suggest', route(async (req, res) => {
+    const base = stockSuggest(req.brand);
+    if (req.query.ai !== '1') return res.json({ items: base, ai: false });
+    try {
+      const mem = String(brands.memory(req.brand.id, { light: true }) || '').slice(0, 2500);
+      const r = await ai.run({ task: 'yazim', brandId: req.brand.id, json: true, effort: 'low', temperature: 0.7, prompt: [
+        `"${req.brand.name}" markasının sosyal medya paylaşımlarında kullanılacak stok fotoğrafları için arama ifadeleri öner.`,
+        `Sektör: ${req.brand.sector || '-'}\nAçıklama: ${String(req.brand.description || '-').slice(0, 600)}\nHedef kitle: ${String(req.brand.audience || '-').slice(0, 300)}`,
+        mem ? `Marka notları:\n${mem}` : '',
+        'Kurallar: 10 ifade. Her biri 1-3 kelime, Türkçe, küçük harf. Somut ve fotoğraflanabilir olsun (nesne, mekân, insan, sahne): ör. "laptop başında ekip", "adalet terazisi". Marka adı, soyut kavram (kalite, güven, analitik) ve aynı şeyin tekrarı olmasın. Markanın ürününü, müşterisini, çalışma ortamını ve kullanım anlarını düşün.',
+        'Yanıt yalnızca JSON: {"queries":["..."]}'
+      ].filter(Boolean).join('\n\n') });
+      const list = (Array.isArray((r.output || {}).queries) ? r.output.queries : []).map(x => String(x || '').toLocaleLowerCase('tr-TR').replace(/["'.]/g, '').replace(/\s+/g, ' ').trim()).filter(x => x.length >= 2 && x.length <= 40);
+      const items = [...new Set(list)].slice(0, 10);
+      res.json({ items: items.length ? items : base, ai: Boolean(items.length) });
+    } catch { res.json({ items: base, ai: false }); }
+  }));
   api.post('/brands/:brandId/stock/photos', route(async (req, res) => {
     const asset = await stock.importPhoto(req.brand.id, String((req.body || {}).provider || ''), String((req.body || {}).id || ''));
     brands.logActivity(req.brand.id, 'asset.uploaded', `Stok fotoğraf eklendi: ${asset.label}`);

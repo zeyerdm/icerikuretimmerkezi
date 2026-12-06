@@ -193,15 +193,16 @@ export async function renderLibrary(view, brand) {
   // Stok görsel bul: markanın sektörü ve açıklamasından arama önerileri çıkar; sonuçlardan seçilenler kütüphaneye iner
   // ("stok" etiketiyle; ortak şablonlardaki fotoğraf alanları bu görsellerle dolar)
   function stockModal() {
-    const STOP = new Set(['için', 'olan', 'olarak', 'gibi', 'daha', 'kadar', 'ile', 'veya', 'ama', 'çok', 'her', 'bir', 'bu', 'şu', 've', 'de', 'da', 'ürün', 'ürünler', 'marka', 'markası', 'hizmet', 'hizmetleri', 'sunan', 'sunar', 'yapan', 'üreten', 'kaliteli', 'müşteri', 'müşterilere']);
+    const STOP0 = new Set(['için', 'olan', 'olarak', 'gibi', 'daha', 'kadar', 'ile', 'veya', 'ama', 'çok', 'her', 'bir', 'bu', 'şu', 've', 'de', 'da', 'ürün', 'ürünler', 'marka', 'markası', 'hizmet', 'hizmetleri', 'sunan', 'sunar', 'yapan', 'üreten', 'kaliteli', 'müşteri', 'müşterilere']);
     const words = t => String(t || '').toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşü]+/).filter(w => w.length >= 4 && !STOP.has(w));
     const freq = new Map(); words(brand.description).forEach(w => freq.set(w, (freq.get(w) || 0) + 1));
     const sectorParts = String(brand.sector || '').split(/[,/;&]| ve /).map(s => s.trim()).filter(s => s.length >= 2);
-    const sugg = [...new Set([String(brand.sector || '').trim(), ...sectorParts, ...[...freq].sort((a, b) => b[1] - a[1]).map(x => x[0])].filter(Boolean))].slice(0, 7);
+    void freq; void sectorParts;
+    let sugg = [];
     let items = []; let page = 0; let q = '';
     const m = openModal({ title: 'Stok görsel bul', submitLabel: 'Seçilenleri ekle',
-      body: `<div class="sf-row mb-2"><input class="input" id="sf-q" maxlength="100" aria-label="Ne fotoğrafı?" placeholder="Ör. zeytin, kahve, ofis, doğa" value="${esc(sugg[0] || '')}"><button type="button" class="btn" id="sf-go">${icon('search')}Ara</button></div>
-        ${sugg.length ? `<div class="chips chips-wrap mb-3" aria-label="Markaya göre öneriler">${sugg.map(s => `<button type="button" class="chip" data-sf-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
+      body: `<div class="sf-row mb-2"><input class="input" id="sf-q" maxlength="100" aria-label="Ne fotoğrafı?" placeholder="Ör. zeytin, kahve, ofis, doğa" value=""><button type="button" class="btn" id="sf-go">${icon('search')}Ara</button></div>
+        <div class="xsmall muted mb-1" id="sf-sl">Markana göre öneriler</div><div class="sf-chips mb-3" id="sf-sugg" aria-label="Markaya göre öneriler"></div>
         <div id="sf-res"><p class="small muted">Markana uygun bir kelimeyle ara; beğendiklerini işaretle.</p></div>`,
       onSubmit: async () => {
         const picks = [...m.form.querySelectorAll('[name="sf-pick"]:checked')].map(x => items[Number(x.value)]).filter(Boolean);
@@ -229,7 +230,11 @@ export async function renderLibrary(view, brand) {
       const s = e.target.closest('[data-sf-s]'); if (s) { qi.value = s.dataset.sfS; return search(false); }
       if (e.target.closest('#sf-more')) search(true);
     });
-    if (sugg[0]) search(false);
+    // Öneriler: önce hazır sözlükten (anında), AI bağlıysa marka kimliğine bakan öneriler gelince onlarla değişir
+    const sbox = m.form.querySelector('#sf-sugg'); const slab = m.form.querySelector('#sf-sl');
+    const drawSugg = byAi => { sbox.innerHTML = sugg.map(s => `<button type="button" class="chip" data-sf-s="${esc(s)}">${esc(s)}</button>`).join(''); slab.textContent = byAi ? 'Markana göre öneriler · yapay zekâ' : aiOn ? 'Markana göre öneriler · yapay zekâ önerileri hazırlanıyor…' : 'Markana göre öneriler'; };
+    api.stockSuggest(brand.id).then(r => { sugg = r.items; drawSugg(false); if (sugg[0] && !items.length && !qi.value.trim()) { qi.value = sugg[0]; search(false); } }).catch(() => {});
+    if (aiOn) api.stockSuggest(brand.id, true).then(r => { if (!m.form.isConnected) return; if (r.ai) { sugg = r.items; drawSugg(true); } else slab.textContent = 'Markana göre öneriler'; }).catch(() => { slab.textContent = 'Markana göre öneriler'; });
   }
 
   function wire() {
