@@ -167,6 +167,7 @@ export function handlesOf(ctx, l) {
 }
 
 // Gradyan dolgusu (kutu içinde): açı derece, 0 = soldan sağa
+const stopCol = s => { if (s.a == null || s.a >= 100) return s.c; const n = parseInt(String(s.c).slice(1), 16); return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, s.a) / 100})`; };
 export function gradientFill(ctx, g, x, y, w, h) {
   let gr;
   if (g.type === 'radial') gr = ctx.createRadialGradient(x + w / 2, y + h / 2, 0, x + w / 2, y + h / 2, Math.hypot(w, h) / 2);
@@ -175,10 +176,10 @@ export function gradientFill(ctx, g, x, y, w, h) {
     const r = Math.abs(w / 2 * Math.cos(a)) + Math.abs(h / 2 * Math.sin(a));
     gr = ctx.createLinearGradient(cx - Math.cos(a) * r, cy - Math.sin(a) * r, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
   }
-  g.stops.forEach(s => gr.addColorStop(Math.max(0, Math.min(1, s.p / 100)), s.c));
+  g.stops.forEach(s => gr.addColorStop(Math.max(0, Math.min(1, s.p / 100)), stopCol(s)));
   return gr;
 }
-export const gradientCss = g => (g.type === 'radial' ? `radial-gradient(circle, ${g.stops.map(s => `${s.c} ${s.p}%`).join(', ')})` : `linear-gradient(${(g.angle || 0) + 90}deg, ${g.stops.map(s => `${s.c} ${s.p}%`).join(', ')})`);
+export const gradientCss = g => (g.type === 'radial' ? `radial-gradient(circle, ${g.stops.map(s => `${stopCol(s)} ${s.p}%`).join(', ')})` : `linear-gradient(${(g.angle || 0) + 90}deg, ${g.stops.map(s => `${stopCol(s)} ${s.p}%`).join(', ')})`);
 // Galeri / şablon önizlemeleri için en uzun kenar sınırı (seri panoları tam çözünürlükte ana iş parçacığını kilitler)
 export const THUMB = 1350;
 // Önizleme kartı: görsel ve çizim, kart ekrana yaklaşınca yapılır (uzun galeride açılış ana iş parçacığını kilitlemez)

@@ -114,7 +114,7 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
         if (o.strokeColorRole) o.strokeColor = roleColor(b, o.strokeColorRole, o.strokeColor);
         if (o.gradient && Array.isArray(o.gradient.stops)) {
           o.gradient = Object.assign({}, o.gradient, {
-            stops: o.gradient.stops.map(st => st.colorRole ? { c: roleColor(b, st.colorRole, st.c), p: st.p } : st)
+            stops: o.gradient.stops.map(st => st.colorRole ? Object.assign({ c: roleColor(b, st.colorRole, st.c), p: st.p }, st.a != null ? { a: st.a } : {}) : st)
           });
         }
         // Rolsüz beyaz/koyu yazı, altındaki yeni renkte (en üstteki şekil ya da slayt zemini) okunmaz kaldıysa okunur renge çekilir

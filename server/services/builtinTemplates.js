@@ -121,6 +121,7 @@ function boxNews() {
 
 import { LEXONOMI_POSTER_TEMPLATES } from './lexonomiTemplates.js';
 import { SERIES_TEMPLATES } from './seriesTemplates.js';
+import { PRO_TEMPLATES } from './proTemplates.js';
 
-export const BUILTIN_TEMPLATES = [darkCard(), pastel(), stickyNote(), gridPaper(), elegant(), fontCombo(), boxNews(), ...LEXONOMI_POSTER_TEMPLATES, ...SERIES_TEMPLATES];
+export const BUILTIN_TEMPLATES = [...PRO_TEMPLATES, darkCard(), pastel(), stickyNote(), gridPaper(), elegant(), fontCombo(), boxNews(), ...LEXONOMI_POSTER_TEMPLATES, ...SERIES_TEMPLATES];
 export const isBuiltin = tid => String(tid || '').startsWith('hazir-');

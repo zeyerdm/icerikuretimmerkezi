@@ -257,7 +257,7 @@ export function layoutSlides({ texts, brand, format = '4:5', kind = 'carousel', 
 export function cleanGradient(g) {
   if (!g || typeof g !== 'object') return null;
   const stops = (Array.isArray(g.stops) ? g.stops : []).filter(s => s && HEX.test(s.c || '')).slice(0, 5)
-    .map(s => ({ c: s.c, p: Math.max(0, Math.min(100, Math.round(Number(s.p) || 0))) })).sort((a, b) => a.p - b.p);
+    .map(s => Object.assign({ c: s.c, p: Math.max(0, Math.min(100, Math.round(Number(s.p) || 0))) }, s.a != null && Number(s.a) < 100 ? { a: Math.max(0, Math.min(100, Math.round(Number(s.a) || 0))) } : {})).sort((a, b) => a.p - b.p);
   if (stops.length < 2) return null;
   return { type: g.type === 'radial' ? 'radial' : 'linear', angle: Math.round(((Number(g.angle) || 0) % 360 + 360) % 360), stops };
 }
