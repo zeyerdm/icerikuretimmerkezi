@@ -53,7 +53,14 @@ export function wrapLines(ctx, text, width) {
   return out;
 }
 
-const fontOf = l => `${l.weight || 700} ${l.size}px "${l.font}", system-ui, sans-serif`;
+// Çokgen şekiller: köşe noktaları kutunun sol üstüne göre (döndürme katmanın kendi ayarıyla yapılır)
+export const POLY = {
+  triangle: l => [[l.w / 2, 0], [l.w, l.h], [0, l.h]],
+  star: l => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5; const k = i % 2 ? 0.42 : 1; return [l.w / 2 + Math.cos(a) * k * l.w / 2, l.h / 2 + Math.sin(a) * k * l.h / 2]; }),
+  // Sağa bakan ok: gövde kutu yüksekliğinin üçte biri, baş kutunun sağ ucunda
+  arrow: l => { const hd = Math.min(l.w * 0.5, l.h * 1.1); const t = l.h * 0.34; const m = l.h / 2; return [[0, m - t / 2], [l.w - hd, m - t / 2], [l.w - hd, 0], [l.w, m], [l.w - hd, l.h], [l.w - hd, m + t / 2], [0, m + t / 2]]; }
+};
+const fontOf = l => `${l.italic ? 'italic ' : ''}${l.weight || 700} ${l.size}px "${l.font}", system-ui, sans-serif`;
 // *vurgulu* kelimeler: yıldızlar basılmaz, vurgu rengi verildiyse o renkte çizilir
 const shown = l => (l.upper ? String(l.text || '').toLocaleUpperCase('tr') : String(l.text || ''));
 const plain = t => String(t || '').replace(/\*/g, '');
@@ -68,6 +75,15 @@ function textRun(ctx, l, t, x, y, color) {
   if (l.strokeW > 0) { ctx.save(); ctx.shadowColor = 'transparent'; ctx.lineJoin = 'round'; ctx.lineWidth = l.strokeW * 2; ctx.strokeStyle = l.strokeColor || '#000000'; ctx.strokeText(t, x, y); ctx.restore(); }
   ctx.fillStyle = color;
   ctx.fillText(t, x, y);
+  // Altı / üstü çizili: çizgi yazının rengiyle, satırın gerçek genişliği kadar çizilir
+  if (l.underline || l.strike) {
+    const w = ctx.measureText(t).width; const th = Math.max(2, Math.round(l.size * 0.06));
+    const x0 = ctx.textAlign === 'center' ? x - w / 2 : ctx.textAlign === 'right' ? x - w : x;
+    ctx.save(); ctx.shadowColor = 'transparent';
+    if (l.underline) ctx.fillRect(x0, y + l.size * 0.96, w, th);
+    if (l.strike) ctx.fillRect(x0, y + l.size * 0.5, w, th);
+    ctx.restore();
+  }
 }
 
 // Vurgulu metni satırlara böler ve çizer: her kelime kendi rengini taşır
@@ -223,10 +239,12 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
       const r = Math.min(l.radius || 0, l.w / 2, l.h / 2);
       ctx.beginPath();
       if (l.shape === 'circle') ctx.ellipse(l.x + l.w / 2, l.y + l.h / 2, l.w / 2, l.h / 2, 0, 0, Math.PI * 2);
+      else if (POLY[l.shape]) POLY[l.shape](l).forEach(([px, py], i) => (i ? ctx.lineTo(l.x + px, l.y + py) : ctx.moveTo(l.x + px, l.y + py)));
       else if (ctx.roundRect) ctx.roundRect(l.x, l.y, l.w, l.h, r);
       else ctx.rect(l.x, l.y, l.w, l.h);
+      if (POLY[l.shape]) ctx.closePath();
       // Konuşma balonu kuyruğu: kutunun alt/üst kenarından maskota doğru küçük üçgen (bl, br, tl, tr)
-      if (l.shape !== 'circle' && ['bl', 'br', 'tl', 'tr'].includes(l.tail)) {
+      if ((!l.shape || l.shape === 'rect') && ['bl', 'br', 'tl', 'tr'].includes(l.tail)) {
         const t = Math.max(14, Math.min(64, Math.min(l.w, l.h) * 0.32));
         const right = l.tail[1] === 'r'; const top = l.tail[0] === 't';
         const bx = Math.max(l.x, Math.min(l.x + l.w - t, right ? l.x + l.w - r - t * 1.5 : l.x + r + t * 0.5));

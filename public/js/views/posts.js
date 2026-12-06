@@ -41,7 +41,7 @@ function layerName(l) {
   if (l.type === 'text') return `T  ${String(l.text || '').replace(/[*\n]/g, ' ').trim().slice(0, 28) || 'Metin'}`;
   if (l.type === 'image') return l.role === 'mascot' ? 'Maskot' : l.role === 'logo' ? 'Logo' : 'Görsel';
   if (l.type === 'qr') return 'QR kod';
-  return l.role === 'bubble' ? 'Konuşma balonu' : l.shape === 'circle' ? 'Daire' : 'Şekil';
+  return l.role === 'bubble' ? 'Konuşma balonu' : ({ circle: 'Daire', triangle: 'Üçgen', star: 'Yıldız', arrow: 'Ok' })[l.shape] || 'Şekil';
 }
 function tplFields(t) {
   const set = new Set();
@@ -1271,6 +1271,9 @@ async function renderEditor(view, brand, id, models) {
         l.type === 'text' ? b('edit', 'edit', 'Metni yaz') : b('edit', 'edit', 'Düzenle'),
         l.type === 'text' ? `<span class="cb-size-grp" title="Yazı boyutu"><button type="button" data-cb="size-" aria-label="Yazıyı küçült">−</button><span class="cb-size-val">${Math.round(l.size)}</span><button type="button" data-cb="size+" aria-label="Yazıyı büyüt">+</button></span>` : '',
         l.type === 'text' ? `<button type="button" class="cb-btn ${(l.weight || 700) >= 700 ? 'is-on' : ''}" data-cb="bold" title="Kalın"><b>B</b></button>` : '',
+        l.type === 'text' ? `<button type="button" class="cb-btn ${l.italic ? 'is-on' : ''}" data-cb="italic" title="İtalik"><i>I</i></button>` : '',
+        l.type === 'text' ? `<button type="button" class="cb-btn ${l.underline ? 'is-on' : ''}" data-cb="underline" title="Altı çizili"><u>U</u></button>` : '',
+        l.type === 'text' ? `<button type="button" class="cb-btn ${l.strike ? 'is-on' : ''}" data-cb="strike" title="Üstü çizili"><s>S</s></button>` : '',
         l.type === 'text' ? `<button type="button" class="cb-btn ${l.upper ? 'is-on' : ''}" data-cb="upper" title="Büyük harf"><span>AA</span></button>` : '',
         l.type === 'text' ? b('align', '', alignLabel, 'title="Hizalama (Sol / Orta / Sağ)"') : '',
         ['image', 'vector'].includes(l.type) ? b('replace', 'refresh', 'Değiştir') : '',
@@ -1291,6 +1294,7 @@ async function renderEditor(view, brand, id, models) {
     if (k === 'size-' && l && l.type === 'text') { l.size = Math.max(10, Math.round(l.size - 4)); markDirty(false, `${l.id}:size`); return redraw({ keepProps: false }); }
     if (k === 'size+' && l && l.type === 'text') { l.size = Math.min(300, Math.round(l.size + 4)); markDirty(false, `${l.id}:size`); return redraw({ keepProps: false }); }
     if (k === 'bold' && l && l.type === 'text') { l.weight = (l.weight || 700) >= 700 ? 400 : 800; markDirty(); return redraw({ keepProps: false }); }
+    if (['italic', 'underline', 'strike'].includes(k) && l && l.type === 'text') { if (l[k]) delete l[k]; else l[k] = true; markDirty(); return redraw({ keepProps: false }); }
     if (k === 'upper' && l && l.type === 'text') { l.upper = !l.upper; markDirty(); return redraw({ keepProps: false }); }
     if (k === 'align' && l && l.type === 'text') { const ord = ['left', 'center', 'right']; l.align = ord[(ord.indexOf(l.align || 'left') + 1) % 3]; markDirty(); return redraw({ keepProps: false }); }
     if (k === 'replace' && l) {
@@ -1322,7 +1326,7 @@ async function renderEditor(view, brand, id, models) {
     const range = (key, label, value, min, max, step, unit = '') => `<div class="field"><label for="lp-${key}">${label}: <span data-val="${key}">${value}${unit}</span></label><input type="range" id="lp-${key}" min="${min}" max="${max}" step="${step}" data-prop="${key}" data-unit="${unit}" value="${value}"></div>`;
     // Hızlı renkler + seçili rengi gösteren ayrı düğme (açınca renk seçici; şekilde gradyan da)
     const swatches = (key, value) => { const g = key === 'color' && l.type === 'shape' && l.gradient; return `<div class="swatch-row">${palette.map(c => `<button type="button" class="swatch-btn ${!g && String(c).toLowerCase() === String(value).toLowerCase() ? 'on' : ''}" style="background:${esc(c)}" data-swatch="${key}" data-color="${esc(c)}" aria-label="${esc(c)}" title="${esc(c)}"></button>`).join('')}<button type="button" class="cp-trigger" data-cp="${key}" title="Renk seçici"><span class="cp-trigger-sw" style="background:${g ? gradCss(g) : esc(value)}"></span><span>${g ? 'Gradyan' : esc(String(value).toUpperCase())}</span></button></div>`; };
-    p.innerHTML = `${data.slides.length > 1 ? `<button type="button" class="btn btn-sm w-full mb-3" data-apply-all title="${l.type === 'text' ? 'Yazı stili (font, boyut, renk, hizalama, konum) aynı roldeki yazılara uygulanır; yazının kendisi değişmez' : 'Aynı görsel/şekil öbür slaytlarda da bu hâle gelir; olmayan slayta eklenir'}">${icon('grid')}Tüm slaytlara uygula</button>` : ''}<div class="ed-props-head"><h3>${l.type === 'text' ? 'Metin' : l.type === 'image' ? 'Görsel' : l.type === 'vector' ? 'Öğe' : l.type === 'qr' ? 'QR kod' : l.shape === 'circle' ? 'Daire' : 'Şekil'}</h3>
+    p.innerHTML = `${data.slides.length > 1 ? `<button type="button" class="btn btn-sm w-full mb-3" data-apply-all title="${l.type === 'text' ? 'Yazı stili (font, boyut, renk, hizalama, konum) aynı roldeki yazılara uygulanır; yazının kendisi değişmez' : 'Aynı görsel/şekil öbür slaytlarda da bu hâle gelir; olmayan slayta eklenir'}">${icon('grid')}Tüm slaytlara uygula</button>` : ''}<div class="ed-props-head"><h3>${l.type === 'text' ? 'Metin' : l.type === 'image' ? 'Görsel' : l.type === 'vector' ? 'Öğe' : l.type === 'qr' ? 'QR kod' : ({ circle: 'Daire', triangle: 'Üçgen', star: 'Yıldız', arrow: 'Ok' })[l.shape] || 'Şekil'}</h3>
       <div class="row"><button type="button" class="btn btn-sm icon-btn btn-ghost" data-order="-1" aria-label="Geri gönder" title="Geri gönder">${icon('chevronLeft')}</button><button type="button" class="btn btn-sm icon-btn btn-ghost" data-order="1" aria-label="Öne getir" title="Öne getir">${icon('chevronRight')}</button><button type="button" class="btn btn-sm icon-btn btn-ghost" data-layer-dup aria-label="Çoğalt" title="Çoğalt">${icon('plus')}</button><button type="button" class="btn btn-sm icon-btn btn-ghost" data-layer-del aria-label="Katmanı sil" title="Sil">${icon('trash')}</button><button type="button" class="btn btn-sm icon-btn btn-ghost" data-deselect aria-label="Kapat" title="Kapat">${icon('x')}</button></div></div>
       <div class="stack-sm">
       ${l.type === 'text' ? `
@@ -1388,8 +1392,8 @@ async function renderEditor(view, brand, id, models) {
         <div class="row"><button type="button" class="btn btn-sm" data-replace-image>Görseli değiştir</button><button type="button" class="btn btn-sm" data-remove-bg title="Düz renkli zemini (ör. logonun beyaz arka planı) siler">Arka planı kaldır</button></div>`
       : `<div class="form-grid"><div class="field"><label for="lp-sw">Genişlik</label><input class="input" id="lp-sw" type="number" min="1" max="4000" data-prop="w" value="${l.w}"></div>
           <div class="field"><label for="lp-sh">Yükseklik</label><input class="input" id="lp-sh" type="number" min="1" max="4000" data-prop="h" value="${l.h}"></div>
-          ${l.shape === 'circle' ? '' : `<div class="field"><label for="lp-r">Köşe</label><input class="input" id="lp-r" type="number" min="0" max="1000" data-prop="radius" value="${l.radius || 0}"></div>`}</div>
-        ${l.shape === 'circle' ? '' : `<div class="field"><label for="lp-tail">Balon kuyruğu</label><select class="select" id="lp-tail" data-prop="tail">${[['', 'Yok (düz kutu)'], ['bl', 'Sol altta'], ['br', 'Sağ altta'], ['tl', 'Sol üstte'], ['tr', 'Sağ üstte']].map(([k, v]) => `<option value="${k}" ${(l.tail || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`}
+          ${l.shape && l.shape !== 'rect' ? '' : `<div class="field"><label for="lp-r">Köşe</label><input class="input" id="lp-r" type="number" min="0" max="1000" data-prop="radius" value="${l.radius || 0}"></div>`}</div>
+        ${l.shape && l.shape !== 'rect' ? '' : `<div class="field"><label for="lp-tail">Balon kuyruğu</label><select class="select" id="lp-tail" data-prop="tail">${[['', 'Yok (düz kutu)'], ['bl', 'Sol altta'], ['br', 'Sağ altta'], ['tl', 'Sol üstte'], ['tr', 'Sağ üstte']].map(([k, v]) => `<option value="${k}" ${(l.tail || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`}
         <label class="chip-check"><input type="checkbox" data-bubble ${l.role === 'bubble' ? 'checked' : ''}><span>Maskotun konuşma balonu (konuşma yoksa gizlenir)</span></label>
         <div class="field"><span class="field-label">Renk</span>${swatches('color', l.color)}</div>`}
       <div class="field"><label for="lp-rot">Döndür: <span data-val="rot">${l.rot || 0}°</span></label><div class="row"><input type="range" id="lp-rot" min="-180" max="180" step="1" data-prop="rot" data-unit="°" value="${l.rot || 0}" class="grow"><button type="button" class="btn btn-sm btn-ghost" data-rot="-90" title="90° sola">↺</button><button type="button" class="btn btn-sm btn-ghost" data-rot="90" title="90° sağa">↻</button><button type="button" class="btn btn-sm btn-ghost" data-rot="0" title="Sıfırla">0°</button></div></div>
@@ -1689,7 +1693,7 @@ async function renderEditor(view, brand, id, models) {
         <p class="xsmall muted mb-2">Seçtiğin renk tek renkli öğelere uygulanır. Öğeye tıkla ya da tuvale sürükle.</p>
         <div id="ed-el"><p class="small muted">Yükleniyor…</p></div>
         <h4 class="ed-sub mt-3">Basit şekil</h4>
-        <div class="ed-shapes"><button type="button" data-add="shape" title="Dikdörtgen"><span class="sh rect"></span></button><button type="button" data-add="shape" data-preset="rounded" title="Yuvarlak köşe"><span class="sh rounded"></span></button><button type="button" data-add="circle" title="Daire"><span class="sh circle"></span></button><button type="button" data-add="shape" data-preset="line" title="Çizgi"><span class="sh line"></span></button></div>
+        <div class="ed-shapes"><button type="button" data-add="shape" title="Dikdörtgen"><span class="sh rect"></span></button><button type="button" data-add="shape" data-preset="rounded" title="Yuvarlak köşe"><span class="sh rounded"></span></button><button type="button" data-add="circle" title="Daire"><span class="sh circle"></span></button><button type="button" data-add="shape" data-preset="line" title="Çizgi"><span class="sh line"></span></button><button type="button" data-add="poly" data-preset="triangle" title="Üçgen"><span class="sh triangle"></span></button><button type="button" data-add="poly" data-preset="star" title="Yıldız"><span class="sh star"></span></button><button type="button" data-add="poly" data-preset="arrow" title="Ok"><span class="sh arrow"></span></button></div>
         <h4 class="ed-sub">QR kod</h4>
         <div class="row mb-3"><input class="input input-sm" id="ed-qr-text" placeholder="Link ya da metin (ör. kampanya sayfası)" maxlength="200" aria-label="QR kod metni"><button type="button" class="btn btn-sm" data-add="qr">${icon('plus')}Ekle</button></div>
         <h4 class="ed-sub mt-3">Kütüphanedeki sticker'lar</h4>
@@ -1918,6 +1922,8 @@ async function renderEditor(view, brand, id, models) {
       textAlign: l.align || 'left',
       color: l.color || '#1b1f3b',
       textTransform: l.upper ? 'uppercase' : 'none',
+      fontStyle: l.italic ? 'italic' : 'normal',
+      textDecoration: [l.underline ? 'underline' : '', l.strike ? 'line-through' : ''].filter(Boolean).join(' ') || 'none',
       transform: l.rot ? `rotate(${l.rot}deg)` : ''
     });
     const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.max(32, ta.scrollHeight)}px`; };
@@ -2182,13 +2188,44 @@ async function renderEditor(view, brand, id, models) {
       ['front', 'En öne getir'], ['up', 'Bir öne'], ['down', 'Bir arkaya'], ['back', 'En arkaya gönder'], '-',
       ['rot90', '90° sağa döndür'], '-',
       ['lock', anyLocked ? 'Kilidi aç' : 'Kilitle'], ['pin', anyPin ? 'Yeni sayfalarda tekrarlama' : 'Her yeni sayfada tekrarla'],
-      ids.length > 1 ? ['group', 'Grupla', 'Ctrl+G'] : null, grouped ? ['ungroup', 'Grubu çöz', 'Ctrl+Shift+G'] : null,
+      ids.length > 1 ? ['group', 'Grupla', 'Ctrl+G'] : null,
+      '-', ...(ids.length > 1
+        ? [['al-l', 'Sola hizala'], ['al-c', 'Yatayda ortala'], ['al-r', 'Sağa hizala'], ['al-t', 'Üste hizala'], ['al-m', 'Dikeyde ortala'], ['al-b', 'Alta hizala'],
+          ids.length > 2 ? ['ds-h', 'Yatayda eşit aralıkla dağıt'] : null, ids.length > 2 ? ['ds-v', 'Dikeyde eşit aralıkla dağıt'] : null]
+        : []), ['pc-h', ids.length > 1 ? 'Sayfada yatay ortala (birlikte)' : 'Sayfada yatay ortala'], ['pc-v', ids.length > 1 ? 'Sayfada dikey ortala (birlikte)' : 'Sayfada dikey ortala'], grouped ? ['ungroup', 'Grubu çöz', 'Ctrl+Shift+G'] : null,
       one && data.slides.length > 1 ? ['all-slides', 'Bütün sayfalara aynı yere ekle'] : null].filter(Boolean));
+  }
+  // Hizalama ve eşit dağıtma: ölçü katmanın gerçek kutusundan alınır (yazıda satır sayısına göre yükseklik)
+  function arrangeSel(a, items) {
+    const ctx = $('#stage').getContext('2d'); const F = format();
+    const bx = items.filter(l => !l.locked).map(l => ({ l, b: layerBox(ctx, l) }));
+    if (!bx.length) return toast('Seçili öğeler kilitli.', 'info');
+    const move = (o, dx, dy) => { o.l.x = Math.round(o.l.x + dx); o.l.y = Math.round(o.l.y + dy); };
+    const minX = Math.min(...bx.map(o => o.b.x)); const maxX = Math.max(...bx.map(o => o.b.x + o.b.w));
+    const minY = Math.min(...bx.map(o => o.b.y)); const maxY = Math.max(...bx.map(o => o.b.y + o.b.h));
+    const spread = (k, d, lo, hi) => {
+      const s = [...bx].sort((p, q) => p.b[k] - q.b[k]);
+      const gap = (hi - lo - s.reduce((n, o) => n + o.b[d], 0)) / (s.length - 1);
+      let cur = lo;
+      s.forEach(o => { move(o, k === 'x' ? cur - o.b.x : 0, k === 'y' ? cur - o.b.y : 0); cur += o.b[d] + gap; });
+    };
+    if (a === 'pc-h') bx.forEach(o => move(o, (F.w - (maxX - minX)) / 2 - minX, 0));
+    else if (a === 'pc-v') bx.forEach(o => move(o, 0, (F.h - (maxY - minY)) / 2 - minY));
+    else if (a === 'al-l') bx.forEach(o => move(o, minX - o.b.x, 0));
+    else if (a === 'al-c') bx.forEach(o => move(o, (minX + maxX) / 2 - (o.b.x + o.b.w / 2), 0));
+    else if (a === 'al-r') bx.forEach(o => move(o, maxX - (o.b.x + o.b.w), 0));
+    else if (a === 'al-t') bx.forEach(o => move(o, 0, minY - o.b.y));
+    else if (a === 'al-m') bx.forEach(o => move(o, 0, (minY + maxY) / 2 - (o.b.y + o.b.h / 2)));
+    else if (a === 'al-b') bx.forEach(o => move(o, 0, maxY - (o.b.y + o.b.h)));
+    else if (a === 'ds-h' && bx.length > 2) spread('x', 'w', minX, maxX);
+    else if (a === 'ds-v' && bx.length > 2) spread('y', 'h', minY, maxY);
+    markDirty(); redraw();
   }
   function runCtx(a) {
     if (a.startsWith('pt-')) return newPage(a.slice(3));
     const ids = selIds();
     const items = slide().layers.filter(l => ids.includes(l.id));
+    if (/^(al|ds|pc)-/.test(a)) return arrangeSel(a, items);
     if (a === 'copy') { clip = JSON.parse(JSON.stringify(items.length > 1 ? items : items[0])); markClip(); return toast('Kopyalandı; Ctrl+V ile yapıştır.', 'info', 1500); }
     if (a === 'paste') return clip && pasteLayer(clip);
     if (a === 'dup') return pasteLayer(JSON.parse(JSON.stringify(items.length > 1 ? items : items[0])));
@@ -2638,6 +2675,7 @@ async function renderEditor(view, brand, id, models) {
         const s = Math.round(Math.min(F.w, F.h) * 0.28);
         return addLayer({ id: uid(), type: 'qr', text: text.trim(), x: F.w - s - 70, y: F.h - s - 70, w: s, h: s, color: '#000000' });
       }
+      if (add.dataset.add === 'poly') { const sp = add.dataset.preset; const dim = sp === 'arrow' ? { w: 420, h: 150 } : { w: 280, h: sp === 'star' ? 280 : 250 }; return addLayer(Object.assign({ id: uid(), type: 'shape', shape: sp, x: 120, y: 120, color: brand.colors.primary || '#5b55e6', radius: 0 }, dim)); }
       if (add.dataset.add === 'circle') return addLayer({ id: uid(), type: 'shape', shape: 'circle', x: 120, y: 120, w: 260, h: 260, color: brand.colors.primary || '#5b55e6', radius: 0 });
       const sh = pr === 'line' ? { w: 600, h: 10, radius: 5 } : pr === 'rounded' ? { w: 360, h: 260, radius: 40 } : { w: 300, h: 300, radius: 0 };
       return addLayer(Object.assign({ id: uid(), type: 'shape', shape: 'rect', x: 90, y: 90, color: brand.colors.primary || '#5b55e6' }, sh));
