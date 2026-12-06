@@ -1457,7 +1457,7 @@ async function renderEditor(view, brand, id, models) {
     const range = (key, label, value, min, max, step, unit = '') => `<div class="field"><label for="lp-${key}">${label}: <span data-val="${key}">${value}${unit}</span></label><input type="range" id="lp-${key}" min="${min}" max="${max}" step="${step}" data-prop="${key}" data-unit="${unit}" value="${value}"></div>`;
     // Hızlı renkler + seçili rengi gösteren ayrı düğme (açınca renk seçici; şekilde gradyan da)
     const swatches = (key, value) => { const g = key === 'color' && l.type === 'shape' && l.gradient; return `<div class="swatch-row">${palette.map(c => `<button type="button" class="swatch-btn ${!g && String(c).toLowerCase() === String(value).toLowerCase() ? 'on' : ''}" style="background:${esc(c)}" data-swatch="${key}" data-color="${esc(c)}" aria-label="${esc(c)}" title="${esc(c)}"></button>`).join('')}<button type="button" class="cp-trigger" data-cp="${key}" title="Renk seçici"><span class="cp-trigger-sw" style="background:${g ? gradCss(g) : esc(value)}"></span><span>${g ? 'Gradyan' : esc(String(value).toUpperCase())}</span></button></div>`; };
-    p.innerHTML = `${data.slides.length > 1 ? `<button type="button" class="btn btn-sm w-full mb-3" data-apply-all title="${l.type === 'text' ? 'Yazı stili (font, boyut, renk, hizalama, konum) aynı roldeki yazılara uygulanır; yazının kendisi değişmez' : 'Aynı görsel/şekil öbür slaytlarda da bu hâle gelir; olmayan slayta eklenir'}">${icon('grid')}Tüm slaytlara uygula</button>` : ''}<div class="ed-props-head"><h3>${l.type === 'text' ? 'Metin' : l.type === 'image' ? 'Görsel' : l.type === 'vector' ? 'Öğe' : l.type === 'qr' ? 'QR kod' : ({ circle: 'Daire', triangle: 'Üçgen', star: 'Yıldız', arrow: 'Ok' })[l.shape] || 'Şekil'}</h3>
+    p.innerHTML = `${data.slides.length > 1 || format().cols ? `<button type="button" class="btn btn-sm w-full mb-3" data-apply-all title="${l.type === 'text' ? 'Yazı stili (font, boyut, renk, hizalama, konum) aynı roldeki yazılara uygulanır; yazının kendisi değişmez' : 'Aynı görsel/şekil öbür slaytlarda da bu hâle gelir; olmayan slayta eklenir'}">${icon('grid')}${format().cols ? 'Tüm karelere uygula' : 'Tüm slaytlara uygula'}</button>` : ''}<div class="ed-props-head"><h3>${l.type === 'text' ? 'Metin' : l.type === 'image' ? 'Görsel' : l.type === 'vector' ? 'Öğe' : l.type === 'qr' ? 'QR kod' : ({ circle: 'Daire', triangle: 'Üçgen', star: 'Yıldız', arrow: 'Ok' })[l.shape] || 'Şekil'}</h3>
       <div class="row"><button type="button" class="btn btn-sm icon-btn btn-ghost" data-order="-1" aria-label="Geri gönder" title="Geri gönder">${icon('chevronLeft')}</button><button type="button" class="btn btn-sm icon-btn btn-ghost" data-order="1" aria-label="Öne getir" title="Öne getir">${icon('chevronRight')}</button><button type="button" class="btn btn-sm icon-btn btn-ghost" data-layer-dup aria-label="Çoğalt" title="Çoğalt">${icon('plus')}</button><button type="button" class="btn btn-sm icon-btn btn-ghost" data-layer-del aria-label="Katmanı sil" title="Sil">${icon('trash')}</button><button type="button" class="btn btn-sm icon-btn btn-ghost" data-deselect aria-label="Kapat" title="Kapat">${icon('x')}</button></div></div>
       <div class="stack-sm">
       ${l.type === 'text' ? `
@@ -1690,14 +1690,14 @@ async function renderEditor(view, brand, id, models) {
     const isPattern = /^temel:(desenler|dokular)-/.test(it.id);
     if (!it.svg) { // yüklenen PNG/WebP/GIF öğe: görsel katmanı
       const s = 300; const x = at ? at.x - s / 2 : F.w / 2 - s / 2; const y = at ? at.y - s / 2 : F.h / 2 - s / 2;
-      return addLayer({ id: uid(), type: 'image', src: it.url, elementId: it.id, name: it.name.slice(0, 40), x: Math.round(x), y: Math.round(y), w: s, h: s });
+      return addLayer({ id: uid(), type: 'image', src: it.url, elementId: it.id, name: it.name.slice(0, 40), x: Math.round(x), y: Math.round(y), w: s, h: s }, Boolean(at));
     }
     const r = ratioOf(it.vb);
     const w = isPattern ? F.w : 300; const h = isPattern ? F.h : Math.round(300 * r);
     const l = { id: uid(), type: 'vector', svg: it.svg(), w, h, elementId: it.id, name: it.name.slice(0, 40), color: el.color, ...(it.recolor ? { recolor: true } : {}),
       x: isPattern ? 0 : Math.round(at ? at.x - w / 2 : F.w / 2 - w / 2), y: isPattern ? 0 : Math.round(at ? at.y - h / 2 : F.h / 2 - h / 2) };
     if (isPattern) { Object.assign(l, { fit: 'cover', opacity: 20 }); slide().layers.unshift(l); setSelected(l.id); markDirty(); return redraw(); }
-    addLayer(l);
+    addLayer(l, Boolean(at));
   }
 
   // Katman küçük önizlemeleri: katman tek başına çizilir, kapladığı alan 44 px kareye sığdırılır
@@ -2302,6 +2302,11 @@ async function renderEditor(view, brand, id, models) {
       const hit = hitTest(c, slide(), p.x, p.y);
       const target = (hit && hit.type === 'text') ? hit : layer();
       if (target && target.type === 'text' && !target.locked) { setSelected(target.id); return startInlineEdit(target); }
+      if (hit && hit.type !== 'text' && !hit.locked) {
+        multi = null; setSelected(hit.id); redraw();
+        const many = data.slides.length > 1 || format().cols;
+        return ctxMenu(e.clientX, e.clientY, [many ? ['all-slides', format().cols ? 'Tüm tasarıma uygula (bütün kareler)' : 'Tüm tasarıma uygula (bütün sayfalar)'] : null, ['pin', hit.pin ? 'Yeni sayfalarda tekrarlama' : 'Her yeni sayfada tekrarla'], '-', ['dup', 'Çoğalt', 'Ctrl+D'], ['pc-h', 'Sayfada yatay ortala'], ['pc-v', 'Sayfada dikey ortala']].filter(Boolean));
+      }
       const t = $('#lp-text'); if (t) t.focus();
     });
     c.addEventListener('keydown', e => {
@@ -2373,7 +2378,16 @@ async function renderEditor(view, brand, id, models) {
   }
 
   const closeMenus = () => view.querySelectorAll('[data-drop]').forEach(d => { d.hidden = true; });
-  const addLayer = l => { slide().layers.push(l); setSelected(l.id); markDirty(); redraw(); };
+  const intoTile = l => {
+    const t = tileInfo(); if (!t) return l;
+    const F = format(); const w = l.w || 0; const h = l.h || (l.type === 'qr' ? w : 0);
+    const ox = t.col * t.w; const oy = t.row * t.h;
+    if (w <= t.w) l.x = Math.round(Math.abs(l.x + w / 2 - F.w / 2) < 3 ? ox + (t.w - w) / 2 : l.x + w / 2 > F.w / 2 ? ox + t.w - (F.w - l.x) : ox + l.x);
+    if (F.h > t.h * 1.05 && h <= t.h) l.y = Math.round(Math.abs(l.y + h / 2 - F.h / 2) < 3 ? oy + (t.h - h) / 2 : l.y + h / 2 > F.h / 2 ? oy + t.h - (F.h - l.y) : oy + l.y);
+    return l;
+  };
+  // placed: yer zaten açık kareye göre verildi (fareyle bırakma, yapıştırma, çoğaltma)
+  const addLayer = (l, placed = false) => { slide().layers.push(placed ? l : intoTile(l)); setSelected(l.id); markDirty(); redraw(); };
   // Gruplar: aynı "group" değerini taşıyan katmanlar birlikte seçilir ve taşınır
   const groupIds = g => slide().layers.filter(l => l.group === g).map(l => l.id);
   const selIds = () => multi || (selected ? [selected] : []);
@@ -2457,7 +2471,7 @@ async function renderEditor(view, brand, id, models) {
         ? [['al-l', 'Sola hizala'], ['al-c', 'Yatayda ortala'], ['al-r', 'Sağa hizala'], ['al-t', 'Üste hizala'], ['al-m', 'Dikeyde ortala'], ['al-b', 'Alta hizala'],
           ids.length > 2 ? ['ds-h', 'Yatayda eşit aralıkla dağıt'] : null, ids.length > 2 ? ['ds-v', 'Dikeyde eşit aralıkla dağıt'] : null]
         : []), ['pc-h', ids.length > 1 ? 'Sayfada yatay ortala (birlikte)' : 'Sayfada yatay ortala'], ['pc-v', ids.length > 1 ? 'Sayfada dikey ortala (birlikte)' : 'Sayfada dikey ortala'], grouped ? ['ungroup', 'Grubu çöz', 'Ctrl+Shift+G'] : null,
-      one && data.slides.length > 1 ? ['all-slides', 'Bütün sayfalara aynı yere ekle'] : null].filter(Boolean));
+      one && (data.slides.length > 1 || format().cols) ? ['all-slides', format().cols ? 'Bütün karelere aynı yere uygula' : 'Bütün sayfalara aynı yere uygula'] : null].filter(Boolean));
   }
   // Hizalama ve eşit dağıtma: ölçü katmanın gerçek kutusundan alınır (yazıda satır sayısına göre yükseklik)
   function arrangeSel(a, items) {
@@ -2473,8 +2487,9 @@ async function renderEditor(view, brand, id, models) {
       let cur = lo;
       s.forEach(o => { move(o, k === 'x' ? cur - o.b.x : 0, k === 'y' ? cur - o.b.y : 0); cur += o.b[d] + gap; });
     };
-    if (a === 'pc-h') bx.forEach(o => move(o, (F.w - (maxX - minX)) / 2 - minX, 0));
-    else if (a === 'pc-v') bx.forEach(o => move(o, 0, (F.h - (maxY - minY)) / 2 - minY));
+    const ti = tileInfo(); const A = ti ? { x: ti.col * ti.w, y: ti.row * ti.h, w: ti.w, h: ti.h } : { x: 0, y: 0, w: F.w, h: F.h };
+    if (a === 'pc-h') bx.forEach(o => move(o, A.x + (A.w - (maxX - minX)) / 2 - minX, 0));
+    else if (a === 'pc-v') bx.forEach(o => move(o, 0, A.y + (A.h - (maxY - minY)) / 2 - minY));
     else if (a === 'al-l') bx.forEach(o => move(o, minX - o.b.x, 0));
     else if (a === 'al-c') bx.forEach(o => move(o, (minX + maxX) / 2 - (o.b.x + o.b.w / 2), 0));
     else if (a === 'al-r') bx.forEach(o => move(o, maxX - (o.b.x + o.b.w), 0));
@@ -2625,7 +2640,7 @@ async function renderEditor(view, brand, id, models) {
     const c = JSON.parse(JSON.stringify(l)); c.id = Math.random().toString(36).slice(2, 10);
     toOpenTile([c]);
     if (slide().layers.some(o => o.x === c.x && o.y === c.y)) { c.x += 24; c.y += 24; }
-    addLayer(c);
+    addLayer(c, true);
   };
   // Arka plan kaldırma. Zemin rengi görselin bütün kenarından okunur (iki tonlu zemin de tanınır); kenardan içeri doğru
   // zemine benzeyen pikseller silinir, hafif renk geçişleri (gölge, gradyan) izlenir. Kenar pikselleri yarı saydamlaşır ve
@@ -2868,7 +2883,7 @@ async function renderEditor(view, brand, id, models) {
     const im = new Image(); im.src = a.url; await im.decode().catch(() => {});
     const bw = t ? t.w : F.w; const bh = t ? t.h : F.h; const nw = im.naturalWidth || bw * 0.5; const nh = im.naturalHeight || bh * 0.5;
     const k = Math.min(1, (bw * 0.5) / nw, (bh * 0.5) / nh); const w = Math.round(nw * k); const h = Math.round(nh * k);
-    addLayer({ id: uid(), type: 'image', src: a.url, assetId: a.id, ...(a.category === 'logo' ? { role: 'logo' } : a.category === 'mascot' ? { role: 'mascot' } : {}), x: Math.round(x - w / 2), y: Math.round(y - h / 2), w, h });
+    addLayer({ id: uid(), type: 'image', src: a.url, assetId: a.id, ...(a.category === 'logo' ? { role: 'logo' } : a.category === 'mascot' ? { role: 'mascot' } : {}), x: Math.round(x - w / 2), y: Math.round(y - h / 2), w, h }, true);
     drawList();
   }
   // Bilgisayardan bırakılan görsel dosyaları markanın kütüphanesine yüklenir
@@ -3235,7 +3250,7 @@ async function renderEditor(view, brand, id, models) {
     if (al && layer()) { layer().align = al.dataset.align; markDirty(); return redraw(); }
     const ord = t.closest('[data-order]');
     if (ord && layer()) { const arr = slide().layers; const i = arr.findIndex(x => x.id === selected); const j = i + Number(ord.dataset.order); if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; markDirty(); return redraw(); }
-    if (t.closest('[data-layer-dup]') && layer()) { const c = Object.assign(JSON.parse(JSON.stringify(layer())), { id: uid() }); c.x += 30; c.y += 30; return addLayer(c); }
+    if (t.closest('[data-layer-dup]') && layer()) { const c = Object.assign(JSON.parse(JSON.stringify(layer())), { id: uid() }); c.x += 30; c.y += 30; return addLayer(c, true); }
     if (t.closest('[data-layer-del]')) { slide().layers = slide().layers.filter(x => x.id !== selected); setSelected(null); markDirty(); return redraw(); }
     if (t.closest('[data-deselect]')) { setSelected(null); return redraw(); }
     const rt = t.closest('[data-rot]');
