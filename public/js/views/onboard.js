@@ -37,9 +37,12 @@ export async function dominantColors(file, { n = 5, skipWhite = false } = {}) {
     const r = d[i], g = d[i + 1], b = d[i + 2];
     if (skipWhite && r > 238 && g > 238 && b > 238) continue;
     const k = [r, g, b].map(v => Math.min(255, Math.round(v / 24) * 24)).join(',');
-    counts.set(k, (counts.get(k) || 0) + 1);
+    // Kovadaki gerçek renklerin ortalaması tutulur: önerilen renk logodaki renkle aynı çıkar (yuvarlanmış değil)
+    const e = counts.get(k) || [0, 0, 0, 0];
+    e[0]++; e[1] += r; e[2] += g; e[3] += b;
+    counts.set(k, e);
   }
-  const sorted = [...counts.entries()].sort((a, z) => z[1] - a[1]).map(([k]) => k.split(',').map(Number));
+  const sorted = [...counts.values()].sort((a, z) => z[0] - a[0]).map(e => [e[1] / e[0], e[2] / e[0], e[3] / e[0]].map(Math.round));
   const out = [];
   for (const col of sorted) {
     if (out.every(o => Math.hypot(o[0] - col[0], o[1] - col[1], o[2] - col[2]) > 60)) out.push(col);
@@ -60,6 +63,19 @@ export async function renderOnboard(view, brand = null) {
   const bot = html => { chat.insertAdjacentHTML('beforeend', `<div class="ob-msg ob-bot"><span class="ob-av">${icon('sparkle')}</span><div class="ob-bubble">${html}</div></div>`); chat.scrollTop = chat.scrollHeight; };
   const me = html => { chat.insertAdjacentHTML('beforeend', `<div class="ob-msg ob-me"><div class="ob-bubble">${html}</div></div>`); chat.scrollTop = chat.scrollHeight; };
   let st = null;
+  // Logodan çıkan renkler: logo hangi adımda gelirse gelsin renk sorusu bunlarla önerilir
+  let logoColors = [];
+  const logoColorsOf = file => dominantColors(file, { n: 4, skipWhite: true }).catch(() => []);
+  const swatches = cols => cols.map(c => `<span class="swatch" style="background:${esc(c)}" title="${esc(c)}"></span>`).join('');
+  // Sayfa yenilendiyse ya da logo daha önce yüklendiyse kütüphanedeki logodan okunur
+  const logoColorsFromLibrary = async () => {
+    try {
+      const { assets } = await api.assets(brand.id, 'logo');
+      if (!assets || !assets.length) return [];
+      const blob = await (await fetch(assets[0].url)).blob();
+      return await logoColorsOf(blob);
+    } catch { return []; }
+  };
 
   // 1) Ad
   if (!brand) {
@@ -88,7 +104,8 @@ export async function renderOnboard(view, brand = null) {
     bot(`<b>${esc(brand.name)}</b> için elinde ne varsa buraya at; hepsini birlikte atabilirsin:<ul class="ob-list"><li>logo</li><li>maskot görselleri</li><li>renk paleti ya da marka kılavuzu</li><li>beğendiğin tasarımlar (referans)</li><li>ürün ve marka görselleri</li><li>web sitesi ya da biyografi metni</li><li>içerik fikirlerin</li></ul>Ne olduğunu ben tahmin ederim, yanlışsa değiştirirsin. Hiçbiri yoksa "Hiçbir şey yok, sorularla devam" de.`);
     const files = [];
     input.innerHTML = `<div class="stack-sm">
-      <label class="dropzone dropzone-sm" id="ob-drop"><input type="file" class="sr-only" id="ob-files" multiple accept="image/png,image/jpeg,image/webp,image/gif"><span>${icon('upload')}</span><span class="strong">Görselleri sürükle bırak ya da tıkla</span><span class="small muted">PNG, JPEG, WEBP, GIF</span></label>
+      <div class="ob-row"><label class="btn">${icon('upload')}Logonu seç<input type="file" class="sr-only" id="ob-logo" accept="image/png,image/jpeg,image/webp,image/gif"></label><span class="small muted" id="ob-logo-hint">Logonu buradan seçersen bir daha sormam; marka renklerini de logodan öneririm.</span></div>
+      <label class="dropzone dropzone-sm" id="ob-drop"><input type="file" class="sr-only" id="ob-files" multiple accept="image/png,image/jpeg,image/webp,image/gif"><span>${icon('upload')}</span><span class="strong">Diğer görselleri sürükle bırak ya da tıkla</span><span class="small muted">PNG, JPEG, WEBP, GIF</span></label>
       <div class="ob-files" id="ob-file-list"></div>
       <div class="field"><label for="ob-site">Web sitesi adresi (isteğe bağlı)</label><input class="input" id="ob-site" type="url" inputmode="url" maxlength="300" placeholder="ornek.com"><span class="hint">Ana sayfa ve önemli alt sayfalar (hakkımızda, hizmetler, ürünler, iletişim…) okunur: profil, bilgi kartları ve ilk içerik fikirleri buradan çıkar; fikir havuzu boş başlamaz.</span></div>
       <div class="form-grid"><div class="field"><label for="ob-text">Biyografi / tanıtım metni (isteğe bağlı)</label><textarea class="textarea" id="ob-text" rows="3" maxlength="20000" placeholder="Hakkımızda yazısı, Instagram biyografisi…"></textarea></div>
@@ -98,14 +115,34 @@ export async function renderOnboard(view, brand = null) {
     const drawFiles = () => {
       listEl.innerHTML = files.map((f, i) => `<div class="ob-file"><img src="${f.url}" alt=""><select class="select input-sm" data-kind="${i}" aria-label="${esc(f.file.name)} türü">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${f.kind === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button type="button" class="btn btn-sm btn-ghost icon-btn" data-rm="${i}" aria-label="Çıkar">${icon('x')}</button></div>`).join('');
     };
-    const addFiles = list => { for (const file of list) if (/^image\//.test(file.type)) files.push({ file, kind: guessKind(file.name), url: URL.createObjectURL(file) }); drawFiles(); };
+    // Logo ipucu: seçilen (ya da türü "Logo" yapılan) ilk görselin renkleri hemen gösterilir
+    const hintEl = input.querySelector('#ob-logo-hint');
+    let hintFor = null;
+    const drawLogoHint = async () => {
+      const lg = files.find(f => f.kind === 'logo');
+      if (!lg) { hintFor = null; hintEl.textContent = 'Logonu buradan seçersen bir daha sormam; marka renklerini de logodan öneririm.'; return; }
+      if (hintFor === lg.file) return;
+      hintFor = lg.file;
+      const cols = await logoColorsOf(lg.file);
+      if (hintFor !== lg.file) return;
+      hintEl.innerHTML = cols.length ? `<span class="swatch-row">Logo alındı. Logodan çıkan renkler: ${swatches(cols)}</span>` : 'Logo alındı.';
+    };
+    const addFiles = (list, kind = null) => {
+      for (const file of list) {
+        if (!/^image\//.test(file.type)) continue;
+        if (kind === 'logo') { const old = files.findIndex(f => f.kind === 'logo'); if (old >= 0) files.splice(old, 1); }
+        files.push({ file, kind: kind || guessKind(file.name), url: URL.createObjectURL(file) });
+      }
+      drawFiles(); drawLogoHint();
+    };
+    input.querySelector('#ob-logo').addEventListener('change', e => { addFiles([...e.target.files].slice(0, 1), 'logo'); e.target.value = ''; });
     const dz = input.querySelector('#ob-drop');
     input.querySelector('#ob-files').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
     dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
     dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
     dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); addFiles(e.dataTransfer.files); });
-    listEl.addEventListener('change', e => { const s = e.target.closest('[data-kind]'); if (s) files[+s.dataset.kind].kind = s.value; });
-    listEl.addEventListener('click', e => { const r = e.target.closest('[data-rm]'); if (r) { files.splice(+r.dataset.rm, 1); drawFiles(); } });
+    listEl.addEventListener('change', e => { const s = e.target.closest('[data-kind]'); if (s) { files[+s.dataset.kind].kind = s.value; drawLogoHint(); } });
+    listEl.addEventListener('click', e => { const r = e.target.closest('[data-rm]'); if (r) { files.splice(+r.dataset.rm, 1); drawFiles(); drawLogoHint(); } });
     const send = async btn => {
       const text = input.querySelector('#ob-text').value.trim();
       const ideaText = input.querySelector('#ob-ideas').value.trim();
@@ -130,7 +167,7 @@ export async function renderOnboard(view, brand = null) {
           await Promise.all([worker(), worker(), worker()]);
           for (const f of files) {
             if (f.kind === 'palet') colors.palette.push(...await dominantColors(f.file, { n: 6 }).catch(() => []));
-            if (f.kind === 'logo' && !colors.logo.length) colors.logo.push(...await dominantColors(f.file, { n: 4, skipWhite: true }).catch(() => []));
+            if (f.kind === 'logo' && !colors.logo.length) { colors.logo.push(...await logoColorsOf(f.file)); logoColors = colors.logo.slice(); }
           }
           return api.onboardAbsorb(brand.id, { files: up, colors, text, site, ideas: ideaText });
         }, files.length ? 'Yüklüyorum' : site ? 'Siteyi okuyorum' : 'Kaydediyorum');
@@ -145,7 +182,13 @@ export async function renderOnboard(view, brand = null) {
   }
 
   // 3) Eksik sorular
-  function askPhase(q) {
+  async function askPhase(q) {
+    // Renk sorusu: logo varsa renkler ondan önerilir; kişi ana rengi seçer ya da değiştirir
+    let sug = [];
+    if (q.type === 'color') {
+      sug = logoColors.length ? logoColors : await logoColorsFromLibrary();
+      if (sug.length) q = Object.assign({}, q, { label: 'Logondan şu renkleri çıkardım. Ana renk hangisi olsun?' });
+    }
     bot(`<b>${esc(q.label)}</b>${q.optional ? ' <span class="small muted">(isteğe bağlı)</span>' : ''}`);
     const vals = q.values || q.options || [];
     const chips = (multi) => `<div class="chip-row">${(q.options || []).map((o, i) => `<label class="chip-check"><input type="${multi ? 'checkbox' : 'radio'}" name="opt" value="${esc(vals[i])}"><span>${esc(o)}</span></label>`).join('')}</div>`;
@@ -154,7 +197,7 @@ export async function renderOnboard(view, brand = null) {
     let body = '';
     if (q.type === 'one' || q.type === 'many') body = `${chips(q.type === 'many')}${other}<div class="ob-row mt-2">${skip}<span class="spacer"></span><button class="btn btn-primary" type="submit">Tamam</button></div>`;
     else if (q.type === 'text') body = `${q.long ? '<textarea class="textarea" name="text" rows="3" maxlength="6000"></textarea>' : '<input class="input" name="text" maxlength="300">'}<div class="ob-row mt-2">${skip}<span class="spacer"></span><button class="btn btn-primary" type="submit">Gönder</button></div>`;
-    else if (q.type === 'color') body = `<div class="ob-row"><input type="color" name="pick" value="#5b55e6" aria-label="Renk seç"><input class="input w-auto" name="hex" value="#5b55e6" maxlength="7" aria-label="HEX"><input class="input grow" name="more" placeholder="Diğer renkler (isteğe bağlı): #ffffff, #1b1f3b" aria-label="Diğer renkler"></div><div class="ob-row mt-2">${skip}<span class="spacer"></span><button class="btn btn-primary" type="submit">Tamam</button></div>`;
+    else if (q.type === 'color') body = `${sug.length ? `<div class="swatch-row" id="ob-sug">${sug.map((c, i) => `<button type="button" class="swatch-btn ${i ? '' : 'on'}" data-sug="${esc(c)}" style="background:${esc(c)}" aria-label="Ana renk yap: ${esc(c)}" title="${esc(c)}"></button>`).join('')}<span class="small muted">Ana renk yapmak istediğine bas; diğerleri yardımcı renk olur. İstersen elle de değiştirebilirsin.</span></div>` : ''}<div class="ob-row"><input type="color" name="pick" value="${esc(sug[0] || '#5b55e6')}" aria-label="Renk seç"><input class="input w-auto" name="hex" value="${esc(sug[0] || '#5b55e6')}" maxlength="7" aria-label="HEX"><input class="input grow" name="more" value="${esc(sug.slice(1).join(', '))}" placeholder="Diğer renkler (isteğe bağlı): #ffffff, #1b1f3b" aria-label="Diğer renkler"></div><div class="ob-row mt-2">${skip}<span class="spacer"></span><button class="btn btn-primary" type="submit">Tamam</button></div>`;
     else if (q.type === 'yesno') body = `<div class="ob-row"><button type="button" class="btn btn-primary" data-yes>${esc(q.yes)}</button><button type="button" class="btn" data-no>${esc(q.no)}</button><span class="spacer"></span>${skip}</div>`;
     else if (q.type === 'upload') body = `<div class="ob-row"><label class="btn btn-primary">${icon('upload')}Görsel seç<input type="file" class="sr-only" name="file" ${q.multiple ? 'multiple' : ''} accept="image/png,image/jpeg,image/webp,image/gif"></label><span class="spacer"></span>${skip}</div>`;
     input.innerHTML = `<form id="ob-q" class="stack-sm">${body}</form>`;
@@ -170,6 +213,13 @@ export async function renderOnboard(view, brand = null) {
       if (e.target.name === 'hex' && /^#[0-9a-f]{6}$/i.test(e.target.value)) form.pick.value = e.target.value;
     });
     form.addEventListener('click', async e => {
+      const sg = e.target.closest('[data-sug]');
+      if (sg) {
+        form.querySelectorAll('[data-sug]').forEach(b => b.classList.toggle('on', b === sg));
+        form.hex.value = form.pick.value = sg.dataset.sug;
+        form.more.value = sug.filter(c => c !== sg.dataset.sug).join(', ');
+        return;
+      }
       if (e.target.closest('[data-skip]')) { me('Geç'); try { st = await api.onboardAnswer(brand.id, q.key, { skip: true }); next(); } catch (err) { toast(err.message, 'error'); } return; }
       if (e.target.closest('[data-yes]')) return submit(true, q.yes, e.target.closest('button'));
       if (e.target.closest('[data-no]')) return submit(false, q.no, e.target.closest('button'));
@@ -179,6 +229,7 @@ export async function renderOnboard(view, brand = null) {
     form.addEventListener('change', async e => {
       if (e.target.name !== 'file' || !e.target.files.length) return;
       let ok = 0;
+      if (q.category === 'logo') logoColors = await logoColorsOf(e.target.files[0]);
       for (const f of e.target.files) { try { await api.uploadAsset(brand.id, f, q.category, f.name.replace(/\.[^.]+$/, '').slice(0, 80)); ok++; } catch (err) { toast(`${f.name}: ${err.message}`, 'error'); } }
       if (ok) submit(null, `${ok} görsel yüklendi`, null);
     });
