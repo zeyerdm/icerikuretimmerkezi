@@ -98,6 +98,10 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
     // Fotoğraf alanı markanın rastgele bir görseliyle doldurulmaz (alakasız görsel tasarımı bozar): her markada aynı
     // "Görsel alanı" yer tutucusu gelir, kullanıcı kendi görselini koyar. Logo, maskot ve sticker markadan gelir.
     const files = { logo: pick('logo'), mascot: pick('mascot'), sticker: pick('sticker'), image: null };
+    // Fotoğraf alanları markanın stoktan indirdiği görsellerle dolar ("stok" etiketli; markanın konusuna göre aranmış).
+    // Her alana sıradaki fotoğraf gelir; hiç stok görsel yoksa "Görsel alanı" yer tutucusu kalır.
+    const stockPool = assets.list(b.id, 'brand_image').filter(a => (a.tags || []).includes('stok')).slice(0, 12);
+    let stockAt = 0;
     const slides = tpl.slides.map(s => {
       const bg = s.bgRole ? roleColor(b, s.bgRole, s.bg) : s.bg;
       const layers = [];
@@ -134,7 +138,7 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
           o.text = o.text.replace(/\{\{BRAND\}\}/g, brandLabel);
         }
         if (o.type === 'image') {
-          const a = files[o.imageRole];
+          const a = o.imageRole === 'image' && stockPool.length ? stockPool[stockAt++ % stockPool.length] : files[o.imageRole];
           if (a) { o.src = a.url; o.assetId = a.id; } else {
             // Yer tutucu şablondaki biçimi korur (daire, kemer köşesi)
             layers.push({ id: o.id, type: 'shape', shape: o.circle ? 'circle' : 'rect', x: o.x, y: o.y, w: o.w, h: o.h, color: '#e5e7eb', radius: o.radius != null ? o.radius : 16, gradient: { type: 'linear', angle: 135, stops: [{ c: '#eef0f3', p: 0 }, { c: '#d5d9df', p: 100 }] } });

@@ -198,7 +198,7 @@ export async function renderPosts(view, brand, sub) {
   // Ortak şablon kütüphanesi: bütün markalarda kullanılır; önizleme bu markanın renk, font, logo ve maskotuyla
   const shCatOf = t => (t.builtin ? t.kindLabel : 'Markalardan');
   const shCats = [...sharedTpls.reduce((m, t) => m.set(shCatOf(t), (m.get(shCatOf(t)) || 0) + 1), new Map())].sort((a, b) => (a[0] === 'Markalardan') - (b[0] === 'Markalardan') || b[1] - a[1]);
-  view.insertAdjacentHTML('beforeend', `<section class="card mt-4" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span></div>
+  view.insertAdjacentHTML('beforeend', `<section class="card mt-4" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span><button type="button" class="btn btn-sm btn-ghost" id="sh-stock" title="Şablonlardaki fotoğraf alanlarını markana uygun stok fotoğraflarla doldurur">${icon('image')} Şablon görselleri</button></div>
     ${sharedTpls.length ? `<div class="chips mb-3" id="sh-cats" role="group" aria-label="Şablon kategorisi"><button type="button" class="chip active" data-sh-cat="">Tümü <small>${sharedTpls.length}</small></button>${shCats.map(([k, n]) => `<button type="button" class="chip" data-sh-cat="${esc(k)}">${esc(k)} <small>${n}</small></button>`).join('')}</div><div class="post-grid" id="sh-grid">${sharedTpls.map(t => `<div class="post-card tpl-card" data-sh-item="${esc(shCatOf(t))}">
       <div class="post-thumb"><canvas data-shared-thumb="${esc(t.id)}" aria-hidden="true"></canvas></div>
       <div class="strong truncate">${t.builtin ? '<span class="badge">Hazır</span> ' : ''}${esc(t.name)}</div><div class="xsmall muted">${esc(t.kindLabel)} · ${(t.data && t.data.slides.length) || 1} slayt${t.sourceBrandName ? ` · ${esc(t.sourceBrandName)} markasından` : ''}</div>
@@ -221,6 +221,32 @@ export async function renderPosts(view, brand, sub) {
   for (const t of sharedTpls) {
     const c = view.querySelector(`[data-shared-thumb="${CSS.escape(t.id)}"]`);
     if (c && t.data) drawThumb(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5']);
+  }
+
+  // Şablon görselleri: markanın konusunda stok fotoğraf aranır, 8 tanesi markanın kütüphanesine iner; şablonlardaki
+  // fotoğraf alanları bunlarla dolu görünür. Stok anahtarı bağlıysa ve şablonlar boşsa ilk açılışta kendiliğinden çalışır.
+  const shHasEmpty = sharedTpls.some(t => t.data && t.data.slides.some(sl => sl.layers.some(l => l.type === 'text' && l.text === 'Görsel alanı')));
+  const shStock = async q => {
+    const st = await api.stockStatus();
+    if (!st.providers.some(p => p.connected)) throw new Error('Önce Ayarlar → Stok fotoğraf bağlantıları bölümünden Pexels ya da Pixabay anahtarını gir (ücretsiz).');
+    const r = await api.stockPhotos(q);
+    if (!r.items.length) throw new Error('Bu konuda fotoğraf bulunamadı; başka bir kelime dene.');
+    // Yatay, dikey ve kare karışık gelsin: sırayla birer tane
+    const kinds = [r.items.filter(i => i.w > i.h * 1.15), r.items.filter(i => i.h > i.w * 1.15), r.items.filter(i => i.w <= i.h * 1.15 && i.h <= i.w * 1.15)];
+    const picks = []; for (let i = 0; picks.length < 8 && i < 30; i++) for (const k of kinds) if (k[i] && picks.length < 8) picks.push(k[i]);
+    let n = 0;
+    for (const it of picks) { try { await api.stockImportPhoto(brand.id, it.provider, it.id); n++; } catch (err) { if (!n) throw err; } }
+    return n;
+  };
+  const shStockBtn = view.querySelector('#sh-stock');
+  if (shStockBtn) shStockBtn.addEventListener('click', () => openModal({ title: 'Şablon görselleri', submitLabel: 'Görselleri getir',
+    body: `<p class="small muted mb-3">Yazdığın konuda 8 stok fotoğraf markanın kütüphanesine iner; şablonlardaki fotoğraf alanları bunlarla dolar.</p><div class="field"><label for="shs-q">Ne fotoğrafı?</label><input class="input" id="shs-q" name="q" required minlength="2" maxlength="100" value="${esc(brand.sector || '')}" placeholder="Ör. zeytin, kahve, ofis, doğa"></div>`,
+    onSubmit: async fd => { const n = await shStock(String(fd.get('q')).trim()); toast(`${n} görsel eklendi; şablonlar yenileniyor.`, 'success'); renderPosts(view, brand, sub); } }));
+  const shAutoKey = 'kh-sh-stock-' + brand.id;
+  if (shHasEmpty && String(brand.sector || '').trim().length >= 2 && !localStorage.getItem(shAutoKey)) {
+    localStorage.setItem(shAutoKey, '1');
+    api.stockStatus().then(st => { if (!st.providers.some(p => p.connected)) { localStorage.removeItem(shAutoKey); return null; } return shStock(String(brand.sector).trim()); })
+      .then(n => { if (n && view.isConnected && view.querySelector('#sh-stock')) { toast(`Şablonlara markana uygun ${n} stok görsel eklendi.`, 'success', 4000); renderPosts(view, brand, sub); } }).catch(() => {});
   }
 
   // Uzun listeler tek satırda kalır; gerisi "Daha fazla gör" ile açılır (sayfa aşağı doğru uzamasın)
