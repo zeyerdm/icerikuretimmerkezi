@@ -40,6 +40,8 @@ export function settingsTabs(active) {
 
 export async function renderSettings(view) {
   const [{ ai, drive: sysDrive, profile = {} }, system, backupData, drive] = await Promise.all([api.settings(), api.system(), api.backups(), api.driveSettings()]);
+  // Stok fotoğraf bağlantıları (Pexels, Pixabay): bir kez girilir, bütün markalarda geçerlidir
+  const stock = await api.stockStatus().catch(() => ({ providers: [] }));
   state.settings.ai = ai;
   state.settings.drive = sysDrive || drive;
   renderChrome();
@@ -136,6 +138,13 @@ export async function renderSettings(view) {
           <div class="row"><button class="btn btn-primary btn-sm" type="submit">Bağlan</button>${drive.configured ? '<button class="btn btn-sm btn-danger" type="button" data-action="remove-drive">Bağlantıyı kaldır</button>' : ''}</div>
         </form>
         <div id="drive-result" class="mt-3"></div>
+      </section>
+      <section class="card" id="stock-card">
+        <div class="card-head"><h3>Stok fotoğraf bağlantıları</h3>${stock.providers.some(p => p.connected) ? '<span class="pill pill-ok"><span class="dot"></span>Bağlı</span>' : '<span class="pill pill-warn"><span class="dot"></span>Bağlı değil</span>'}</div>
+        <p class="card-text">Post stüdyosundaki Stok panelinde fotoğraf aramak için. Anahtar bir kez girilir ve <b>bütün markalarda</b> geçerlidir; bu bilgisayarda şifreli saklanır, yedeğe girmez. Birini bağlaman yeterli. İkon araması anahtar istemez.</p>
+        <div class="stack-sm card-section">${stock.providers.map(p => p.connected
+          ? `<div class="row"><span class="grow"><b>${esc(p.label)}</b> <span class="pill pill-ok"><span class="dot"></span>Bağlı</span></span><button class="btn btn-sm btn-danger" type="button" data-action="stock-remove" data-provider="${esc(p.id)}">Bağlantıyı kaldır</button></div>`
+          : `<div class="field"><label for="stock-key-${esc(p.id)}">${esc(p.label)} anahtarı</label><div class="row"><input class="input grow" id="stock-key-${esc(p.id)}" type="password" autocomplete="off" placeholder="Anahtarı yapıştır"><button class="btn btn-primary btn-sm" type="button" data-action="stock-connect" data-provider="${esc(p.id)}">Bağlan</button></div><a class="link small" href="${esc(p.keyUrl)}" target="_blank" rel="noopener noreferrer">Ücretsiz anahtar al (${esc(p.label)})</a></div>`).join('')}</div>
       </section>
       <section class="card" id="backup-card">
         <div class="card-head"><h3>Yedekler</h3><span class="pill pill-ok"><span class="dot"></span>Her gün otomatik</span></div>
@@ -253,6 +262,17 @@ export async function renderSettings(view) {
     if (btn.dataset.action === 'copy-script') {
       try { await navigator.clipboard.writeText(view.querySelector('#drive-script').textContent); toast('Kod kopyalandı.', 'success'); }
       catch { toast('Kopyalanamadı; kodu seçip Ctrl+C ile kopyala.', 'error'); }
+      return;
+    }
+    if (btn.dataset.action === 'stock-connect') {
+      const v = (view.querySelector(`#stock-key-${btn.dataset.provider}`) || {}).value || '';
+      if (!v.trim()) return toast('Önce anahtarı yapıştır.', 'error');
+      try { await busy(btn, () => api.stockSetKey(btn.dataset.provider, v.trim())); toast('Bağlandı; bütün markalarda Stok panelinde fotoğraf aranabilir.', 'success'); renderSettings(view); } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    if (btn.dataset.action === 'stock-remove') {
+      if (!confirm('Bu stok fotoğraf bağlantısı kaldırılsın mı? Daha önce indirdiğin fotoğraflar kütüphanede kalır.')) return;
+      try { await api.stockClearKey(btn.dataset.provider); toast('Bağlantı kaldırıldı.', 'success'); renderSettings(view); } catch (err) { toast(err.message, 'error'); }
       return;
     }
     if (btn.dataset.action === 'remove-drive') {

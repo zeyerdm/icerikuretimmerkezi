@@ -1483,7 +1483,7 @@ async function renderEditor(view, brand, id, models) {
   // kütüphanesine, ikon ortak öğe kütüphanesine iner ve tasarıma eklenir. Arama sunucudan geçer.
   async function drawStock(box, head) {
     const S = stockState;
-    if (!S.status) { try { S.status = await api.stockStatus(); } catch (err) { box.innerHTML = `${head}<p class="small muted">${esc(err.message)}</p>`; return; } }
+    if (!S.status || !S.status.providers.some(p => p.connected)) { try { S.status = await api.stockStatus(); } catch (err) { box.innerHTML = `${head}<p class="small muted">${esc(err.message)}</p>`; return; } }
     const provs = S.status.providers; const conn = provs.filter(p => p.connected);
     const photo = S.tab === 'photo'; const cur = S[S.tab];
     const keyForm = provs.filter(p => !p.connected).map(p => `<div class="field mb-2"><label for="ed-stock-key-${p.id}">${esc(p.label)} anahtarı</label>
@@ -1491,7 +1491,7 @@ async function renderEditor(view, brand, id, models) {
         <a class="link xsmall" href="${esc(p.keyUrl)}" target="_blank" rel="noopener noreferrer">Ücretsiz anahtar al (${esc(p.label)})</a></div>`).join('');
     box.innerHTML = `${head}
       <div class="chips mb-2"><button type="button" class="chip ${photo ? 'active' : ''}" data-stock-tab="photo">Fotoğraf</button><button type="button" class="chip ${photo ? '' : 'active'}" data-stock-tab="icon">İkon</button></div>
-      ${photo && !conn.length ? `<p class="small mb-2">Fotoğraf aramak için Pexels ya da Pixabay'in <b>ücretsiz</b> anahtarı gerekiyor. Birini bağlaman yeterli; anahtar bu bilgisayarda şifreli saklanır.</p>${keyForm}`
+      ${photo && !conn.length ? `<p class="small mb-2">Fotoğraf aramak için Pexels ya da Pixabay'in <b>ücretsiz</b> anahtarı gerekiyor. Birini bağlaman yeterli; bir kez girilir, <b>bütün markalarda</b> geçerlidir ve bu bilgisayarda şifreli saklanır. <a class="link" href="#/ayarlar">Ayarlar</a>'dan da girebilirsin.</p>${keyForm}`
         : `<div class="row mb-2"><input class="input input-sm grow" id="ed-stock-q" type="search" maxlength="100" placeholder="${photo ? 'Fotoğraf ara (ör. zeytin, kahvaltı, ofis)' : 'İkon ara, İngilizce (ör. heart, leaf, phone)'}" value="${esc(cur.q)}" aria-label="Stok ara"><button type="button" class="btn btn-sm" data-stock-go>Ara</button></div>
           <div id="ed-stock-res"></div>
           ${photo ? `<p class="xsmall muted mt-3">Fotoğraflar ${conn.map(p => `<a class="link" href="${esc(p.site)}" target="_blank" rel="noopener noreferrer">${esc(p.label)}</a>`).join(' ve ')} üzerinden gelir; ticari kullanımı ücretsizdir. Tıkladığın fotoğraf kütüphanene iner.</p>
