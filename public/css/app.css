@@ -2673,3 +2673,10 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 .lii-opp-card h4 { margin: 0; font-size: 15px; line-height: 1.35; }
 .lii-badge-rec { background: var(--brand-soft, #fff1ea); color: var(--brand, #ea580c); border-color: var(--brand, #ea580c); font-weight: 600; }
 @media (max-width: 860px) { .lii-grid { grid-template-columns: 1fr; } }
+
+/* Düzenleyici paneli: seçenek çipleri tek satırdır ve yana kayar (alt alta dizilip paneli uzatmaz);
+   panelin kendisi yana kaymaz */
+.ed-panel { overflow-x: hidden; }
+#ed-panel-body { min-width: 0; }
+.ed-panel .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+.ed-panel .chips .chip { flex: 0 0 auto; white-space: nowrap; scroll-snap-align: start; }

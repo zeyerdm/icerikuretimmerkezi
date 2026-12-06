@@ -1476,6 +1476,8 @@ async function renderEditor(view, brand, id, models) {
     } catch (err) { html = `<p class="small muted">${esc(err.message)}</p>`; }
     const host = $('#ed-el'); if (!host) return;
     host.innerHTML = html;
+    // Yana kayan çip satırında seçili olan görünür kalsın
+    const ac = host.querySelector('.chips .chip.active'); if (ac && ac.previousElementSibling) { const row = ac.parentElement; row.scrollLeft = Math.max(0, ac.offsetLeft - row.offsetLeft - 40); }
     host.ondragstart = e => { const b = e.target.closest('[data-el]'); if (!b) return; e.dataTransfer.setData('text/x-element', b.dataset.el); e.dataTransfer.effectAllowed = 'copy'; };
   }
   // Öğeyi tuvale ekler (at: tuval koordinatı; replaceTarget varsa yerinde değiştirir; yoksa ortaya)
@@ -2608,6 +2610,8 @@ async function renderEditor(view, brand, id, models) {
     quick();
   };
   // Gölge/çizgi açılınca renk seçicisi görünsün diye panel yeniden çizilir
+  // Yana kayan satırlar (çipler, öğe şeritleri) fare tekerleğiyle de kayar
+  view.addEventListener('wheel', e => { const row = e.target.closest && e.target.closest('.ed-panel .chips, .el-strip'); if (row && row.scrollWidth > row.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   // "Şablon ayarları" açıksa panel yeniden çizilince de açık kalır
   view.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('ed-tplset')) view._tplSetOpen = e.target.open; }, true);
   view.onchange = e => { const pr = e.target.dataset.prop; if (pr || e.target.id === 'slide-bg') redraw({ keepProps: Boolean(pr) && !['shadow', 'strokeW'].includes(pr) }); };
