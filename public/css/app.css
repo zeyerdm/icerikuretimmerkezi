@@ -774,6 +774,7 @@ a.kpi { text-decoration: none; color: inherit; transition: transform .15s, box-s
 .swatch-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .swatch-btn { width: 26px; height: 26px; border-radius: 8px; border: 1px solid rgba(0, 0, 0, .15); cursor: pointer; padding: 0; }
 .swatch-btn.on { outline: 2px solid var(--brand); outline-offset: 2px; }
+.sel-style .sel-b { min-width: 30px; padding: 0 8px; font-size: 14px; }
 .swatch-row input[type=color] { width: 32px; height: 28px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 2px; background: var(--surface); }
 .asset-pick { cursor: pointer; text-align: left; padding: 0; font: inherit; }
 .asset-pick:hover { border-color: var(--brand); }

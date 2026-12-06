@@ -86,40 +86,51 @@ function textRun(ctx, l, t, x, y, color) {
   }
 }
 
-// Vurgulu metni satırlara böler ve çizer: her kelime kendi rengini taşır
-function drawRich(ctx, l, x0) {
-  const words = [];
-  let on = false;
-  shown(l).split('\n').forEach((par, pi) => {
-    if (pi) words.push({ br: true });
-    par.split(/(\s+)/).forEach(tok => {
-      if (!tok || /^\s+$/.test(tok)) return;
-      // Kelimenin içindeki yıldızlar vurguyu açıp kapatır
-      let out = ''; const segs = [];
-      for (const ch of tok) { if (ch === '*') { if (out) segs.push({ t: out, hl: on }); out = ''; on = !on; } else out += ch; }
-      if (out) segs.push({ t: out, hl: on });
-      if (segs.length) words.push({ segs });
-    });
-  });
-  const space = ctx.measureText(' ').width;
-  const lines = [[]];
-  let w = 0;
-  for (const wd of words) {
-    if (wd.br) { lines.push([]); w = 0; continue; }
-    const ww = wd.segs.reduce((a, sg) => a + ctx.measureText(sg.t).width, 0);
-    if (w && w + space + ww > l.w) { lines.push([]); w = 0; }
-    w += (w ? space : 0) + ww;
-    lines[lines.length - 1].push(wd);
+// Parça biçimi: yazının seçilen bölümü (spans: [{ s, e, color, italic, bold, underline }]) ve *yıldızlı* vurgu.
+// Her kelime, biçimi değişen yerlerden parçalara ayrılır; satır kırma ve ölçüm parçaların kendi yazı tipiyle yapılır.
+const isRich = l => (Array.isArray(l.spans) && l.spans.length > 0) || Boolean(l.highlight && String(l.text || '').includes('*'));
+const segLayer = (l, st) => (st && (st.italic || st.bold || st.underline) ? Object.assign({}, l, st.italic ? { italic: true } : {}, st.bold ? { weight: (l.weight || 700) >= 700 ? 900 : 700 } : {}, st.underline ? { underline: true } : {}) : l);
+function richLines(ctx, l) {
+  const raw = shown(l); const sp = Array.isArray(l.spans) ? l.spans : [];
+  const words = []; let on = false; let cur = null;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (ch === '\n') { cur = null; words.push({ br: true }); continue; }
+    if (/\s/.test(ch)) { cur = null; continue; }
+    if (ch === '*') { on = !on; continue; }
+    let st = null;
+    for (const x of sp) if (i >= x.s && i < x.e) st = st ? Object.assign({}, st, x) : x;
+    const k = (st ? `${st.color || ''}|${st.italic ? 1 : 0}${st.bold ? 1 : 0}${st.underline ? 1 : 0}` : '') + (on ? 'h' : '');
+    if (!cur) { cur = { segs: [], w: 0 }; words.push(cur); }
+    const last = cur.segs[cur.segs.length - 1];
+    if (last && last.k === k) last.t += ch; else cur.segs.push({ t: ch, k, st, hl: on });
   }
-  lines.forEach((line, i) => {
-    const lw = line.reduce((a, wd, j) => a + (j ? space : 0) + wd.segs.reduce((b, sg) => b + ctx.measureText(sg.t).width, 0), 0);
-    let x = l.align === 'center' ? x0 - lw / 2 : l.align === 'right' ? x0 - lw : x0;
-    line.forEach((wd, j) => {
+  setFont(ctx, l);
+  const space = ctx.measureText(' ').width;
+  const lines = [{ words: [], w: 0 }];
+  for (const wd of words) {
+    if (wd.br) { lines.push({ words: [], w: 0 }); continue; }
+    wd.segs.forEach(sg => { sg.l = segLayer(l, sg.st); setFont(ctx, sg.l); sg.w = ctx.measureText(sg.t).width; wd.w += sg.w; });
+    const ln = lines[lines.length - 1];
+    if (ln.words.length && ln.w + space + wd.w > l.w) lines.push({ words: [wd], w: wd.w });
+    else { ln.w += (ln.words.length ? space : 0) + wd.w; ln.words.push(wd); }
+  }
+  setFont(ctx, l);
+  return { lines, space };
+}
+function drawRich(ctx, l, x0) {
+  const { lines, space } = richLines(ctx, l);
+  lines.forEach((ln, i) => {
+    let x = l.align === 'center' ? x0 - ln.w / 2 : l.align === 'right' ? x0 - ln.w : x0;
+    ln.words.forEach((wd, j) => {
       if (j) x += space;
-      wd.segs.forEach(sg => { textRun(ctx, l, sg.t, x, l.y + i * l.size * lh(l), sg.hl ? l.highlight : l.color); x += ctx.measureText(sg.t).width; });
+      wd.segs.forEach(sg => { setFont(ctx, sg.l); textRun(ctx, sg.l, sg.t, x, l.y + i * l.size * lh(l), (sg.st && sg.st.color) || (sg.hl && l.highlight) || l.color); x += sg.w; });
     });
   });
+  setFont(ctx, l);
 }
+// Satır sayısı: biçimli yazıda parçaların gerçek genişliğiyle, düz yazıda eskisi gibi
+const lineCount = (ctx, l) => { if (Array.isArray(l.spans) && l.spans.length) return richLines(ctx, l).lines.length; setFont(ctx, l); return wrapLines(ctx, plain(shown(l)), l.w).length; };
 
 // Şablon kutusu (maxH): uzun metin kutuya sığana kadar yazı küçültülür (okunurluk sınırına kadar)
 export function fitText(ctx, l) {
@@ -128,8 +139,7 @@ export function fitText(ctx, l) {
   // Okunurluk için en fazla %30 küçültülür; daha fazlası taşma sayılır ve Kontrol panelinde kısaltma önerilir
   const min = Math.max(12, Math.round(l.size * 0.7));
   for (;;) {
-    setFont(ctx, Object.assign({}, l, { size }));
-    const n = wrapLines(ctx, plain(shown(l)), l.w).length;
+    const n = lineCount(ctx, Object.assign({}, l, { size }));
     if (n * size * lh(l) <= l.maxH || size <= min) break;
     size = Math.max(min, size - 2);
   }
@@ -139,8 +149,7 @@ export function fitText(ctx, l) {
 // Yazının gerçek yüksekliği (sığdırma sonrası): taşma denetimi için
 export function textMetrics(ctx, l) {
   const f = fitText(ctx, l);
-  setFont(ctx, f);
-  const lines = wrapLines(ctx, plain(shown(f)), f.w).length;
+  const lines = lineCount(ctx, f);
   return { size: f.size, lines, h: lines * f.size * lh(f), shrunk: f.size < l.size };
 }
 
@@ -148,9 +157,8 @@ export function textMetrics(ctx, l) {
 export function layerBox(ctx, l) {
   if (l.type === 'text' && l.maxH > 0) { setFont(ctx, fitText(ctx, l)); return { x: l.x, y: l.y, w: l.w, h: l.maxH }; }
   if (l.type === 'text') {
-    setFont(ctx, l);
-    const lines = wrapLines(ctx, plain(shown(l)), l.w);
-    return { x: l.x, y: l.y, w: l.w, h: Math.max(l.size, lines.length * l.size * lh(l)) };
+    const n = lineCount(ctx, l);
+    return { x: l.x, y: l.y, w: l.w, h: Math.max(l.size, n * l.size * lh(l)) };
   }
   if (l.type === 'qr') return { x: l.x, y: l.y, w: l.w, h: l.w };
   return { x: l.x, y: l.y, w: l.w, h: l.h };
@@ -305,7 +313,7 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
       ctx.textBaseline = 'top';
       ctx.textAlign = l.align || 'left';
       const x = l.align === 'center' ? l.x + l.w / 2 : l.align === 'right' ? l.x + l.w : l.x;
-      if (l.highlight && shown(l).includes('*')) { ctx.textAlign = 'left'; drawRich(ctx, l, x); }
+      if (isRich(l)) { ctx.textAlign = 'left'; drawRich(ctx, l, x); }
       else wrapLines(ctx, plain(shown(l)), l.w).forEach((line, i) => textRun(ctx, l, line, x, l.y + i * l.size * lh(l), l.color));
       ctx.textAlign = 'left';
       if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';

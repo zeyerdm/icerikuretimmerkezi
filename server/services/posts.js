@@ -286,6 +286,19 @@ function cleanLayer(l) {
       color: HEX.test(l.color || '') ? l.color : '#1b1f3b', font: polish(l.font).slice(0, 40) || 'Inter', weight: [400, 500, 600, 700, 800, 900].includes(Number(l.weight)) ? Number(l.weight) : 700,
       align: ['left', 'center', 'right'].includes(l.align) ? l.align : 'left' });
     if (HEX.test(l.highlight || '')) out.highlight = l.highlight; // *vurgulu* kelimelerin rengi
+    // Parça biçimi: yazının seçilen bölümüne ayrı renk / italik / kalın / altı çizili
+    if (Array.isArray(l.spans)) {
+      const tl = out.text.length;
+      const sp = l.spans.slice(0, 60).map(x => {
+        const s = Math.max(0, Math.min(tl, Math.round(Number(x && x.s) || 0))); const e = Math.max(0, Math.min(tl, Math.round(Number(x && x.e) || 0)));
+        if (!(e > s)) return null;
+        const o = { s, e };
+        if (HEX.test(x.color || '')) o.color = x.color;
+        if (x.italic) o.italic = true; if (x.bold) o.bold = true; if (x.underline) o.underline = true;
+        return Object.keys(o).length > 2 ? o : null;
+      }).filter(Boolean);
+      if (sp.length) out.spans = sp;
+    }
     // Şablon kutusu yüksekliği: uzun metin bu yüksekliğe sığana kadar küçültülür
     if (Number(l.maxH) > 0) out.maxH = num(l.maxH, 20, 4000, 200);
     // Yazı efektleri: satır/harf aralığı, büyük harf, gölge, dış çizgi, arka kutu

@@ -1462,6 +1462,7 @@ async function renderEditor(view, brand, id, models) {
       <div class="stack-sm">
       ${l.type === 'text' ? `
         <div class="field"><label for="lp-text">Yazı</label><textarea class="textarea" id="lp-text" data-prop="text" rows="3" maxlength="1000">${esc(l.text)}</textarea></div>
+        <div class="field sel-style"><span class="field-label" title="Yukarıdaki kutuda bir kelimeyi ya da bölümü seç, sonra buradan biçim ver. Yalnız seçtiğin kısım değişir.">Seçili kısım <span class="xsmall muted">· kelimeyi seç, biçim ver</span></span><div class="swatch-row"><button type="button" class="btn btn-sm sel-b" data-sel-style="bold" title="Seçili kısmı kalın yap" aria-label="Kalın"><b>K</b></button><button type="button" class="btn btn-sm sel-b" data-sel-style="italic" title="Seçili kısmı italik yap" aria-label="İtalik"><i>İ</i></button><button type="button" class="btn btn-sm sel-b" data-sel-style="underline" title="Seçili kısmın altını çiz" aria-label="Altı çizili"><u>A</u></button>${palette.slice(0, 6).map(c => `<button type="button" class="swatch-btn" data-sel-style="color" data-color="${esc(c)}" style="background:${esc(c)}" title="Seçili kısmı bu renge boya" aria-label="Renk ${esc(c)}"></button>`).join('')}<input type="color" data-sel-color aria-label="Seçili kısım için özel renk" title="Özel renk" value="${esc(brand.colors.primary || '#5b55e6')}"><button type="button" class="btn btn-sm btn-ghost" data-sel-style="clear" title="Seçili kısmın biçimini kaldır">Temizle</button></div></div>
         <details class="ed-fx ed-tplset" ${view._tplSetOpen ? 'open' : ''}><summary>Şablon ayarları <span class="xsmall muted">· ${esc((TEXT_ROLES.find(r => r[0] === (l.role || 'text')) || ['', 'Sabit yazı'])[1])}</span></summary><div class="stack-sm mt-2">
         <div class="form-grid tpl-field">
           <div class="field"><label for="lp-role">Şablon alanı</label><select class="select" id="lp-role" data-prop="role">${TEXT_ROLES.map(([k, v]) => `<option value="${k}" ${(l.field && !TEXT_ROLES.some(r => r[0] === l.role && r[0] !== 'text' && r[0] !== 'custom') ? 'custom' : (l.role || 'text')) === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
@@ -1987,6 +1988,41 @@ async function renderEditor(view, brand, id, models) {
       aiPending = r.changes; drawAiResult(r.note);
     } catch (err) { toast(err.message, 'error'); }
   }
+  // Parça biçimi: yazının seçilen bölümüne renk / italik / kalın / altı çizili verilir (l.spans: [{ s, e, ... }]).
+  // Yazı düzenlenince aralıklar kayar: değişen yerin öncesi aynı kalır, sonrası fark kadar ötelenir.
+  function shiftSpans(l, a, b) {
+    if (!Array.isArray(l.spans) || !l.spans.length || a === b) return;
+    const m = Math.min(a.length, b.length); let p = 0; while (p < m && a[p] === b[p]) p++;
+    let q = 0; while (q < m - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++;
+    const oe = a.length - q; const d = b.length - a.length;
+    l.spans = l.spans.map(x => Object.assign({}, x, { s: x.s < p ? x.s : x.s >= oe ? x.s + d : p, e: x.e <= p ? x.e : x.e >= oe ? x.e + d : p })).filter(x => x.e > x.s);
+    if (!l.spans.length) delete l.spans;
+  }
+  function styleSel(kind, value) {
+    const l = layer(); if (!l || l.type !== 'text') return;
+    const lp = $('#lp-text');
+    const r = lp && lp.selectionEnd > lp.selectionStart ? { s: lp.selectionStart, e: lp.selectionEnd } : (view._selRange && view._selRange.id === l.id ? view._selRange : null);
+    if (!r || r.e > String(l.text || '').length) return toast('Önce "Yazı" kutusunda biçim vermek istediğin kelimeyi fareyle seç.', 'info', 4000);
+    if (kind === 'color' && !lockAllows('color', value)) return;
+    view._selRange = { id: l.id, s: r.s, e: r.e };
+    const parts = [];
+    (l.spans || []).forEach(x => { [[x.s, Math.min(x.e, r.s), 0], [Math.max(x.s, r.s), Math.min(x.e, r.e), 1], [Math.max(x.s, r.e), x.e, 0]].forEach(([s, e, inn]) => { if (e > s) parts.push(Object.assign({}, x, { s, e, _in: inn })); }); });
+    let pos = r.s;
+    parts.filter(x => x._in).sort((x, y) => x.s - y.s).forEach(x => { if (x.s > pos) parts.push({ s: pos, e: x.s, _in: 1 }); pos = Math.max(pos, x.e); });
+    if (pos < r.e) parts.push({ s: pos, e: r.e, _in: 1 });
+    const ins = parts.filter(x => x._in);
+    if (kind === 'clear') ins.forEach(x => { delete x.color; delete x.italic; delete x.bold; delete x.underline; });
+    else if (kind === 'color') ins.forEach(x => { x.color = value; });
+    else { const all = ins.every(x => x[kind]); ins.forEach(x => { if (all) delete x[kind]; else x[kind] = true; }); }
+    const out = [];
+    parts.filter(x => x.color || x.italic || x.bold || x.underline).sort((x, y) => x.s - y.s).forEach(x => {
+      const o = { s: x.s, e: x.e }; ['color', 'italic', 'bold', 'underline'].forEach(k => { if (x[k]) o[k] = x[k]; });
+      const last = out[out.length - 1];
+      if (last && last.e === o.s && ['color', 'italic', 'bold', 'underline'].every(k => last[k] === o[k])) last.e = o.e; else out.push(o);
+    });
+    if (out.length) l.spans = out; else delete l.spans;
+    markDirty(); quick();
+  }
   // Yeniden dizme: metin değişince satır sayısı da değişir. Yazı kısaldıysa altındaki yazı / düğme / çizgi yukarı çekilir
   // (boşluk kalmaz), uzadıysa aşağı itilir (üst üste binmez). Yalnız aynı karede, hemen altında dizili olan öğeler oynar;
   // araya büyük boşluk giren alt bilgi (marka adı, "Kaydır") ve süs şekilleri yerinde kalır.
@@ -2015,7 +2051,7 @@ async function renderEditor(view, brand, id, models) {
   function applyAi(changes, opts = {}) {
     const all = data.slides.flatMap(s => s.layers);
     const before = new Map();
-    changes.forEach(c => { const l = all.find(x => x.id === c.id); if (l) { before.set(l.id, l.text); l.text = c.text; } });
+    changes.forEach(c => { const l = all.find(x => x.id === c.id); if (l) { before.set(l.id, l.text); if (l.text !== c.text) delete l.spans; l.text = c.text; } });
     if (opts.reflow) { try { reflowTexts(before); } catch { /* ölçülemezse yerleşim olduğu gibi kalır */ } }
     markDirty(); redraw(); drawProps();
   }
@@ -2138,6 +2174,7 @@ async function renderEditor(view, brand, id, models) {
     });
     const grow = () => { ta.style.height = 'auto'; ta.style.height = `${Math.max(32, ta.scrollHeight)}px`; };
     ta.addEventListener('input', () => {
+      shiftSpans(l, String(l.text || ''), ta.value);
       l.text = ta.value;
       const lp = $('#lp-text'); if (lp) lp.value = l.text;
       markDirty(false, `${l.id}:text`);
@@ -2145,6 +2182,7 @@ async function renderEditor(view, brand, id, models) {
     });
     const finish = () => {
       if (!ta.isConnected) return;
+      if (ta.selectionEnd > ta.selectionStart) view._selRange = { id: l.id, s: ta.selectionStart, e: ta.selectionEnd };
       ta.remove();
       delete l._editing;
       redraw({ keepProps: false });
@@ -2907,9 +2945,11 @@ async function renderEditor(view, brand, id, models) {
       markDirty(); quick(); drawProps(); return;
     }
     if (t.matches('[data-bubble]') && layer()) { const lb = layer(); if (t.checked) lb.role = 'bubble'; else delete lb.role; markDirty(); return; }
+    if (t.matches('[data-sel-color]')) return styleSel('color', t.value);
     const prop = t.dataset.prop;
     const l = layer();
     if (!prop || !l) return;
+    if (prop === 'text' && l.type === 'text') { shiftSpans(l, String(l.text || ''), t.value); view._selRange = null; }
     l[prop] = ['text', 'font', 'color', 'role', 'shadowColor', 'strokeColor', 'bgColor', 'tail'].includes(prop) ? t.value : Number(t.value);
     if (prop === 'tail' && !l.tail) delete l.tail;
     if (l.type === 'vector' && (prop === 'w' || prop === 'h')) l.fit = 'stretch'; // elle yazılan genişlik/yükseklik öğeyi esnetir
@@ -2932,6 +2972,9 @@ async function renderEditor(view, brand, id, models) {
   // Gölge/çizgi açılınca renk seçicisi görünsün diye panel yeniden çizilir
   // Yana kayan satırlar (çipler, öğe şeritleri) fare tekerleğiyle de kayar
   view.addEventListener('wheel', e => { const row = e.target.closest && e.target.closest('.ed-panel .chips, .el-strip'); if (row && row.scrollWidth > row.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+  // Seçili kısma biçim: düğmeye basınca yazı kutusundaki seçim kaybolmasın; seçim aralığı hatırlanır
+  view.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('[data-sel-style]')) e.preventDefault(); });
+  view.addEventListener('select', e => { const ta = e.target; const l = layer(); if (ta && ta.id === 'lp-text' && l && ta.selectionEnd > ta.selectionStart) view._selRange = { id: l.id, s: ta.selectionStart, e: ta.selectionEnd }; }, true);
   // "Şablon ayarları" açıksa panel yeniden çizilince de açık kalır
   view.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('ed-tplset')) view._tplSetOpen = e.target.open; if (e.target.dataset && 'ckInfo' in e.target.dataset) view._ckInfoOpen = e.target.open; }, true);
   view.onchange = e => { const pr = e.target.dataset.prop; if (pr || e.target.id === 'slide-bg') redraw({ keepProps: Boolean(pr) && !['shadow', 'strokeW'].includes(pr) }); };
@@ -3082,6 +3125,8 @@ async function renderEditor(view, brand, id, models) {
       const copy = JSON.parse(JSON.stringify(tt.data.slides[0])); copy.layers.forEach(l => { l.id = uid(); });
       data.slides[current] = copy; setSelected(null); markDirty(); return redraw();
     }
+    const ss = t.closest('[data-sel-style]');
+    if (ss) return styleSel(ss.dataset.selStyle, ss.dataset.color);
     const sw = t.closest('[data-swatch]');
     if (sw && layer()) { layer()[sw.dataset.swatch] = sw.dataset.color; if (sw.dataset.swatch === 'color') delete layer().gradient; markDirty(); return redraw(); }
     // Renk seçici (özellik paneli): canlı önizleme, art arda değişiklik tek geri alma adımı
