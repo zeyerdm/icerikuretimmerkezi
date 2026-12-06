@@ -916,6 +916,35 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
       const b = brands.get(brandId);
       const list = (Array.isArray(texts) ? texts : []).slice(0, 200).map(t => ({ id: String(t && t.id || '').slice(0, 40), role: String(t && (t.field || t.role) || 'text').slice(0, 30), text: String(t && t.text || '').slice(0, 1000), max: Math.max(4, Math.min(1000, Number(t && t.max) || 300)), slide: Number(t && t.slide) || 0 })).filter(t => t.id && t.text.trim());
       if (!list.length) throw badRequest('Değiştirilecek metin yok.');
+      // Sığdırma: kutusuna sığmayan metin yarıda KESİLMEZ. Önce yapay zekâdan bitmiş bir ifadeyle kısaltması istenir;
+      // yine sığmazsa cümle sonundan, o da yoksa kelime sınırından kesilir ve sonda bağlaç / edat bırakılmaz.
+      const byId0 = new Map(list.map(t => [t.id, t]));
+      const safeCut = (v, max) => {
+        if (v.length <= max) return v;
+        const cut = v.slice(0, max + 1);
+        const se = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+        if (se > max * 0.4) return cut.slice(0, se + 1);
+        const i = cut.lastIndexOf(' ');
+        let out = i > max * 0.5 ? cut.slice(0, i) : v.slice(0, max); let prev;
+        do { prev = out; out = out.replace(/[\s,;:–-]+$/, '').replace(/\s+(ile|ve|veya|ya da|için|gibi|kadar|bir|bu|de|da|ki|en|daha|her|ama|ancak|hem|ya)$/i, ''); } while (out !== prev && out.includes(' '));
+        return out;
+      };
+      const settle = async raw => {
+        const items = raw.map(c => { const t = byId0.get(String(c && c.id)); return t ? { t, v: polish(c && c.text) } : null; }).filter(x => x && x.v);
+        const over = items.filter(x => x.v.length > x.t.max).slice(0, 60);
+        if (over.length) {
+          try {
+            const rr = await ai.run({ task: 'yazim', brandId: b.id, json: true, modelRef: modelRef || null, effort: 'low', temperature: 0.3, prompt: [
+              'Aşağıdaki metinler tasarımdaki kutularına sığmıyor. Her birini anlamını koruyarak KISALT: sonuç "max" karakteri geçmesin ve kendi başına TAM, bitmiş bir ifade olsun. Yarım cümle bırakma; sonu bağlaç, edat ya da yarım tamlamayla bitmesin (ör. "… ile", "… için", "… araştırmalarınızı" olmaz). Gerekirse cümleyi baştan, daha kısa kur. Yeni bilgi ekleme.',
+              JSON.stringify(over.map(x => ({ id: x.t.id, max: Math.max(4, Math.floor(x.t.max * 0.92)), metin: x.v }))),
+              'Yanıt yalnızca JSON: {"changes":[{"id":"...","text":"..."}]}'
+            ].join('\n\n') });
+            const m = new Map((Array.isArray((rr.output || {}).changes) ? rr.output.changes : []).map(c => [String(c && c.id), polish(c && c.text)]));
+            over.forEach(x => { const nv = m.get(x.t.id); if (nv && nv.length <= x.t.max) x.v = nv; });
+          } catch { /* kısaltılamazsa güvenli kesim */ }
+        }
+        return items.map(x => { const v = safeCut(x.v, x.t.max); return v && v !== x.t.text ? { id: x.t.id, before: x.t.text, text: v } : null; }).filter(Boolean);
+      };
       // Kendi metnini yerleştir: kullanıcının hazır metni şablonun kutularına dağıtılır; yeni bilgi eklenmez.
       // Önce metin sayfalara bölünür (tek istek), sonra her sayfanın kutuları kendi payından doldurulur.
       const own = String(given || '').trim().slice(0, 6000);
@@ -938,7 +967,7 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
         const runG = (s, i) => { const part = list.filter(t => t.slide === s).slice(0, 40); return ai.run({ task: 'yazim', brandId: b.id, json: true, modelRef: modelRef || null, effort: 'low', temperature: 0.2, prompt: [
           'Aşağıda bir tasarım sayfasının metin kutuları ve kullanıcının HAZIR metni var. Görevin yazmak değil YERLEŞTİRMEK: kullanıcının metnini uygun kutulara dağıt.',
           shares[i] ? `Bu sayfaya (${i + 1}/${slideNos.length}) düşen metin:\n${shares[i]}` : `Kullanıcının metninin tamamı (bu sayfa ${i + 1}/${slideNos.length}; yalnız bu sayfaya denk gelen bölümü kullan):\n${own}`,
-          'Kurallar:\n1) Yalnız kullanıcının metnindeki ifadeleri kullan; yeni bilgi, slogan, sayı ekleme.\n2) Kullanıcının kelimelerini olabildiğince aynen koru; yalnız kutuya sığması için kısalt ya da böl (karakter sınırı: max).\n3) En önemli, en kısa ifade başlık kutusuna; açıklama gövdeye; adımlar / maddeler sırayla madde kutularına; eylem çağrısı düğme kutusuna gelsin.\n4) Karşılığı olmayan kutuyu yanıta KOYMA (olduğu gibi kalır). "01", "02", "Devamı", "Kaydır", sayfa numarası gibi kısa etiketlere dokunma.\n5) Yazım hatalarını düzeltebilirsin; üslubu değiştirme.',
+          'Kurallar:\n1) Yalnız kullanıcının metnindeki ifadeleri kullan; yeni bilgi, slogan, sayı ekleme.\n2) Kullanıcının kelimelerini olabildiğince aynen koru; yalnız kutuya sığması için kısalt ya da böl (karakter sınırı: max; aşma). Kısaltırken cümle yarıda kalmasın: her kutudaki metin kendi başına bitmiş bir ifade olsun.\n3) En önemli, en kısa ifade başlık kutusuna; açıklama gövdeye; adımlar / maddeler sırayla madde kutularına; eylem çağrısı düğme kutusuna gelsin.\n4) Karşılığı olmayan kutuyu yanıta KOYMA (olduğu gibi kalır). "01", "02", "Devamı", "Kaydır", sayfa numarası gibi kısa etiketlere dokunma.\n5) Yazım hatalarını düzeltebilirsin; üslubu değiştirme.',
           'Kutular (JSON):', JSON.stringify(part.map(t => ({ id: t.id, alan: t.role, max: t.max, ornek: t.text.slice(0, 80) }))),
           'Yanıt yalnızca JSON: {"changes":[{"id":"...","text":"..."}]}'
         ].join('\n\n') }); };
@@ -946,7 +975,7 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
         const okG = resG.filter(x => x.r);
         if (!okG.length) throw resG[0].err;
         const byIdG = new Map(list.map(t => [t.id, t]));
-        const changesG = okG.flatMap(x => (Array.isArray((x.r.output || {}).changes) ? x.r.output.changes : [])).map(c => { const t = byIdG.get(String(c && c.id)); if (!t) return null; const v = fitG(c.text, t.max); return v && v !== t.text ? { id: t.id, before: t.text, text: v } : null; }).filter(Boolean);
+        const changesG = await settle(okG.flatMap(x => (Array.isArray((x.r.output || {}).changes) ? x.r.output.changes : [])));
         return { changes: changesG, given: true, usedSources: false, planned: Boolean(shares.length), failedParts: resG.length - okG.length, ai: meta(okG[0].r) };
       }
       let src = '';
@@ -976,7 +1005,7 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
         src ? `Markanın web sitesinden ve eklenen kaynaklardan notlar (bilgiyi buradan al):\n${String(src).slice(0, 6000)}` : '',
         subject ? `Postun konusu: ${subject}` : '',
         plan ? `Postun planı (bütün sayfalar bu plana uysun; bu istek ${part[0].slide + 1}. sayfanın metinleri):\n${plan}` : '',
-        'Kurallar:\n1) Yalnızca yukarıdaki marka bilgilerinde ve kaynaklarda geçen bilgileri kullan. Orada olmayan sayı, fiyat, tarih, adres, telefon, ödül, müşteri sayısı ya da iddia UYDURMA; bilgi yoksa genel ama doğru bir ifade yaz.\n2) Her metnin şablondaki işlevini koru (başlık başlık kalsın, madde madde, düğme yazısı kısa) ve aynı sayfadaki metinler birbirini tamamlasın.\n3) Her metin kendi karakter sınırını (max) aşmasın; satır sayısını yaklaşık koru (satır sonu için \\n).\n4) "markan.com" gibi örnek adresleri markanın web sitesiyle değiştir (bilinmiyorsa dokunma). "01", "02", "Devamı", "Sonuç", "Kaydır", sayfa numarası gibi kısa etiketlere dokunma.\n5) Türkçe yaz, markanın iletişim diline uy, emoji ve hashtag ekleme. Örnek metin başka bir sektörü anlatıyorsa mutlaka değiştir.\n6) Boş söz yazma: "Keşfedin", "Kalite", "Güven", "Doğru bilgi" gibi her markaya uyan genel ifadeler yerine, kaynaklarda geçen SOMUT bir özelliği, ürün/modül adını ya da kullanıcının yaşadığı sorunu yaz. Aynı tasarımdaki başlıklar bir akış kursun: ilk başlık dikkat çeken somut bir fayda ya da soru, ortadakiler bunu destekleyen özellik, sonuncusu net bir çağrı (ne yapılacağı belli olsun).\n7) Okura doğrudan seslen, etken ve kısa cümle kur. Başlık bir iddia ya da soru olsun, konu etiketi değil ("Doğru analiz" değil, "Emsal kararı dakikalar içinde bul" gibi). Gövde metni başlığı tekrar etmesin, ona kanıt ya da ayrıntı eklesin.',
+        'Kurallar:\n1) Yalnızca yukarıdaki marka bilgilerinde ve kaynaklarda geçen bilgileri kullan. Orada olmayan sayı, fiyat, tarih, adres, telefon, ödül, müşteri sayısı ya da iddia UYDURMA; bilgi yoksa genel ama doğru bir ifade yaz.\n2) Her metnin şablondaki işlevini koru (başlık başlık kalsın, madde madde, düğme yazısı kısa) ve aynı sayfadaki metinler birbirini tamamlasın.\n3) Her metin kendi karakter sınırını (max) KESİNLİKLE aşmasın; güvenli olması için max değerinin yaklaşık yüzde 85 kadarını hedefle. Sığmayan cümle yarıda kesilir, bu yüzden uzun cümle yerine sınırın içinde biten kısa ve tam bir ifade kur; hiçbir metin bağlaç, edat ya da yarım tamlamayla bitmesin. Satır sayısını yaklaşık koru (satır sonu için \\n).\n4) "markan.com" gibi örnek adresleri markanın web sitesiyle değiştir (bilinmiyorsa dokunma). "01", "02", "Devamı", "Sonuç", "Kaydır", sayfa numarası gibi kısa etiketlere dokunma.\n5) Türkçe yaz, markanın iletişim diline uy, emoji ve hashtag ekleme. Örnek metin başka bir sektörü anlatıyorsa mutlaka değiştir.\n6) Boş söz yazma: "Keşfedin", "Kalite", "Güven", "Doğru bilgi" gibi her markaya uyan genel ifadeler yerine, kaynaklarda geçen SOMUT bir özelliği, ürün/modül adını ya da kullanıcının yaşadığı sorunu yaz. Aynı tasarımdaki başlıklar bir akış kursun: ilk başlık dikkat çeken somut bir fayda ya da soru, ortadakiler bunu destekleyen özellik, sonuncusu net bir çağrı (ne yapılacağı belli olsun).\n7) Okura doğrudan seslen, etken ve kısa cümle kur. Başlık bir iddia ya da soru olsun, konu etiketi değil ("Doğru analiz" değil, "Emsal kararı dakikalar içinde bul" gibi). Gövde metni başlığı tekrar etmesin, ona kanıt ya da ayrıntı eklesin.',
         'Metinler (JSON):', JSON.stringify(part.map(t => ({ id: t.id, alan: t.role, max: t.max, metin: t.text }))),
         'Yanıt yalnızca JSON: {"changes":[{"id":"...","text":"..."}]}'
       ].filter(Boolean).join('\n\n') });
@@ -985,7 +1014,7 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
       if (!ok.length) throw results[0].err;
       const byId = new Map(list.map(t => [t.id, t]));
       const fit = (s, max) => { const v = polish(s); if (v.length <= max) return v; const cut = v.slice(0, max + 1); const i = cut.lastIndexOf(' '); return (i > max * 0.6 ? cut.slice(0, i) : v.slice(0, max)).replace(/[,;:\s]+$/, ''); };
-      const changes = ok.flatMap(x => (Array.isArray((x.r.output || {}).changes) ? x.r.output.changes : [])).map(c => { const t = byId.get(String(c && c.id)); if (!t) return null; const v = fit(c.text, t.max); return v && v !== t.text ? { id: t.id, before: t.text, text: v } : null; }).filter(Boolean);
+      const changes = await settle(ok.flatMap(x => (Array.isArray((x.r.output || {}).changes) ? x.r.output.changes : [])));
       return { changes, usedSources: Boolean(src), planned: Boolean(plan), failedParts: results.length - ok.length, ai: meta(ok[0].r) };
     },
 

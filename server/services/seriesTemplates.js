@@ -364,8 +364,8 @@ function bridgeCircles() {
     R(0, 1200, 3240, 3, GREEN, { colorRole: 'dark', opacity: 30 }),
     ...brand(1), kicker('Yeni sezon', 90, 120), head('Doğadan\nsofrana', 90, 190, 640, 108), body('Her ürün özenle seçilip\nsana ulaşıyor.', 90, 450, 600),
     ...brand(2, true), kicker('Neden biz', 1170, 120), head('Kalite,\nher adımda', 1170, 190, 600, 84), body('Üretimden paketlemeye\nher aşamayı biz takip\nediyoruz.', 1500, 880, 580),
-    ...brand(3), head('Bugün\ndene', 2600, 230, 560, 108), body('İlk siparişine özel fırsatlar\nprofilimizde.', 2250, 860, 800),
-    R(2250, 1030, 440, 100, GREEN, { radius: 50, colorRole: 'dark' }), T('cta', 'Hemen incele  →', 2250, 1060, 440, 34, '#ffffff', 'Inter', { weight: 700, align: 'center', fontRole: 'body' })
+    ...brand(3), head('Bugün\ndene', 2600, 230, 560, 108), body('İlk siparişine özel fırsatlar\nprofilimizde.', 2250, 890, 800),
+    R(2250, 1050, 440, 100, GREEN, { radius: 50, colorRole: 'dark' }), T('cta', 'Hemen incele  →', 2250, 1080, 440, 34, '#ffffff', 'Inter', { weight: 700, align: 'center', fontRole: 'body' })
   ], 'light', story({ ink: INK, soft: INK, accent: GREEN, accentRole: 'dark', onAccent: '#ffffff', headFont: 'Playfair Display', bodyFont: 'Inter', headWeight: 700 }, [
     { kicker: 'Kaynağımız', title: 'Doğadan\nnasıl geliyor?', points: [['Doğru yerden', 'Ürünlerimizi tanıdığımız üreticilerden alıyoruz.'], ['Doğru zamanda', 'Mevsiminde toplanır, bekletilmeden hazırlanır.'], ['Katkısız', 'İçinde ne varsa etiketinde o yazar.']],
       end: 'Sofrana\ngelen her şey\nözenle seçildi', endBody: 'Mevsimin ürünlerini profilimizde bulabilirsin.', cta: 'Ürünlere bak' },

@@ -16,14 +16,15 @@ test('Markaya göre doldur: her sayfa ayrı istekle yazılır, sınırı aşan m
     const texts = [{ id: 'a1', text: 'Sabah Kahvesi', slide: 0, max: 20 }, { id: 'a2', text: 'Güne yavaş başla', slide: 0, max: 200 }, { id: 'b1', text: 'Sonuç cümlesi', slide: 1, max: 200 }];
     const r = await s.request('POST', `/api/brands/${b.id}/posts/brand-fill`, { texts });
     assert.equal(r.status, 200, JSON.stringify(r.data));
-    assert.equal(calls, 3, 'bir plan isteği + iki sayfa için iki ayrı istek');
+    assert.equal(calls, 4, 'bir plan isteği + iki sayfa + sığmayan metin için bir kısaltma isteği');
+    assert.equal(r.data.changes.find(c => c.id === 'a1').text, 'Marka metni a1', 'yarım kelime ya da sonda bağlaç kalmaz');
     assert.deepEqual(r.data.changes.map(c => c.id).sort(), ['a1', 'a2', 'b1']);
     assert.ok(r.data.changes.find(c => c.id === 'a1').text.length <= 20, 'karakter sınırı korunur');
     assert.equal(r.data.usedSources, false);
     const g = await s.request('POST', `/api/brands/${b.id}/posts/brand-fill`, { texts, given: 'Sözleşmeni dakikalar içinde incele. Riskli maddeleri işaretler, özet çıkarır. Hemen dene.' });
     assert.equal(g.status, 200, JSON.stringify(g.data));
     assert.equal(g.data.given, true);
-    assert.equal(calls, 6, 'kendi metni: bir bölme isteği + iki sayfa');
+    assert.equal(calls, 8, 'kendi metni: bir bölme isteği + iki sayfa + bir kısaltma isteği');
     const bad = await s.request('POST', `/api/brands/${b.id}/posts/brand-fill`, { texts: [] });
     assert.equal(bad.status, 400);
   } finally { await s.stop(); }

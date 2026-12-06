@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo } from '../ui.js';
 import { state, go, route, noMascot } from '../app.js';
 import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
-import { drawSlide, resolveImages, slideBlob, hitTest, layerBox, handlesOf, fitText, THUMB, drawThumb } from '../postCanvas.js';
+import { drawSlide, resolveImages, slideBlob, hitTest, layerBox, handlesOf, fitText, textMetrics, THUMB, drawThumb } from '../postCanvas.js';
 import { downloadBlob, safeName, drawTitle, ensureTitleFonts } from '../titlePng.js';
 import { reviewBox } from './review.js';
 import { canvasesToPdf } from '../pdf.js';
@@ -1987,9 +1987,36 @@ async function renderEditor(view, brand, id, models) {
       aiPending = r.changes; drawAiResult(r.note);
     } catch (err) { toast(err.message, 'error'); }
   }
-  function applyAi(changes) {
+  // Yeniden dizme: metin değişince satır sayısı da değişir. Yazı kısaldıysa altındaki yazı / düğme / çizgi yukarı çekilir
+  // (boşluk kalmaz), uzadıysa aşağı itilir (üst üste binmez). Yalnız aynı karede, hemen altında dizili olan öğeler oynar;
+  // araya büyük boşluk giren alt bilgi (marka adı, "Kaydır") ve süs şekilleri yerinde kalır.
+  function reflowTexts(before) {
+    const ctx = document.createElement('canvas').getContext('2d');
+    const F = format(); const tw = F.cols ? F.w / F.cols : F.w;
+    const hOf = l => (l.type === 'text' ? textMetrics(ctx, l).h : (l.h || 0));
+    const colOf = l => Math.floor((l.x + (l.w || 0) / 2) / tw);
+    data.slides.forEach(sl => {
+      sl.layers.filter(l => l.type === 'text' && before.has(l.id)).sort((a, b) => a.y - b.y).forEach(T => {
+        const hOld = hOf(Object.assign({}, T, { text: before.get(T.id) })); const d = Math.round(hOf(T) - hOld);
+        if (Math.abs(d) < 8) return;
+        const col = colOf(T);
+        const cand = sl.layers.filter(L => L !== T && !L.locked && !L.hidden && (L.type === 'text' || ((L.type === 'shape' || L.type === 'vector') && (L.h || 0) <= 140 && (L.w || 0) <= tw * 0.95))
+          && colOf(L) === col && L.y >= T.y + hOld - 12).sort((a, b) => a.y - b.y);
+        let last = T.y + hOld; let x0 = T.x - 200; let x1 = T.x + (T.w || 0) + 200; const move = [];
+        for (const L of cand) {
+          if (L.x + (L.w || 0) < x0 || L.x > x1) continue;
+          if (L.y - last > 170) break;
+          move.push(L); last = Math.max(last, L.y + hOf(L)); x0 = Math.min(x0, L.x - 200); x1 = Math.max(x1, L.x + (L.w || 0) + 200);
+        }
+        move.forEach(L => { L.y += d; });
+      });
+    });
+  }
+  function applyAi(changes, opts = {}) {
     const all = data.slides.flatMap(s => s.layers);
-    changes.forEach(c => { const l = all.find(x => x.id === c.id); if (l) l.text = c.text; });
+    const before = new Map();
+    changes.forEach(c => { const l = all.find(x => x.id === c.id); if (l) { before.set(l.id, l.text); l.text = c.text; } });
+    if (opts.reflow) { try { reflowTexts(before); } catch { /* ölçülemezse yerleşim olduğu gibi kalır */ } }
     markDirty(); redraw(); drawProps();
   }
   function drawAiResult(note) {
@@ -2791,7 +2818,7 @@ async function renderEditor(view, brand, id, models) {
       if (texts.length) {
         try {
           const r = await busyTimer(btn, () => api.postBrandFill(brand.id, { texts, topic: view._fillTopic || '', modelRef: ($('#pw-model') || {}).value || null }));
-          if (r.changes.length) { applyAi(r.changes); nText = r.changes.length; drawList(); }
+          if (r.changes.length) { applyAi(r.changes, { reflow: true }); nText = r.changes.length; drawList(); }
           if (!r.usedSources) srcNote = 'Markada okunmuş web sitesi ya da kaynak içeriği bulunamadı; yalnız marka kimliği kullanıldı.';
           if (r.failedParts) srcNote += ' Bazı sayfalar yazılamadı; yeniden dene.';
         } catch (err) { toast(err.message, 'error', 6000); }
@@ -3198,7 +3225,7 @@ async function renderEditor(view, brand, id, models) {
       if (!texts.length) return toast('Bu tasarımda doldurulacak metin kutusu yok.', 'info');
       try {
         const r = await busyTimer(ofl, () => api.postBrandFill(brand.id, { texts, given: own, modelRef: ($('#pw-model') || {}).value || null }));
-        if (r.changes.length) { applyAi(r.changes); drawList(); toast(`Metnin ${r.changes.length} kutuya yerleştirildi (geri almak için Ctrl+Z).${r.failedParts ? ' Bazı sayfalar doldurulamadı; yeniden dene.' : ''}`, 'success', 6000); }
+        if (r.changes.length) { applyAi(r.changes, { reflow: true }); drawList(); toast(`Metnin ${r.changes.length} kutuya yerleştirildi (geri almak için Ctrl+Z).${r.failedParts ? ' Bazı sayfalar doldurulamadı; yeniden dene.' : ''}`, 'success', 6000); }
         else toast('Metin yerleştirilemedi; yeniden dene.', 'info');
       } catch (err) { toast(err.message, 'error', 6000); }
       return;
