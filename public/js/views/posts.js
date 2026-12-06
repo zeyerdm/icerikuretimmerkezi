@@ -1248,7 +1248,21 @@ async function renderEditor(view, brand, id, models) {
   }
 
   // Seçim değişince sağ panel açılır/kapanır (yerleşim değişir, tasarım alanı yeniden sığdırılır)
+  // Seçim anındaki hâl: aynı öğenin öbür sayfalardaki eşleri (aynı yazı, aynı görsel, aynı yerdeki şekil) buna göre
+  // bulunur. Öğe değişince araç çubuğunda "Diğer sayfalara da uygula" çıkar.
+  let selSnap = null;
+  const twinOf = (sl, ref) => sl.layers.find(o => o.type === ref.type && (ref.type === 'text'
+    ? String(o.text || '').trim() === String(ref.text || '').trim()
+    : ref.type === 'image' ? (o.src === ref.src || Boolean(ref.assetId && o.assetId === ref.assetId))
+      : ((o.shape || '') === (ref.shape || '') && Math.abs(o.x - ref.x) < 60 && Math.abs(o.y - ref.y) < 60)));
+  const twinChanged = l => {
+    if (data.slides.length < 2 || !selSnap || selSnap.id !== l.id || l._editing) return false;
+    if (JSON.stringify(l) === JSON.stringify(selSnap)) return false;
+    return data.slides.some((sl, i) => i !== current && twinOf(sl, selSnap));
+  };
   function setSelected(id) {
+    if (!id) selSnap = null;
+    else if (!selSnap || selSnap.id !== id) { const sl0 = slide().layers.find(x => x.id === id); selSnap = sl0 ? JSON.parse(JSON.stringify(sl0)) : null; }
     selected = id;
     if (id) multi = null;
     $('.ed-body').classList.toggle('has-props', Boolean(id));
@@ -1267,7 +1281,8 @@ async function renderEditor(view, brand, id, models) {
     const alignLabel = l && l.align === 'center' ? 'Orta' : l && l.align === 'right' ? 'Sağ' : 'Sol';
     bar.hidden = false;
     bar.innerHTML = many ? [b('arrange', 'layers', 'Konumlandır'), b('group', 'group', 'Grupla'), sep, b('dup', 'copy', 'Çoğalt'), b('del', 'trash', 'Sil', 'class="cb-btn cb-danger"')].join('')
-      : [aiReady && l.type === 'text' ? b('ai', 'sparkle', "AI'ya sor") : '',
+      : [twinChanged(l) ? b('apply-all', 'grid', 'Diğer sayfalara da uygula', 'data-cb-apply title="Bu öğe öbür sayfalarda da var: yaptığın değişiklik hepsine işlenir"') + sep : '',
+        aiReady && l.type === 'text' ? b('ai', 'sparkle', "AI'ya sor") : '',
         l.type === 'text' ? b('edit', 'edit', 'Metni yaz') : b('edit', 'edit', 'Düzenle'),
         l.type === 'text' ? `<span class="cb-size-grp" title="Yazı boyutu"><button type="button" data-cb="size-" aria-label="Yazıyı küçült">−</button><span class="cb-size-val">${Math.round(l.size)}</span><button type="button" data-cb="size+" aria-label="Yazıyı büyüt">+</button></span>` : '',
         l.type === 'text' ? `<button type="button" class="cb-btn ${(l.weight || 700) >= 700 ? 'is-on' : ''}" data-cb="bold" title="Kalın"><b>B</b></button>` : '',
@@ -1294,6 +1309,7 @@ async function renderEditor(view, brand, id, models) {
     if (k === 'size-' && l && l.type === 'text') { l.size = Math.max(10, Math.round(l.size - 4)); markDirty(false, `${l.id}:size`); return redraw({ keepProps: false }); }
     if (k === 'size+' && l && l.type === 'text') { l.size = Math.min(300, Math.round(l.size + 4)); markDirty(false, `${l.id}:size`); return redraw({ keepProps: false }); }
     if (k === 'bold' && l && l.type === 'text') { l.weight = (l.weight || 700) >= 700 ? 400 : 800; markDirty(); return redraw({ keepProps: false }); }
+    if (k === 'apply-all' && l) return applyAll();
     if (['italic', 'underline', 'strike'].includes(k) && l && l.type === 'text') { if (l[k]) delete l[k]; else l[k] = true; markDirty(); return redraw({ keepProps: false }); }
     if (k === 'upper' && l && l.type === 'text') { l.upper = !l.upper; markDirty(); return redraw({ keepProps: false }); }
     if (k === 'align' && l && l.type === 'text') { const ord = ['left', 'center', 'right']; l.align = ord[(ord.indexOf(l.align || 'left') + 1) % 3]; markDirty(); return redraw({ keepProps: false }); }
@@ -1331,6 +1347,7 @@ async function renderEditor(view, brand, id, models) {
       <div class="stack-sm">
       ${l.type === 'text' ? `
         <div class="field"><label for="lp-text">Yazı</label><textarea class="textarea" id="lp-text" data-prop="text" rows="3" maxlength="1000">${esc(l.text)}</textarea></div>
+        <details class="ed-fx ed-tplset" ${view._tplSetOpen ? 'open' : ''}><summary>Şablon ayarları <span class="xsmall muted">· ${esc((TEXT_ROLES.find(r => r[0] === (l.role || 'text')) || ['', 'Sabit yazı'])[1])}</span></summary><div class="stack-sm mt-2">
         <div class="form-grid tpl-field">
           <div class="field"><label for="lp-role">Şablon alanı</label><select class="select" id="lp-role" data-prop="role">${TEXT_ROLES.map(([k, v]) => `<option value="${k}" ${(l.field && !TEXT_ROLES.some(r => r[0] === l.role && r[0] !== 'text' && r[0] !== 'custom') ? 'custom' : (l.role || 'text')) === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
           <div class="field"><label for="lp-maxh">Kutu yüksekliği</label><input class="input" id="lp-maxh" type="number" min="0" max="4000" data-prop="maxH" value="${l.maxH || 0}" title="0 = sınırsız. Doluysa uzun yazı bu yüksekliğe sığana kadar küçülür."></div>
@@ -1338,6 +1355,7 @@ async function renderEditor(view, brand, id, models) {
         ${l.role === 'custom' || (l.field && l.role === 'text') ? `<div class="field"><label for="lp-field">Alan kimliği</label><input class="input" id="lp-field" data-field-name value="${esc(l.field || '')}" maxlength="30" placeholder="Ör. FIYAT, TARIH, SEHIR" title="Büyük harf, rakam ve alt çizgi. Aynı kimlik başka kutularda da varsa hepsi aynı değerle dolar."></div>` : ''}
         ${l.role && l.role !== 'text' ? `<label class="chip-check"><input type="checkbox" data-flag="fixed" ${l.fixed ? 'checked' : ''}><span>Sabit: yapay zekâ bu alanı değiştirmesin</span></label>` : ''}
         <p class="xsmall muted">Bu tasarımı şablon olarak kaydedince, post üretirken yalnızca işaretli ve sabit olmayan alanlar yeni içerikle dolar; yerleşim, renkler ve diğer öğeler aynen kalır.</p>
+        </div></details>
         <div class="form-grid">
           <div class="field"><label for="lp-font">Font</label><select class="select" id="lp-font" data-prop="font">${fontList.map(f => `<option ${f === l.font ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
           <div class="field"><label for="lp-weight">Kalınlık</label><select class="select" id="lp-weight" data-prop="weight">${[400, 500, 600, 700, 800, 900].map(w => `<option value="${w}" ${w === l.weight ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
@@ -1444,10 +1462,16 @@ async function renderEditor(view, brand, id, models) {
         const favs = await byIds(u.fav.slice(0, 24), api);
         const popular = await byIds(Object.entries(u.count).sort((x, y) => y[1] - x[1]).slice(0, 12).map(x => x[0]), api);
         const fresh = [...custom].sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt))).slice(0, 12);
-        const strip = (title, list) => (list.length ? `<h4 class="ed-sub">${title}</h4>${elGrid(list)}` : '');
-        html = `${strip('Son kullanılanlar', recent)}${strip('Favoriler', favs)}${strip('En çok kullanılanlar', popular)}${strip('Yeni eklenenler', fresh)}
+        // Şeritler tek satırdır ve yana kayar (panel aşağı doğru uzamasın); çok kullanılanlar son kullanılanlarla birleşir
+        const seen = new Set(recent.map(x => x.id));
+        const used = [...recent, ...popular.filter(x => !seen.has(x.id))].slice(0, 16);
+        const strip = (title, list) => (list.length ? `<h4 class="ed-sub">${title}</h4>${elGrid(list).replace('class="el-grid"', 'class="el-grid el-strip"')}` : '');
+        html = `${strip('Son kullanılanlar', used)}${strip('Favoriler', favs)}
           <h4 class="ed-sub">Kategoriler</h4>
-          <div class="el-cats">${cats.map(c => `<button type="button" class="el-cat" data-el-cat="${esc(c.id)}"><span>${esc(c.name)}</span><small>${c.count || ''}</small></button>`).join('')}</div>`;
+          <div class="el-cats el-tiles">${cats.map(c => `<button type="button" class="el-cat el-tile" data-el-cat="${esc(c.id)}"><span class="el-tile-pv" data-el-pv="${esc(c.id)}"></span><span class="el-tile-name">${esc(c.name)}</span></button>`).join('')}</div>
+          ${strip('Yeni eklenenler', fresh)}`;
+        // Kategori kutularının önizlemesi sonradan dolar (paketler yüklenirken panel beklemez)
+        cats.forEach(c => { if (c.subs && c.subs[0]) itemsFor(c.subs[0], api).then(list => { const it = list[0]; const pv = $(`[data-el-pv="${CSS.escape(c.id)}"]`); if (it && pv) pv.innerHTML = `<img src="${it.svg ? svgUrl(previewSvg(it, el.color)) : esc(it.url)}" alt="" loading="lazy">`; }).catch(() => {}); });
       }
     } catch (err) { html = `<p class="small muted">${esc(err.message)}</p>`; }
     const host = $('#ed-el'); if (!host) return;
@@ -1689,8 +1713,7 @@ async function renderEditor(view, brand, id, models) {
       const sw = [...new Set([brand.colors.primary, ...(brand.colors.secondary || []), brand.colors.heading, '#ffffff', '#111111'].filter(c => /^#[0-9a-f]{6}$/i.test(c || '')))];
       box.innerHTML = `${head}
         <div class="row mb-2"><input class="input input-sm grow" id="ed-el-q" type="search" placeholder="Öğe ara (ör. kalp, ok, çerçeve, kahve)" value="${esc(el.q)}" aria-label="Öğe ara"></div>
-        <div class="el-colorbar mb-2"><button type="button" class="cp-trigger el-color-btn" data-el-cp title="Öğe rengi: renk kartelası" aria-label="Öğe rengi ${esc(String(el.color).toUpperCase())}"><span class="cp-ring"><span class="cp-trigger-sw" style="background:${esc(el.color)}"></span></span><span>Öğe rengi</span><b>${esc(String(el.color).toUpperCase())}</b></button></div>
-        <p class="xsmall muted mb-2">Seçtiğin renk tek renkli öğelere uygulanır. Öğeye tıkla ya da tuvale sürükle.</p>
+        <div class="el-colorbar mb-2"><button type="button" class="cp-trigger el-color-btn" data-el-cp title="Öğe rengi: seçtiğin renk tek renkli öğelere uygulanır. Öğeye tıkla ya da tuvale sürükle" aria-label="Öğe rengi ${esc(String(el.color).toUpperCase())}"><span class="cp-ring"><span class="cp-trigger-sw" style="background:${esc(el.color)}"></span></span><span>Öğe rengi</span><b>${esc(String(el.color).toUpperCase())}</b></button></div>
         <div id="ed-el"><p class="small muted">Yükleniyor…</p></div>
         <h4 class="ed-sub mt-3">Basit şekil</h4>
         <div class="ed-shapes"><button type="button" data-add="shape" title="Dikdörtgen"><span class="sh rect"></span></button><button type="button" data-add="shape" data-preset="rounded" title="Yuvarlak köşe"><span class="sh rounded"></span></button><button type="button" data-add="circle" title="Daire"><span class="sh circle"></span></button><button type="button" data-add="shape" data-preset="line" title="Çizgi"><span class="sh line"></span></button><button type="button" data-add="poly" data-preset="triangle" title="Üçgen"><span class="sh triangle"></span></button><button type="button" data-add="poly" data-preset="star" title="Yıldız"><span class="sh star"></span></button><button type="button" data-add="poly" data-preset="arrow" title="Ok"><span class="sh arrow"></span></button></div>
@@ -1778,7 +1801,15 @@ async function renderEditor(view, brand, id, models) {
     if (panel === 'aciklama') {
       box.innerHTML = `${head}<div class="field"><label for="pc-caption">Instagram açıklaması</label><textarea class="textarea" id="pc-caption" rows="8" maxlength="3000">${esc(data.caption || '')}</textarea></div>
         <div class="field mt-3"><label for="pc-tags">Hashtag'ler</label><input class="input" id="pc-tags" value="${esc((data.hashtags || []).join(' '))}" maxlength="400"></div>
+        <button type="button" class="btn btn-primary btn-sm w-full mt-3" id="pc-copy">${icon('copy')}Açıklamayı ve hashtag'leri kopyala</button>
         <div id="pc-review" class="mt-3"></div>`;
+      box.querySelector('#pc-copy').addEventListener('click', async () => {
+        const txt = [box.querySelector('#pc-caption').value.trim(), box.querySelector('#pc-tags').value.trim()].filter(Boolean).join('\n\n');
+        if (!txt) return toast('Kopyalanacak açıklama yok.', 'info');
+        try { await navigator.clipboard.writeText(txt); }
+        catch { const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } finally { ta.remove(); } }
+        toast('Açıklama ve hashtag\'ler kopyalandı; Instagram\'a yapıştırabilirsin.', 'success', 3000);
+      });
       reviewBox(box.querySelector('#pc-review'), brand, models, () => `${box.querySelector('#pc-caption').value}\n\n${box.querySelector('#pc-tags').value}`, 'caption',
         improved => { box.querySelector('#pc-caption').value = improved; data.caption = improved; markDirty(); });
     }
@@ -2262,17 +2293,21 @@ async function renderEditor(view, brand, id, models) {
   // görsel; hiç yoksa slayta eklenir (ör. logo). Şekil/QR: aynı türde ve yakın yerdeki katman.
   function applyAll() {
     const src = layer();
+    const ref = selSnap && selSnap.id === src.id ? selSnap : src;
     const near = (a, b) => Math.abs(a.x - b.x) < 60 && Math.abs(a.y - b.y) < 60;
     const STYLE = ['font', 'weight', 'size', 'color', 'align', 'w', 'x', 'y', 'opacity'];
     let changed = 0; let added = 0;
     data.slides.forEach((sl, i) => {
       if (i === current) return;
-      let match = null;
-      if (src.type === 'text') match = sl.layers.find(l => l.type === 'text' && l.role && l.role === src.role) || sl.layers.find(l => l.type === 'text' && near(l, src));
-      else if (src.type === 'image') match = sl.layers.find(l => l.type === 'image' && (l.src === src.src || (src.prevSrc && l.src === src.prevSrc) || (src.prevAssetId && l.assetId === src.prevAssetId) || (src.assetId && l.assetId === src.assetId))) || sl.layers.find(l => l.type === 'image' && near(l, src) && Math.abs(l.w - src.w) < 80);
-      else match = sl.layers.find(l => l.type === src.type && (l.shape || '') === (src.shape || '') && near(l, src));
+      let match = null; let twin = false;
+      // Önce birebir eş (seçildiği andaki hâliyle aynı olan) aranır: eşte yazının kendisi de güncellenir
+      if (ref !== src) { match = twinOf(sl, ref) || null; twin = Boolean(match); }
+      if (match) { /* eş bulundu */ }
+      else if (src.type === 'text') match = sl.layers.find(l => l.type === 'text' && l.role && l.role !== 'text' && l.role === src.role) || sl.layers.find(l => l.type === 'text' && near(l, ref));
+      else if (src.type === 'image') match = sl.layers.find(l => l.type === 'image' && (l.src === src.src || (src.prevSrc && l.src === src.prevSrc) || (src.prevAssetId && l.assetId === src.prevAssetId) || (src.assetId && l.assetId === src.assetId))) || sl.layers.find(l => l.type === 'image' && near(l, ref) && Math.abs(l.w - ref.w) < 80);
+      else match = sl.layers.find(l => l.type === src.type && (l.shape || '') === (ref.shape || '') && near(l, ref));
       if (match) {
-        if (src.type === 'text') STYLE.forEach(k => { if (src[k] !== undefined) match[k] = src[k]; });
+        if (src.type === 'text') { STYLE.forEach(k => { if (src[k] !== undefined) match[k] = src[k]; }); ['italic', 'underline', 'strike', 'upper', 'highlight', 'lineHeight', 'letterSpacing'].forEach(k => { if (src[k] !== undefined) match[k] = src[k]; else delete match[k]; }); if (twin) match.text = src.text; }
         else Object.assign(match, JSON.parse(JSON.stringify(Object.assign({}, src, { id: match.id }))));
         changed++;
       } else if (src.type !== 'text') {
@@ -2281,6 +2316,7 @@ async function renderEditor(view, brand, id, models) {
       }
     });
     if (!changed && !added) return toast('Öbür slaytlarda bu katmanın karşılığı bulunamadı.', 'info');
+    selSnap = JSON.parse(JSON.stringify(src));
     markDirty();
     redraw();
     toast(`${changed} slaytta güncellendi${added ? `, ${added} slayta eklendi` : ''}. Geri almak için Ctrl+Z.`, 'success', 4500);
@@ -2572,6 +2608,8 @@ async function renderEditor(view, brand, id, models) {
     quick();
   };
   // Gölge/çizgi açılınca renk seçicisi görünsün diye panel yeniden çizilir
+  // "Şablon ayarları" açıksa panel yeniden çizilince de açık kalır
+  view.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('ed-tplset')) view._tplSetOpen = e.target.open; }, true);
   view.onchange = e => { const pr = e.target.dataset.prop; if (pr || e.target.id === 'slide-bg') redraw({ keepProps: Boolean(pr) && !['shadow', 'strokeW'].includes(pr) }); };
 
   // Katmanlar paneli: ada çift tıklayınca yeniden adlandır
