@@ -2084,7 +2084,9 @@ body.editor-mode .radial-fab { display: none; }
 .el-tile-pv img { width: 62%; height: 62%; object-fit: contain; }
 .el-tile-name { line-height: 1.2; overflow-wrap: anywhere; }
 /* Düzenleyici paneli: kısa çip grupları sarılır (iki satırı geçmeyen gruplar), kapsam seçici paneli doldurur */
-.ed-panel .chips.chips-wrap { flex-wrap: wrap; overflow: visible; gap: 6px; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
+#stage.drop-on { outline: 3px dashed var(--primary, #4f46e5); outline-offset: 4px; }
+.ed-asset[draggable="true"] { cursor: grab; }
+.ed-panel .chips.chips-wrap: wrap; overflow: visible; gap: 6px; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
 .ed-panel .chips.chips-wrap .chip { height: 26px; min-height: 0; padding: 0 8px; font-size: 12px; }
 .ed-panel .seg.seg-fill { display: flex; width: 100%; }
 .ed-panel .seg.seg-fill button { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 12px; height: 30px; }

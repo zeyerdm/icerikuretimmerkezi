@@ -96,7 +96,7 @@ async function saveAsTemplateModal(brand, post, { currentTplId = null, beforeSav
 }
 
 export async function renderPosts(view, brand, sub) {
-  view.onclick = view.onchange = view.oninput = view.onkeydown = view.ondblclick = null;
+  view.onclick = view.onchange = view.oninput = view.onkeydown = view.ondblclick = view.ondragstart = view.ondragover = view.ondrop = null;
   const models = await aiModels();
   if (sub === 'izgara') return renderGrid(view, brand);
   if (sub === 'yeni') return renderDesignWizard(view, brand);
@@ -1531,7 +1531,7 @@ async function renderEditor(view, brand, id, models) {
   // ---- Sol panel içerikleri
   async function assets() { if (!assetCache) assetCache = (await api.assets(brand.id)).assets; return assetCache; }
   const assetGrid = (list, empty) => (list.length
-    ? `<div class="ed-asset-grid">${list.map(a => `<button type="button" class="ed-asset" data-add-asset="${esc(a.id)}" title="${esc(a.label || a.categoryLabel)}"><img src="${esc(a.thumbUrl || a.url)}" alt="${esc(a.label || '')}" loading="lazy"></button>`).join('')}</div>`
+    ? `<div class="ed-asset-grid">${list.map(a => `<button type="button" class="ed-asset" draggable="true" data-add-asset="${esc(a.id)}" title="${esc(a.label || a.categoryLabel)}"><img src="${esc(a.thumbUrl || a.url)}" alt="${esc(a.label || '')}" loading="lazy"></button>`).join('')}</div>`
     : `<p class="small muted">${empty}</p>`);
 
   // Öğeler paneli: kategori ağacı, Türkçe arama, son kullanılanlar, favoriler, popüler ve yeni öğeler
@@ -1894,6 +1894,7 @@ async function renderEditor(view, brand, id, models) {
     if (panel === 'ai') {
       const cmds = [['kisalt', 'Kısalt'], ['kanca', 'Güçlü kanca'], ['samimi', 'Samimi'], ['resmi', 'Resmi'], ['cta', "CTA'yı güçlendir"], ['sade', 'Sadeleştir'], ['yazim', 'Yazımı düzelt'], ['kontrol', 'Kontrol et']];
       box.innerHTML = `${head}
+        <button type="button" class="btn btn-primary w-full mb-3" data-brand-fill title="Logoyu yerine koyar, boş görsel alanlarını markanın görselleriyle doldurur, örnek metinleri marka için yeniden yazar (metinleri onayına sunar)">${icon('sparkle')}Markaya göre doldur</button>
         <h4 class="ed-sub">Hızlı düzen <span class="xsmall muted">· AI'sız</span></h4>
         <div class="chips chips-wrap mb-3">
           <button type="button" class="chip" data-quick="mascot-right">Maskot sağ alta</button><button type="button" class="chip" data-quick="mascot-left">Maskot sol alta</button>
@@ -2127,7 +2128,18 @@ async function renderEditor(view, brand, id, models) {
       };
     };
     // Öğeler panelinden sürükle-bırak
-    c.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('text/x-element')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+    c.addEventListener('dragover', e => { const ty = [...e.dataTransfer.types]; if (ty.includes('text/x-element') || ty.includes('text/x-asset') || ty.includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; c.classList.add('drop-on'); } });
+    c.addEventListener('dragleave', () => c.classList.remove('drop-on'));
+    // Kütüphaneden ya da bilgisayardan bırakılan görsel: altındaki görsel alanına oturur, boş yere bırakılırsa oraya eklenir
+    c.addEventListener('drop', async e => {
+      c.classList.remove('drop-on');
+      const aid = e.dataTransfer.getData('text/x-asset'); const files = e.dataTransfer.files;
+      if (!aid && !(files && files.length)) return;
+      e.preventDefault(); e.stopPropagation();
+      const at = { clientX: e.clientX, clientY: e.clientY };
+      if (aid) { const a = (await assets()).find(x => x.id === aid); if (a) dropAsset(a, at); return; }
+      const up = await dropFiles(files); if (up.length) { dropAsset(up[0], at); if (up.length > 1) toast(`İlk görsel tasarıma kondu; ${up.length - 1} görsel daha Yüklemeler'de.`, 'info', 4000); }
+    });
     c.addEventListener('drop', e => { const id = e.dataTransfer.getData('text/x-element'); const it = id && elMap.get(id); if (!it) return; e.preventDefault(); const p = point(e); const F = format(); addElement(it, { x: p.x * (F.w / c.width), y: p.y * (F.h / c.height) }); });
     // Sağ tık: tıklanan katman seçilir (çoklu seçimdeyse seçim korunur), bağlam menüsü açılır
     const openCtxAt = (cx, cy) => {
@@ -2646,6 +2658,84 @@ async function renderEditor(view, brand, id, models) {
     if (a.category === 'logo' && data.slides.length > 1) toast('Logoyu yerine koyduktan sonra sağ tıkla → "Bütün sayfalara aynı yere ekle" ile öbür sayfalara da aynı konumda eklenir.', 'info', 6000);
     addLayer({ id: uid(), type: 'image', src: a.url, assetId: a.id, ...(a.category === 'mascot' ? { role: 'mascot' } : a.category === 'logo' ? { role: 'logo' } : {}), x: Math.round(F.w / 2 - s / 2), y: Math.round(F.h / 2 - s / 2), w: s, h: s });
   };
+  // Bırakılan görsel: altında görsel alanı (yer tutucu) ya da görsel varsa onun yerine geçer ve kutunun biçimini alır
+  // (daire, kemer, oran); boş yere bırakılırsa kendi oranıyla oraya eklenir
+  async function dropAsset(a, e) {
+    const c = $('#stage'); const r = c.getBoundingClientRect(); const F = format(); const t = tileInfo();
+    const x = (e.clientX - r.left) / r.width * (t ? t.w : F.w) + (t ? t.col * t.w : 0);
+    const y = (e.clientY - r.top) / r.height * (t ? t.h : F.h) + (t ? t.row * t.h : 0);
+    const sl = slide();
+    const hit = [...sl.layers].reverse().find(l => !l.hidden && !l.locked && (l.type === 'image' || (l.type === 'shape' && phOf(l))) && x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + (l.h || 0));
+    if (hit && hit.type === 'shape') { const img = fillPh(sl, phOf(hit), a); setSelected(img.id); markDirty(); drawList(); return redraw(); }
+    if (hit) { Object.assign(hit, { src: a.url, assetId: a.id }, hit.role === 'logo' || hit.role === 'mascot' ? {} : { fit: 'cover' }); setSelected(hit.id); markDirty(); drawList(); return redraw(); }
+    const im = new Image(); im.src = a.url; await im.decode().catch(() => {});
+    const bw = t ? t.w : F.w; const bh = t ? t.h : F.h; const nw = im.naturalWidth || bw * 0.5; const nh = im.naturalHeight || bh * 0.5;
+    const k = Math.min(1, (bw * 0.5) / nw, (bh * 0.5) / nh); const w = Math.round(nw * k); const h = Math.round(nh * k);
+    addLayer({ id: uid(), type: 'image', src: a.url, assetId: a.id, ...(a.category === 'logo' ? { role: 'logo' } : a.category === 'mascot' ? { role: 'mascot' } : {}), x: Math.round(x - w / 2), y: Math.round(y - h / 2), w, h });
+    drawList();
+  }
+  // Bilgisayardan bırakılan görsel dosyaları markanın kütüphanesine yüklenir
+  async function dropFiles(files) {
+    const imgs = [...files].filter(f => /^image\/(png|jpeg|webp|gif)$/.test(f.type));
+    if (!imgs.length) { toast('Yalnızca görsel dosyaları bırakılabilir (PNG, JPG, WebP, GIF).', 'info'); return []; }
+    toast(imgs.length > 1 ? `${imgs.length} görsel yükleniyor…` : 'Görsel yükleniyor…', 'info', 1500);
+    const out = [];
+    for (const f of imgs) { try { out.push((await api.uploadAsset(brand.id, f, 'brand_image', f.name.replace(/\.[^.]+$/, '').slice(0, 80))).asset); } catch (err) { toast(`${f.name}: ${err.message}`, 'error'); } }
+    assetCache = null; if (panel === 'yuklemeler') drawPanelBody();
+    return out;
+  }
+  view.ondragstart = e => { const b = e.target.closest && e.target.closest('[data-add-asset]'); if (b) { e.dataTransfer.setData('text/x-asset', b.dataset.addAsset); e.dataTransfer.effectAllowed = 'copy'; } };
+  // Tuvalin dışına (panele ya da sayfaya) bırakılan dosyalar Yüklemeler'e gider; tarayıcı dosyayı açıp sayfadan çıkmaz
+  view.ondragover = e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } };
+  view.ondrop = async e => {
+    if (![...e.dataTransfer.types].includes('Files')) return;
+    e.preventDefault();
+    const up = await dropFiles(e.dataTransfer.files);
+    if (up.length) { if (panel !== 'yuklemeler') openPanel('yuklemeler'); toast(`${up.length} görsel Yüklemeler'e eklendi; tuvale sürükleyebilirsin.`, 'success', 3500); }
+  };
+
+  // Markaya göre doldur: logo marka etiketinin yerine gelir, boş görsel alanları markanın görselleriyle dolar,
+  // AI bağlıysa örnek metinler marka için yeniden yazılır (öneri olarak; onaylanınca uygulanır)
+  async function brandFill(btn) {
+    const list = await assets();
+    const nrm = s => String(s || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim();
+    const F = format(); const logo = list.find(a => a.category === 'logo');
+    let nLogo = 0; let nImg = 0;
+    if (logo) {
+      const im = new Image(); im.src = logo.url; await im.decode().catch(() => {});
+      const ar = (im.naturalWidth || 1) / (im.naturalHeight || 1);
+      for (const sl of data.slides) {
+        if (sl.layers.some(l => l.type === 'image' && (l.role === 'logo' || l.assetId === logo.id))) continue;
+        const tags = sl.layers.filter(l => l.type === 'text' && nrm(l.text) === nrm(brand.name) && (l.size || 40) <= 48);
+        for (const tl of tags) {
+          const h = Math.round(Math.max(64, (tl.size || 26) * 2.6)); const w = Math.round(h * ar);
+          const x = tl.align === 'right' ? tl.x + tl.w - w : tl.align === 'center' ? tl.x + (tl.w - w) / 2 : tl.x;
+          sl.layers.splice(sl.layers.indexOf(tl), 1, { id: uid(), type: 'image', role: 'logo', src: logo.url, assetId: logo.id, x: Math.round(x), y: Math.round(tl.y + (tl.size || 26) * 0.6 - h / 2), w, h });
+          nLogo++;
+        }
+        if (!tags.length && !F.cols) { const h = Math.round(F.h * 0.06); sl.layers.push({ id: uid(), type: 'image', role: 'logo', src: logo.url, assetId: logo.id, x: Math.round(F.w * 0.06), y: Math.round(F.h * 0.045), w: Math.round(h * ar), h }); nLogo++; }
+      }
+    }
+    const pool = [...list.filter(a => a.category === 'brand_image' && (a.tags || []).includes('stok')), ...list.filter(a => a.category === 'product')];
+    if (pool.length) photoPhs().forEach((ph, i) => { fillPh(ph.sl, ph, pool[i % pool.length]); nImg++; });
+    const emptyPh = pool.length ? 0 : photoPhs().length;
+    if (nLogo || nImg) { setSelected(null); markDirty(); drawList(); redraw(); }
+    let nText = 0;
+    if (aiReady) {
+      const texts = aiTexts('all', 'serbest');
+      if (texts.length) {
+        try {
+          const instruction = `Bu tasarımdaki örnek metinleri ${brand.name} markası için paylaşıma hazır hale getir: markanın alanına${brand.sector ? ' (' + brand.sector + ')' : ''}, ürün ve hizmetlerine, hedef kitlesine ve diline uygun yaz. Her metnin uzunluğunu ve satır yapısını yaklaşık koru; sayfa numarası gibi kısa etiketlere dokunma.`.slice(0, 400);
+          const r = await busy(btn, () => api.postAiEdit(brand.id, { command: 'serbest', instruction, texts, topic: [brand.name, brand.sector].filter(Boolean).join(' — '), kind: post.kind, modelRef: ($('#pw-model') || {}).value || null }));
+          if (r.changes.length) { aiPending = r.changes; nText = r.changes.length; drawAiResult('Marka için önerilen metinler; beğendiklerini işaretleyip uygula.'); const host = $('#ai-result'); if (host) host.scrollIntoView({ block: 'nearest' }); }
+        } catch (err) { toast(err.message, 'error'); }
+      }
+    }
+    const parts = [nLogo ? `logo ${nLogo} yere kondu` : '', nImg ? `${nImg} görsel alanı doldu` : '', nText ? `${nText} metin önerisi aşağıda` : ''].filter(Boolean);
+    const notes = [!logo ? 'Markada logo yok (Kütüphane → Logo).' : '', emptyPh ? `${emptyPh} görsel alanı boş kaldı; Stok'tan ya da Yüklemeler'den sürükle.` : '', !aiReady ? 'Metinler için AI bağlı değil.' : ''].filter(Boolean);
+    toast((parts.length ? 'Markaya göre dolduruldu: ' + parts.join(', ') + '. ' : 'Doldurulacak bir şey bulunamadı. ') + notes.join(' '), parts.length ? 'success' : 'info', 7000);
+  }
+
   // Yerleşim imzası: yazıların içeriği dışındaki her şey (konum, boyut, renk, görsel, zemin). Şablondan üretilen bir
   // tasarımda bu değiştiyse Kaydet'te "ana şablona da işlensin mi" diye sorulur; yalnız metin değiştiyse sorulmaz.
   const shapeSig = () => JSON.stringify(data.slides.map(s => [s.bg, s.bgImage || null, s.layers.map(l => Object.assign({}, l, { id: '' }, l.type === 'text' ? { text: '' } : {}))]));
@@ -3024,6 +3114,7 @@ async function renderEditor(view, brand, id, models) {
     }
     const qk = t.closest('[data-quick]'); if (qk) { quickCmd(qk.dataset.quick); return; }
     const asc = t.closest('[data-ai-scope]'); if (asc) { aiScope = asc.dataset.aiScope; view.querySelectorAll('[data-ai-scope]').forEach(b => b.classList.toggle('active', b === asc)); return; }
+    const bfl = t.closest('[data-brand-fill]'); if (bfl) { await brandFill(bfl); return; }
     const acm = t.closest('[data-ai-cmd]'); if (acm) { await runAi(acm.dataset.aiCmd, acm); return; }
     const ash = t.closest('[data-ai-short]'); if (ash) { const iss = (($('#ed-panel-body') || {})._issues || [])[Number(ash.dataset.aiShort)]; if (iss) await runAi('kisalt', ash, iss.layer); return; }
     if (t.closest('[data-ai-apply]')) { const picks = [...view.querySelectorAll('[data-ai-pick]')].filter(x => x.checked).map(x => aiPending[Number(x.dataset.aiPick)]); applyAi(picks); aiPending = null; $('#ai-result').innerHTML = ''; toast(`${picks.length} metin güncellendi. Geri almak için Ctrl+Z.`, 'success'); return; }
