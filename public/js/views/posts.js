@@ -1301,6 +1301,39 @@ async function renderEditor(view, brand, id, models) {
   }
 
   let replaceTarget = null;
+  // Yer tutucunun yerine görsel koyar (aynı kutu, aynı köşe); etiketi ve simgesi kalkar
+  const fillPh = (sl, ph, a) => {
+    const s = ph.shape;
+    const img = Object.assign({ id: uid(), type: 'image', src: a.url, assetId: a.id, x: s.x, y: s.y, w: s.w, h: s.h, fit: 'cover' }, s.shape === 'circle' ? { circle: true } : { radius: s.radius || 0 }, a.category === 'mascot' ? { role: 'mascot' } : {});
+    sl.layers.splice(sl.layers.indexOf(s), 1, img);
+    sl.layers = sl.layers.filter(x => x !== ph.label && x.id !== s.id + 'i');
+    return img;
+  };
+  // Tasarımdaki bütün fotoğraf yer tutucuları ("Görsel alanı")
+  const photoPhs = () => data.slides.flatMap(sl => sl.layers.filter(l => l.type === 'shape').map(l => { const label = sl.layers.find(x => x.id === l.id + 't' && x.type === 'text' && x.text === 'Görsel alanı'); return label ? { sl, shape: l, label } : null; }).filter(Boolean));
+  // Stoktan doldur: konuya göre aranır, her alana oranı en uygun fotoğraf konur (fotoğraflar markanın kütüphanesine iner)
+  function fillFromStock() {
+    const list = photoPhs();
+    if (!list.length) return toast('Bu tasarımda doldurulacak görsel alanı yok.', 'info');
+    openModal({ title: 'Görsel alanlarını stok fotoğrafla doldur', submitLabel: `${list.length} alanı doldur`,
+      body: `<p class="small muted mb-3">Yazdığın konuda Pexels / Pixabay'de aranır; ${list.length} fotoğraf markanın kütüphanesine iner ve alanlara yerleşir. Beğenmediğini seçip "Değiştir" ile değiştirebilirsin.</p><div class="field"><label for="fs-q">Ne fotoğrafı?</label><input class="input" id="fs-q" name="q" required maxlength="100" value="${esc(brand.sector || '')}" placeholder="Ör. zeytin, kahve, ofis, doğa"></div>`,
+      onSubmit: async fd => {
+        const st = await api.stockStatus();
+        if (!st.providers.some(p => p.connected)) throw new Error('Önce Ayarlar → Stok fotoğraf bağlantıları bölümünden Pexels ya da Pixabay anahtarını gir.');
+        const r = await api.stockPhotos(String(fd.get('q')).trim());
+        if (!r.items.length) throw new Error('Bu konuda fotoğraf bulunamadı; başka bir kelime dene.');
+        const pool = r.items.slice(0, Math.max(12, list.length * 2)); const used = new Set(); let n = 0;
+        for (const ph of list) {
+          const want = ph.shape.w / ph.shape.h;
+          const cand = pool.filter(it => !used.has(it.provider + it.id)).sort((x, y) => Math.abs(Math.log((x.w / x.h) / want)) - Math.abs(Math.log((y.w / y.h) / want)))[0];
+          if (!cand) break;
+          used.add(cand.provider + cand.id);
+          try { const { asset } = await api.stockImportPhoto(brand.id, cand.provider, cand.id); fillPh(ph.sl, ph, asset); n++; } catch (err) { if (!n) throw err; break; }
+        }
+        assetCache = null; setSelected(null); markDirty(); drawList(); redraw();
+        toast(n === list.length ? `${n} görsel alanı dolduruldu. Geri almak için Ctrl+Z.` : `${n} / ${list.length} alan dolduruldu; kalanlar için farklı bir kelimeyle yeniden dene.`, 'success', 4000);
+      } });
+  }
   // Şablondaki yer tutucu: gri kutu ve üstündeki "… alanı" etiketi (etiketin kimliği kutununki + 't')
   const phOf = l => {
     if (!l) return null; const ls = slide().layers;
@@ -1317,7 +1350,7 @@ async function renderEditor(view, brand, id, models) {
     if (!l && !many) {
       const sl = slide(); const g = sl.bgGradient;
       bar.hidden = false;
-      bar.innerHTML = `<span class="cb-label">Sayfa ${current + 1}</span><button type="button" class="cb-btn cb-color" data-cp-bg title="Zemin rengini değiştir" aria-label="Zemin rengi"><span class="cp-ring"><span class="cp-trigger-sw" style="background:${g ? gradCss(g) : esc(sl.bg || '#ffffff')}"></span></span><span>Zemin rengi</span><span class="sr-only">${g ? 'Gradyan' : esc(String(sl.bg || '').toUpperCase())}</span></button>${b('bg-panel', 'image', 'Görsel / gradyan', 'title="Zemin panelini aç: görsel, gradyan, hazır zeminler"')}`;
+      bar.innerHTML = `<span class="cb-label">Sayfa ${current + 1}</span><button type="button" class="cb-btn cb-color" data-cp-bg title="Zemin rengini değiştir" aria-label="Zemin rengi"><span class="cp-ring"><span class="cp-trigger-sw" style="background:${g ? gradCss(g) : esc(sl.bg || '#ffffff')}"></span></span><span>Zemin rengi</span><span class="sr-only">${g ? 'Gradyan' : esc(String(sl.bg || '').toUpperCase())}</span></button>${photoPhs().length ? b('ph-stock', 'search', `Görselleri doldur (${photoPhs().length})`, 'data-cb-apply title="Görsel alanlarını stok fotoğrafla doldur"') : ''}${b('bg-panel', 'image', 'Görsel / gradyan', 'title="Zemin panelini aç: görsel, gradyan, hazır zeminler"')}`;
       return;
     }
     const sep = '<span class="cb-sep" aria-hidden="true"></span>';
@@ -1325,7 +1358,7 @@ async function renderEditor(view, brand, id, models) {
     const alignLabel = l && l.align === 'center' ? 'Orta' : l && l.align === 'right' ? 'Sağ' : 'Sol';
     bar.hidden = false;
     bar.innerHTML = many ? [b('arrange', 'layers', 'Konumlandır'), b('group', 'group', 'Grupla'), sep, b('dup', 'copy', 'Çoğalt'), b('del', 'trash', 'Sil', 'class="cb-btn cb-danger"')].join('')
-      : [phOf(l) ? b('ph-fill', 'image', 'Görsel ekle', 'data-cb-apply title="Bu alana kendi görselini koy"') + sep : '',
+      : [phOf(l) ? b('ph-fill', 'image', 'Görsel ekle', 'data-cb-apply title="Bu alana kendi görselini koy"') + b('ph-stock', 'search', 'Stoktan doldur', 'title="Bütün görsel alanlarını stok fotoğrafla doldur"') + sep : '',
         twinChanged(l) ? b('apply-all', 'grid', 'Diğer sayfalara da uygula', 'data-cb-apply title="Bu öğe öbür sayfalarda da var: yaptığın değişiklik hepsine işlenir"') + sep : '',
         aiReady && l.type === 'text' ? b('ai', 'sparkle', "AI'ya sor") : '',
         l.type === 'text' ? b('edit', 'edit', 'Metni yaz') : b('edit', 'edit', 'Düzenle'),
@@ -1355,6 +1388,7 @@ async function renderEditor(view, brand, id, models) {
     if (k === 'size+' && l && l.type === 'text') { l.size = Math.min(300, Math.round(l.size + 4)); markDirty(false, `${l.id}:size`); return redraw({ keepProps: false }); }
     if (k === 'bold' && l && l.type === 'text') { l.weight = (l.weight || 700) >= 700 ? 400 : 800; markDirty(); return redraw({ keepProps: false }); }
     if (k === 'bg-panel') return openPanel('zemin');
+    if (k === 'ph-stock') return fillFromStock();
     if (k === 'ph-fill' && l) { replaceTarget = l.id; if (panel !== 'yuklemeler') openPanel('yuklemeler'); return toast('Yüklemelerden bir görsele tıkla; bu alana yerleşir.', 'info', 3500); }
     if (k === 'apply-all' && l) return applyAll();
     if (['italic', 'underline', 'strike'].includes(k) && l && l.type === 'text') { if (l[k]) delete l[k]; else l[k] = true; markDirty(); return redraw({ keepProps: false }); }
@@ -2579,13 +2613,7 @@ async function renderEditor(view, brand, id, models) {
     replaceTarget = null;
     if (rep && rep.type === 'image') { rep.src = a.url; rep.assetId = a.id; markDirty(); return redraw(); }
     const ph = phOf(rep || layer());
-    if (ph) {
-      const s = ph.shape; const sl = slide();
-      const img = Object.assign({ id: uid(), type: 'image', src: a.url, assetId: a.id, x: s.x, y: s.y, w: s.w, h: s.h, fit: 'cover' }, s.shape === 'circle' ? { circle: true } : { radius: s.radius || 0 }, a.category === 'mascot' ? { role: 'mascot' } : {});
-      sl.layers.splice(sl.layers.indexOf(s), 1, img);
-      sl.layers = sl.layers.filter(x => x !== ph.label && x.id !== s.id + 'i');
-      setSelected(img.id); markDirty(); drawList(); return redraw();
-    }
+    if (ph) { const img = fillPh(slide(), ph, a); setSelected(img.id); markDirty(); drawList(); return redraw(); }
     if (a.category === 'mascot') return placeMascot(a);
     const F = format(); const small = a.category === 'logo' || a.category === 'sticker'; const s = small ? 240 : 480;
     if (a.category === 'logo' && data.slides.length > 1) toast('Logoyu yerine koyduktan sonra sağ tıkla → "Bütün sayfalara aynı yere ekle" ile öbür sayfalara da aynı konumda eklenir.', 'info', 6000);

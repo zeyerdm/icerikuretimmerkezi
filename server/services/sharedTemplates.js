@@ -29,9 +29,28 @@ function readableOn(hex) {
 }
 
 // Hedef markada rolün rengi (yoksa makul yedek)
+const lumOf = hex => { const n = parseInt(String(hex).slice(1), 16); const [r, g, bb] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * bb; };
+const satOf = hex => { const n = parseInt(String(hex).slice(1), 16); const v = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; const mx = Math.max(...v); const mn = Math.min(...v); return mx ? (mx - mn) / mx : 0; };
+// Karşıtlık rolleri (seri şablonları): zemin markanın en koyu rengi, vurgu o zeminde en iyi okunan canlı renk, açık zemin en açık renk.
+// Markada uygun renk yoksa şablonun kendi rengi kalır (açık zemine açık renk gelmez).
+function contrastRole(b, k, fallback) {
+  const c = b.colors || {};
+  const main = [c.primary, ...(c.secondary || [])].filter(h => HEX.test(h || ''));
+  const all = [...main, c.heading, c.body, ...(c.backgrounds || [])].filter(h => HEX.test(h || ''));
+  if (!all.length) return fallback;
+  const dark = [...all].sort((x, y) => lumOf(x) - lumOf(y))[0];
+  const darkOk = lumOf(dark) <= 0.2;
+  if (k === 'dark') return darkOk ? dark : fallback;
+  if (k === 'light') { const l = [...all].sort((x, y) => lumOf(y) - lumOf(x))[0]; return lumOf(l) >= 0.75 ? l : fallback; }
+  const base = darkOk ? dark : fallback;
+  const ratio = h => (Math.max(lumOf(h), lumOf(base)) + 0.05) / (Math.min(lumOf(h), lumOf(base)) + 0.05);
+  const ok = main.filter(h => norm(h) !== norm(base) && ratio(h) >= 3 && satOf(h) >= 0.2).sort((x, y) => satOf(y) - satOf(x))[0];
+  return ok || fallback;
+}
 function roleColor(b, role, fallback) {
   const c = b.colors || {};
   const [k, i] = String(role).split(':');
+  if (k === 'dark' || k === 'accent' || k === 'light') return contrastRole(b, k, fallback);
   const pick = k === 'primary' ? c.primary : k === 'secondary' ? (c.secondary || [])[Number(i)] || (c.secondary || [])[0] || c.primary
     : k === 'bg' ? (c.backgrounds || [])[Number(i)] || (c.backgrounds || [])[0] : k === 'heading' ? c.heading : k === 'body' ? c.body : null;
   return HEX.test(pick || '') ? pick : fallback;
