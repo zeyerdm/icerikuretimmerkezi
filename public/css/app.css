@@ -851,6 +851,10 @@ body.editor-mode .view { max-width: none; padding: 0; margin: 0; }
 .ed-shapes button { aspect-ratio: 1; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2, #f7f7fb); display: grid; place-items: center; cursor: pointer; }
 .ed-shapes .sh { display: block; background: var(--brand); width: 34px; height: 34px; }
 .ed-shapes .sh.rounded { border-radius: 10px; }
+.ed-frames { grid-template-columns: repeat(5, 1fr); }
+.ed-frames .sh { background: linear-gradient(135deg, #eef0f3, #c9ced6); outline: 2px dashed #9aa1ad; outline-offset: -2px; width: 30px; height: 30px; }
+.ed-frames .sh.fr-p { width: 24px; height: 32px; border-radius: 6px; }
+.ed-frames .sh.fr-w { width: 34px; height: 20px; border-radius: 6px; }
 .ed-shapes .sh.circle { border-radius: 50%; }
 .ed-shapes .sh.line { height: 5px; border-radius: 3px; }
 .ed-shapes .sh.triangle { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
@@ -2089,6 +2093,8 @@ body.editor-mode .radial-fab { display: none; }
 .ss-wrap canvas { cursor: crosshair; }
 .ss-wrap [hidden] { display: none; }
 .ss-sel { position: absolute; outline: 2px solid #fff; box-shadow: 0 0 0 9999px rgba(0,0,0,.5); pointer-events: none; }
+.ai-more { border-top: 1px solid var(--line); padding-top: 10px; }
+.ai-more > summary { cursor: pointer; font-weight: 700; font-size: 13px; padding: 4px 0 10px; }
 .sf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .sf-chips .chip { height: 30px; }
 .sf-row { display: flex; gap: 8px; align-items: center; }

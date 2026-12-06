@@ -1412,7 +1412,7 @@ async function renderEditor(view, brand, id, models) {
   }
   function ctxBarAction(k, btn) {
     const l = layer();
-    if (k === 'ai') { aiScope = 'sel'; if (panel !== 'ai') openPanel('ai'); return; }
+    if (k === 'ai') { aiScope = 'sel'; view._aiMore = true; if (panel !== 'ai') openPanel('ai'); else { const dm = $('#ai-more'); if (dm) dm.open = true; } return; }
     if (k === 'edit') {
       if (l && l.type === 'text' && !l.locked) return startInlineEdit(l);
       const t = $('#lp-text'); if (t) { t.focus(); t.select(); } else { const p = $('#layer-panel'); if (p) p.scrollIntoView({ block: 'nearest' }); }
@@ -1836,6 +1836,8 @@ async function renderEditor(view, brand, id, models) {
         <div class="row mb-2"><input class="input input-sm grow" id="ed-el-q" type="search" placeholder="Öğe ara (ör. kalp, ok, çerçeve, kahve)" value="${esc(el.q)}" aria-label="Öğe ara"></div>
         <div class="el-colorbar mb-2"><button type="button" class="cp-trigger el-color-btn" data-el-cp title="Öğe rengi: seçtiğin renk tek renkli öğelere uygulanır. Öğeye tıkla ya da tuvale sürükle" aria-label="Öğe rengi ${esc(String(el.color).toUpperCase())}"><span class="cp-ring"><span class="cp-trigger-sw" style="background:${esc(el.color)}"></span></span><span>Öğe rengi</span><b>${esc(String(el.color).toUpperCase())}</b></button></div>
         <div id="ed-el"><p class="small muted">Yükleniyor…</p></div>
+        <h4 class="ed-sub mt-3" title="Çerçeveyi ekle, sonra Yüklemeler'den bir görseli içine sürükle: görsel çerçevenin biçimini alır">Çerçeve <span class="xsmall muted">· içine görsel sürükle</span></h4>
+        <div class="ed-shapes ed-frames mb-3"><button type="button" data-add="frame" data-preset="circle" title="Daire çerçeve"><span class="sh circle"></span></button><button type="button" data-add="frame" data-preset="square" title="Kare çerçeve"><span class="sh"></span></button><button type="button" data-add="frame" data-preset="rounded" title="Yuvarlak köşeli çerçeve"><span class="sh rounded"></span></button><button type="button" data-add="frame" data-preset="portrait" title="Dikey çerçeve"><span class="sh rounded fr-p"></span></button><button type="button" data-add="frame" data-preset="wide" title="Yatay çerçeve"><span class="sh rounded fr-w"></span></button></div>
         <h4 class="ed-sub mt-3">Basit şekil</h4>
         <div class="ed-shapes"><button type="button" data-add="shape" title="Dikdörtgen"><span class="sh rect"></span></button><button type="button" data-add="shape" data-preset="rounded" title="Yuvarlak köşe"><span class="sh rounded"></span></button><button type="button" data-add="circle" title="Daire"><span class="sh circle"></span></button><button type="button" data-add="shape" data-preset="line" title="Çizgi"><span class="sh line"></span></button><button type="button" data-add="poly" data-preset="triangle" title="Üçgen"><span class="sh triangle"></span></button><button type="button" data-add="poly" data-preset="star" title="Yıldız"><span class="sh star"></span></button><button type="button" data-add="poly" data-preset="arrow" title="Ok"><span class="sh arrow"></span></button></div>
         <h4 class="ed-sub">QR kod</h4>
@@ -1901,8 +1903,13 @@ async function renderEditor(view, brand, id, models) {
     if (panel === 'ai') {
       const cmds = [['kisalt', 'Kısalt'], ['kanca', 'Güçlü kanca'], ['samimi', 'Samimi'], ['resmi', 'Resmi'], ['cta', "CTA'yı güçlendir"], ['sade', 'Sadeleştir'], ['yazim', 'Yazımı düzelt'], ['kontrol', 'Kontrol et']];
       box.innerHTML = `${head}
+        <h4 class="ed-sub">Marka bilgileriyle doldur</h4>
         <input class="input mb-2" id="bf-topic" maxlength="200" aria-label="Bu post ne hakkında?" placeholder="Bu post ne hakkında? (ör. içtihat arama modülü)" value="${esc(view._fillTopic || '')}">
         <button type="button" class="btn btn-primary w-full mb-3" data-brand-fill title="Logoyu yerine koyar, boş görsel alanlarını markanın görselleriyle doldurur, örnek metinleri marka için yeniden yazar (metinleri onayına sunar)">${icon('sparkle')}Markaya göre doldur</button>
+        ${aiReady ? `<h4 class="ed-sub" title="Kendi yazdığın metni yapıştır; başlık, açıklama, madde ve düğme kutularına dağıtılır. Yeni bilgi eklenmez.">Kendi metnini yerleştir</h4>
+        <textarea class="textarea mb-2" id="bf-own" rows="4" maxlength="6000" aria-label="Hazır metnin" placeholder="Hazır metnini buraya yapıştır; ilgili kutulara yerleştirilir.">${esc(view._ownText || '')}</textarea>
+        <button type="button" class="btn w-full mb-3" data-own-fill>${icon('edit')}Metni yerleştir</button>` : ''}
+        <details class="ai-more" id="ai-more" ${view._aiMore ? 'open' : ''}><summary>Diğer araçlar <span class="xsmall muted">· hızlı düzen, metni düzenle, yeniden yaz</span></summary>
         <h4 class="ed-sub">Hızlı düzen <span class="xsmall muted">· AI'sız</span></h4>
         <div class="chips chips-wrap mb-3">
           <button type="button" class="chip" data-quick="mascot-right">Maskot sağ alta</button><button type="button" class="chip" data-quick="mascot-left">Maskot sol alta</button>
@@ -1916,7 +1923,8 @@ async function renderEditor(view, brand, id, models) {
         <div id="ai-result" class="mt-3"></div>
         <h4 class="ed-sub mt-3" title="Bütün slayt metinleri seçtiğin modelle yeniden yazılır ya da daha ayrıntılı metinlerle zenginleştirilir; şablonlu tasarımda yerleşim korunur.">Bütün metinler</h4>
         <div class="row"><button type="button" class="btn btn-primary" data-enrich>${icon('sparkle')}Zenginleştir</button><button type="button" class="btn" data-rewrite>${icon('refresh')}Metni yeniden yaz</button></div>`
-        : '<div class="notice"><div>AI bağlı değil. Hızlı düzen komutları AI olmadan çalışır.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>'}`;
+        : '<div class="notice"><div>AI bağlı değil. Hızlı düzen komutları AI olmadan çalışır.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>'}</details>`;
+      { const dm = $('#ai-more'); if (dm) dm.addEventListener('toggle', () => { view._aiMore = dm.open; }); const ow = $('#bf-own'); if (ow) ow.addEventListener('input', () => { view._ownText = ow.value; }); const tp = $('#bf-topic'); if (tp) tp.addEventListener('input', () => { view._fillTopic = tp.value.trim(); }); }
       return;
     }
     if (panel === 'aciklama') {
@@ -2721,8 +2729,8 @@ async function renderEditor(view, brand, id, models) {
     const x = (e.clientX - r.left) / r.width * (t ? t.w : F.w) + (t ? t.col * t.w : 0);
     const y = (e.clientY - r.top) / r.height * (t ? t.h : F.h) + (t ? t.row * t.h : 0);
     const sl = slide();
-    const hit = [...sl.layers].reverse().find(l => !l.hidden && !l.locked && (l.type === 'image' || (l.type === 'shape' && phOf(l))) && x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + (l.h || 0));
-    if (hit && hit.type === 'shape') { const img = fillPh(sl, phOf(hit), a); setSelected(img.id); markDirty(); drawList(); return redraw(); }
+    const hit = [...sl.layers].reverse().find(l => !l.hidden && !l.locked && (l.type === 'image' || (l.type === 'shape' && (phOf(l) || l.shape === 'circle'))) && x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + (l.h || 0));
+    if (hit && hit.type === 'shape') { const img = fillPh(sl, phOf(hit) || { shape: hit, label: null }, a); setSelected(img.id); markDirty(); drawList(); return redraw(); }
     if (hit) { Object.assign(hit, { src: a.url, assetId: a.id }, hit.role === 'logo' || hit.role === 'mascot' ? {} : { fit: 'cover' }); setSelected(hit.id); markDirty(); drawList(); return redraw(); }
     const im = new Image(); im.src = a.url; await im.decode().catch(() => {});
     const bw = t ? t.w : F.w; const bh = t ? t.h : F.h; const nw = im.naturalWidth || bw * 0.5; const nh = im.naturalHeight || bh * 0.5;
@@ -2985,6 +2993,16 @@ async function renderEditor(view, brand, id, models) {
     if (add) {
       const F = format();
       const pr = add.dataset.preset;
+      // Çerçeve: boş görsel alanı (şablonlardaki "Görsel alanı" ile aynı); içine sürüklenen görsel biçimini alır
+      if (add.dataset.add === 'frame') {
+        const ti = tileInfo(); const aw = ti ? ti.w : F.w; const ah = ti ? ti.h : F.h; const ox = ti ? ti.col * ti.w : 0; const oy = ti ? ti.row * ti.h : 0;
+        const [w, h, radius] = pr === 'portrait' ? [432, 540, 28] : pr === 'wide' ? [640, 360, 24] : pr === 'rounded' ? [480, 480, 48] : [480, 480, 0];
+        const sid = uid();
+        const shape = { id: sid, type: 'shape', shape: pr === 'circle' ? 'circle' : 'rect', x: Math.round(ox + (aw - w) / 2), y: Math.round(oy + (ah - h) / 2), w, h, color: '#e5e7eb', radius, gradient: { type: 'linear', angle: 135, stops: [{ c: '#eef0f3', p: 0 }, { c: '#d5d9df', p: 100 }] } };
+        const label = { id: sid + 't', type: 'text', role: 'text', text: 'Görsel alanı', x: shape.x, y: Math.round(shape.y + h / 2 - 16), w, size: 28, color: '#6b7280', font: 'Inter', weight: 600, align: 'center' };
+        slide().layers.push(shape, label); setSelected(sid); markDirty(); drawList(); redraw();
+        return toast('Çerçeve eklendi. Yüklemelerden bir görseli içine sürükle.', 'info', 3500);
+      }
       if (add.dataset.add === 'text') {
         const spec = pr === 'title' ? { text: 'Başlık', size: 96, weight: 800, font: brand.fonts.heading } : pr === 'sub' ? { text: 'Alt başlık', size: 56, weight: 700, font: brand.fonts.heading } : { text: 'Yeni metin', size: 40, weight: 500, font: brand.fonts.body };
         return addLayer(Object.assign({ id: uid(), type: 'text', role: pr === 'title' ? 'title' : pr === 'body' ? 'body' : 'text', x: 90, y: Math.round(F.h / 2), w: 800, color: brand.colors.heading || '#1b1f3b', align: 'left' }, spec, { font: spec.font || 'Poppins' }));
@@ -3172,6 +3190,19 @@ async function renderEditor(view, brand, id, models) {
     }
     const qk = t.closest('[data-quick]'); if (qk) { quickCmd(qk.dataset.quick); return; }
     const asc = t.closest('[data-ai-scope]'); if (asc) { aiScope = asc.dataset.aiScope; view.querySelectorAll('[data-ai-scope]').forEach(b => b.classList.toggle('active', b === asc)); return; }
+    const ofl = t.closest('[data-own-fill]');
+    if (ofl) {
+      const own = (($('#bf-own') || {}).value || '').trim(); view._ownText = own;
+      if (own.length < 10) return toast('Önce yerleştirilecek metni kutuya yapıştır.', 'info');
+      const texts = aiTexts('all', 'serbest');
+      if (!texts.length) return toast('Bu tasarımda doldurulacak metin kutusu yok.', 'info');
+      try {
+        const r = await busyTimer(ofl, () => api.postBrandFill(brand.id, { texts, given: own, modelRef: ($('#pw-model') || {}).value || null }));
+        if (r.changes.length) { applyAi(r.changes); drawList(); toast(`Metnin ${r.changes.length} kutuya yerleştirildi (geri almak için Ctrl+Z).${r.failedParts ? ' Bazı sayfalar doldurulamadı; yeniden dene.' : ''}`, 'success', 6000); }
+        else toast('Metin yerleştirilemedi; yeniden dene.', 'info');
+      } catch (err) { toast(err.message, 'error', 6000); }
+      return;
+    }
     const bfl = t.closest('[data-brand-fill]'); if (bfl) { view._fillTopic = (($('#bf-topic') || {}).value || '').trim(); await brandFill(bfl); return; }
     const acm = t.closest('[data-ai-cmd]'); if (acm) { await runAi(acm.dataset.aiCmd, acm); return; }
     const ash = t.closest('[data-ai-short]'); if (ash) { const iss = (($('#ed-panel-body') || {})._issues || [])[Number(ash.dataset.aiShort)]; if (iss) await runAi('kisalt', ash, iss.layer); return; }

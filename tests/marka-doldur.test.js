@@ -20,6 +20,10 @@ test('Markaya göre doldur: her sayfa ayrı istekle yazılır, sınırı aşan m
     assert.deepEqual(r.data.changes.map(c => c.id).sort(), ['a1', 'a2', 'b1']);
     assert.ok(r.data.changes.find(c => c.id === 'a1').text.length <= 20, 'karakter sınırı korunur');
     assert.equal(r.data.usedSources, false);
+    const g = await s.request('POST', `/api/brands/${b.id}/posts/brand-fill`, { texts, given: 'Sözleşmeni dakikalar içinde incele. Riskli maddeleri işaretler, özet çıkarır. Hemen dene.' });
+    assert.equal(g.status, 200, JSON.stringify(g.data));
+    assert.equal(g.data.given, true);
+    assert.equal(calls, 6, 'kendi metni: bir bölme isteği + iki sayfa');
     const bad = await s.request('POST', `/api/brands/${b.id}/posts/brand-fill`, { texts: [] });
     assert.equal(bad.status, 400);
   } finally { await s.stop(); }

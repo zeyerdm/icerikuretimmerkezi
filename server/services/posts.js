@@ -911,11 +911,44 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
     // Markaya göre doldur: şablondaki örnek metinler markanın kendi bilgileriyle (kimlik, onaylı bilgi kartları, eklenen web
     // sitesi ve kaynaklar) yeniden yazılır. Bilgide olmayan sayı, fiyat, tarih, iddia yazılmaz. Metinler sayfa sayfa,
     // küçük parçalar hâlinde gönderilir (uzun tek yanıtın yarıda kesilip boş dönmemesi için).
-    async brandFill(brandId, { texts = [], modelRef = null, topic = '' } = {}) {
+    async brandFill(brandId, { texts = [], modelRef = null, topic = '', given = '' } = {}) {
       const subject = String(topic || '').replace(/\s+/g, ' ').trim().slice(0, 200);
       const b = brands.get(brandId);
       const list = (Array.isArray(texts) ? texts : []).slice(0, 200).map(t => ({ id: String(t && t.id || '').slice(0, 40), role: String(t && (t.field || t.role) || 'text').slice(0, 30), text: String(t && t.text || '').slice(0, 1000), max: Math.max(4, Math.min(1000, Number(t && t.max) || 300)), slide: Number(t && t.slide) || 0 })).filter(t => t.id && t.text.trim());
       if (!list.length) throw badRequest('Değiştirilecek metin yok.');
+      // Kendi metnini yerleştir: kullanıcının hazır metni şablonun kutularına dağıtılır; yeni bilgi eklenmez.
+      // Önce metin sayfalara bölünür (tek istek), sonra her sayfanın kutuları kendi payından doldurulur.
+      const own = String(given || '').trim().slice(0, 6000);
+      if (own) {
+        const slideNos = [...new Set(list.map(t => t.slide))];
+        const outline = slideNos.map((s, i) => `Sayfa ${i + 1}: ` + list.filter(t => t.slide === s).slice(0, 14).map(t => `[${t.role}, en çok ${t.max} harf]`).join(' ')).join('\n').slice(0, 3000);
+        let shares = [];
+        if (slideNos.length > 1) {
+          try {
+            const pr = await ai.run({ task: 'yazim', brandId: b.id, json: true, modelRef: modelRef || null, effort: 'low', temperature: 0.2, prompt: [
+              `Kullanıcının hazır metni bir tasarım şablonunun ${slideNos.length} sayfasına dağıtılacak. Metni sırasını bozmadan ${slideNos.length} parçaya böl: ilk parça kapak (başlık ve giriş), son parça kapanış / çağrı olsun. Hiçbir şey ekleme, anlamı değiştirme; yalnız böl.`,
+              `Şablonun sayfaları ve kutuları:\n${outline}`, `Kullanıcının metni:\n${own}`,
+              `Yanıt yalnızca JSON: {"sayfalar":["1. sayfanın metni","2. sayfanın metni"]} (tam ${slideNos.length} öğe)`
+            ].join('\n\n') });
+            const arr = (pr.output || {}).sayfalar;
+            if (Array.isArray(arr) && arr.length === slideNos.length) shares = arr.map(x => String(x || '').slice(0, 3000));
+          } catch { /* bölünemezse her sayfa metnin tamamından kendi payını seçer */ }
+        }
+        const fitG = (s, max) => { const v = polish(s); if (v.length <= max) return v; const cut = v.slice(0, max + 1); const i = cut.lastIndexOf(' '); return (i > max * 0.6 ? cut.slice(0, i) : v.slice(0, max)).replace(/[,;:\s]+$/, ''); };
+        const runG = (s, i) => { const part = list.filter(t => t.slide === s).slice(0, 40); return ai.run({ task: 'yazim', brandId: b.id, json: true, modelRef: modelRef || null, effort: 'low', temperature: 0.2, prompt: [
+          'Aşağıda bir tasarım sayfasının metin kutuları ve kullanıcının HAZIR metni var. Görevin yazmak değil YERLEŞTİRMEK: kullanıcının metnini uygun kutulara dağıt.',
+          shares[i] ? `Bu sayfaya (${i + 1}/${slideNos.length}) düşen metin:\n${shares[i]}` : `Kullanıcının metninin tamamı (bu sayfa ${i + 1}/${slideNos.length}; yalnız bu sayfaya denk gelen bölümü kullan):\n${own}`,
+          'Kurallar:\n1) Yalnız kullanıcının metnindeki ifadeleri kullan; yeni bilgi, slogan, sayı ekleme.\n2) Kullanıcının kelimelerini olabildiğince aynen koru; yalnız kutuya sığması için kısalt ya da böl (karakter sınırı: max).\n3) En önemli, en kısa ifade başlık kutusuna; açıklama gövdeye; adımlar / maddeler sırayla madde kutularına; eylem çağrısı düğme kutusuna gelsin.\n4) Karşılığı olmayan kutuyu yanıta KOYMA (olduğu gibi kalır). "01", "02", "Devamı", "Kaydır", sayfa numarası gibi kısa etiketlere dokunma.\n5) Yazım hatalarını düzeltebilirsin; üslubu değiştirme.',
+          'Kutular (JSON):', JSON.stringify(part.map(t => ({ id: t.id, alan: t.role, max: t.max, ornek: t.text.slice(0, 80) }))),
+          'Yanıt yalnızca JSON: {"changes":[{"id":"...","text":"..."}]}'
+        ].join('\n\n') }); };
+        const resG = await Promise.all(slideNos.map((s, i) => runG(s, i).then(r => ({ r }), err => ({ err }))));
+        const okG = resG.filter(x => x.r);
+        if (!okG.length) throw resG[0].err;
+        const byIdG = new Map(list.map(t => [t.id, t]));
+        const changesG = okG.flatMap(x => (Array.isArray((x.r.output || {}).changes) ? x.r.output.changes : [])).map(c => { const t = byIdG.get(String(c && c.id)); if (!t) return null; const v = fitG(c.text, t.max); return v && v !== t.text ? { id: t.id, before: t.text, text: v } : null; }).filter(Boolean);
+        return { changes: changesG, given: true, usedSources: false, planned: Boolean(shares.length), failedParts: resG.length - okG.length, ai: meta(okG[0].r) };
+      }
       let src = '';
       try { const res = await sources.research(b.id, `${b.name} ${subject || b.sector || ''}`.trim(), { maxPages: 3 }); src = (res && res.text) || ''; } catch { /* kaynak okunamazsa kayıtlı özetlerle devam */ }
       if (!src) src = sources.recentContext(b.id, b.sector || '', 10);
