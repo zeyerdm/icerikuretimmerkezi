@@ -186,7 +186,7 @@ let thumbObserver = null;
 const thumbJobs = new WeakMap();
 export function drawThumb(canvas, slide, format) {
   if (!canvas || !slide) return;
-  const run = () => resolveImages(slide).then(() => { if (canvas.isConnected) drawSlide(canvas, slide, format, { maxSide: THUMB }); }).catch(() => {});
+  const run = () => resolveImages(slide).then(() => { if (canvas.isConnected) drawSlide(canvas, slide, format, { maxSide: THUMB, tileLines: true }); }).catch(() => {});
   if (typeof IntersectionObserver === 'undefined') { run(); return; }
   if (!thumbObserver) thumbObserver = new IntersectionObserver(entries => entries.forEach(e => {
     if (!e.isIntersecting) return;
@@ -197,7 +197,7 @@ export function drawThumb(canvas, slide, format) {
   thumbObserver.observe(canvas);
 }
 
-export function drawSlide(canvas, slide, format, { selectedId = null, handles = false, guides = [], showHidden = false, maxSide = 0, tile = null } = {}) {
+export function drawSlide(canvas, slide, format, { selectedId = null, handles = false, guides = [], showHidden = false, maxSide = 0, tile = null, tileLines = false } = {}) {
   const selSet = new Set([].concat(selectedId || [])); // tek katman ya da Ctrl+A ile çoklu seçim
   const outW = tile ? tile.w : format.w;
   const outH = tile ? tile.h : format.h;
@@ -328,6 +328,7 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
   }
   // Seri panosu (yalnız düzenleyicide ve tüm pano açıkken): kesim çizgileri, profil ızgarasının 3:4 kırpımında görünmeyen kenarlar, kare numaraları
   if (handles && format.cols && !tile) drawSeriesGuides(ctx, format);
+  else if (tileLines && format.cols && !tile) drawTileLines(ctx, format, 9);
   // Hizalama çizgileri (sürüklerken mıknatısın tuttuğu yer)
   if (guides.length) {
     ctx.save(); ctx.strokeStyle = '#ec4899'; ctx.lineWidth = 3; ctx.setLineDash([]);
@@ -338,6 +339,16 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
 }
 
 // Kare = 4:5 post; Instagram profil ızgarası her postun ortadaki 3:4 kısmını gösterir (her yandan ~%3 kırpılır)
+// Kare sınırları: koyu gölgeli beyaz kesik çizgi (açık ve koyu zeminde görünür). Önizleme kartlarında da çizilir.
+export function drawTileLines(ctx, format, lw = 5) {
+  const W = format.w / format.cols; const H = format.h / format.rows;
+  ctx.save();
+  const lines = () => { for (let c = 1; c < format.cols; c++) { ctx.beginPath(); ctx.moveTo(c * W, 0); ctx.lineTo(c * W, format.h); ctx.stroke(); } for (let r = 1; r < format.rows; r++) { ctx.beginPath(); ctx.moveTo(0, r * H); ctx.lineTo(format.w, r * H); ctx.stroke(); } };
+  ctx.setLineDash([]); ctx.strokeStyle = 'rgba(15, 20, 35, 0.45)'; ctx.lineWidth = lw * 2.2; lines();
+  ctx.setLineDash([lw * 6, lw * 4]); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = lw; lines();
+  ctx.restore();
+}
+
 export function drawSeriesGuides(ctx, format) {
   const W = format.w / format.cols; const H = format.h / format.rows;
   const crop = Math.round((W - H * 3 / 4) / 2);
@@ -345,10 +356,7 @@ export function drawSeriesGuides(ctx, format) {
   ctx.setLineDash([]);
   ctx.fillStyle = 'rgba(20, 24, 40, 0.28)';
   for (let c = 0; c < format.cols; c++) { ctx.fillRect(c * W, 0, crop, format.h); ctx.fillRect((c + 1) * W - crop, 0, crop, format.h); }
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 4; ctx.setLineDash([24, 16]);
-  for (let c = 1; c < format.cols; c++) { ctx.beginPath(); ctx.moveTo(c * W, 0); ctx.lineTo(c * W, format.h); ctx.stroke(); }
-  for (let r = 1; r < format.rows; r++) { ctx.beginPath(); ctx.moveTo(0, r * H); ctx.lineTo(format.w, r * H); ctx.stroke(); }
-  ctx.setLineDash([]);
+  drawTileLines(ctx, format, 5);
   const s = Math.round(W / 14);
   ctx.font = `700 ${Math.round(s * 0.55)}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (let r = 0; r < format.rows; r++) for (let c = 0; c < format.cols; c++) {
