@@ -54,6 +54,9 @@ import { renderDesignWizard } from './designWizard.js';
 
 const base = brand => `#/m/${encodeURIComponent(brand.id)}/post`;
 const uid = () => Math.random().toString(36).slice(2, 10);
+// Kopyalanan katman(lar): düzenleyiciden çıkıp başka bir tasarıma girince de durur (marka değişince boşalır)
+let clip = null;
+let clipBrand = null;
 
 // Tasarımı şablon olarak kaydet: yeni şablon mu, kayıtlı bir şablonun yeni sürümü mü (önceki üretimler değişmez)
 async function saveAsTemplateModal(brand, post, { currentTplId = null, beforeSave = null, done = null } = {}) {
@@ -527,8 +530,12 @@ async function fromIdeaFlow(brand, models, templates, designs = []) {
         ${templates.filter(t => !t.match.frame).length ? '' : '<p class="xsmall muted mb-2">Henüz şablonun yok. Beğendiğin bir tasarımın ⋯ menüsünden "Şablon olarak kaydet" de; burada seçilebilir olur.</p>'}
         <div class="fi-designs" role="radiogroup" aria-label="Tasarım">
           ${(() => { const tpls = templates.filter(t => !t.match.frame); const def = tpls.find(t => t.match.isDefault); const opt = (val, name, sub, on) => `<label class="fi-design ${on ? 'on' : ''}"><input type="radio" name="design" value="${esc(val)}" ${on ? 'checked' : ''}><span><b>${esc(name)}</b><small>${esc(sub)}</small></span></label>`;
-            return [opt('', 'Fikre uyan şablon', def ? `eşleşme yoksa ★ ${def.name}` : 'eşleşme yoksa marka yerleşimi', !def),
-              ...tpls.map(t => opt(`t:${t.id}`, `${t.match.isDefault ? '★ ' : ''}${t.name}`, `${t.kindLabel}${t.pack ? ` · ${t.pack}` : ""}`, t.match.isDefault)),
+            // Öncelik markanın kendi şablonunda: varsayılan (★), yoksa son kullanılan, o da yoksa en yenisi seçili gelir
+            let last = ''; try { last = localStorage.getItem(`ium.lastTpl.${brand.id}`) || ''; } catch { /* gizli pencere */ }
+            const pick = (def && def.id) || (tpls.some(t => t.id === last) ? last : '') || (tpls[0] ? tpls[0].id : '');
+            const sorted = [...tpls].sort((a, b) => Number(b.id === pick) - Number(a.id === pick));
+            return [...sorted.map(t => opt(`t:${t.id}`, `${t.match.isDefault ? '★ ' : ''}${t.name}`, `${t.kindLabel}${t.pack ? ` · ${t.pack}` : ""}`, t.id === pick)),
+              opt('', 'Yeni tasarım (fikre uyan)', 'şablonlarını kullanmaz; fikre göre yeni yerleşim kurar', !pick)
               ].join(''); })()}
         </div></section>
       <section class="fi-step"><div class="fi-step-head"><span class="fi-n">3</span><b>Kaç sayfa?</b><span class="xsmall muted">Kapak kanca, ortada gelişme, sonda kapanış</span></div>
@@ -554,6 +561,7 @@ async function fromIdeaFlow(brand, models, templates, designs = []) {
       let r;
       try {
         const dv = String(fd.get('design') || '');
+        if (dv.startsWith('t:')) { try { localStorage.setItem(`ium.lastTpl.${brand.id}`, dv.slice(2)); } catch { /* gizli pencere */ } }
         r = await streamBusy(form.querySelector('[type=submit]'), st => api.postFromIdea(brand.id, { ideaId: idea.id, templateId: dv.startsWith('t:') ? dv.slice(2) : null, designId: dv.startsWith('p:') ? dv.slice(2) : null, slides: Number(fd.get('count')) || null, mascot: fd.get('mascot') || 'auto', notes: String(fd.get('notes') || '').trim(), model: form.querySelector('#fi-model').value || null }, st), 'Yazıyor');
       } finally {
         clearInterval(timer);
@@ -858,14 +866,14 @@ async function referenceFlow(brand, models, refresh) {
   function showResult(res) {
     const a = res.analysis;
     openModal({
-      title: `Şablon hazır: ${res.template.name}`, submitLabel: 'Bu şablonla tasarım aç',
+      title: `Şablon hazır: ${res.template.name}`, submitLabel: 'Şablonu aç ve düzenle',
       body: `${a.summary ? `<p>${esc(a.summary)}</p>` : ''}
         <dl class="kv mt-3"><dt>Ruh hâli</dt><dd>${esc(a.mood || '—')}</dd><dt>Boyut</dt><dd>${esc(a.format)}</dd><dt>Fontlar</dt><dd>${esc(a.fonts.heading)} / ${esc(a.fonts.body)}</dd><dt>Yapı</dt><dd>${res.template.slides >= 3 ? 'Kapak + içerik (ara slaytlarda tekrar eder) + kapanış' : res.template.slides === 2 ? 'Kapak + içerik' : 'Tek slayt'}</dd></dl>
         ${a.palette.length ? `<div class="swatch-row mt-3">${a.palette.map(p => `<span class="swatch-btn" style="background:${esc(p.hex)}" title="${esc(p.hex)} · ${esc(p.role)}"></span>`).join('')}<span class="xsmall muted">${a.palette.map(p => esc(p.hex)).join(' ')}</span></div>` : ''}
         ${a.tips.length ? `<ul class="issue-list mt-3">${a.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-        <p class="xsmall muted mt-3">${esc(aiNote(res.ai).replace('yazıldı', 'incelendi'))} · Şablon Post stüdyosundaki "Şablonlar" listesine eklendi.</p>`,
+        <p class="xsmall muted mt-3">${esc(aiNote(res.ai).replace('yazıldı', 'incelendi'))} · Şablon Post stüdyosundaki "Şablonlar" listesine eklendi. Açıp düzelttiğinde Kaydet şablonun kendisini günceller; sonraki üretimler düzelttiğin hâliyle gelir.</p>`,
       onSubmit: async () => {
-        const { post } = await api.createPost(brand.id, { blank: true, templateId: res.template.id, title: res.template.name });
+        const { post } = await api.createPost(brand.id, { blank: true, templateId: res.template.id, title: res.template.name, editTemplate: true });
         go(base(brand) + '/' + post.id);
       }
     });
@@ -1375,10 +1383,11 @@ async function renderEditor(view, brand, id, models) {
           <div class="stack-sm">${data.slides.length > 1 ? `<button type="button" class="btn btn-sm" data-mascot-all>${icon('grid')}Bu konumu bütün sayfalarda kullan</button>` : ''}
           <label class="chip-check"><input type="checkbox" data-flag="pin" ${l.pin ? 'checked' : ''}><span>Yeni sayfalarda aynı yerde tekrarla</span></label></div>` : ''}
         <div class="field"><label for="lp-irole">Şablonda bu görsel</label><select class="select" id="lp-irole" data-prop="role">${IMAGE_ROLES.map(([k, v]) => `<option value="${k}" ${(l.role || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-        <button type="button" class="btn btn-sm" data-replace-image>Görseli değiştir</button>`
+        <div class="row"><button type="button" class="btn btn-sm" data-replace-image>Görseli değiştir</button><button type="button" class="btn btn-sm" data-remove-bg title="Düz renkli zemini (ör. logonun beyaz arka planı) siler">Arka planı kaldır</button></div>`
       : `<div class="form-grid"><div class="field"><label for="lp-sw">Genişlik</label><input class="input" id="lp-sw" type="number" min="1" max="4000" data-prop="w" value="${l.w}"></div>
           <div class="field"><label for="lp-sh">Yükseklik</label><input class="input" id="lp-sh" type="number" min="1" max="4000" data-prop="h" value="${l.h}"></div>
           ${l.shape === 'circle' ? '' : `<div class="field"><label for="lp-r">Köşe</label><input class="input" id="lp-r" type="number" min="0" max="1000" data-prop="radius" value="${l.radius || 0}"></div>`}</div>
+        ${l.shape === 'circle' ? '' : `<div class="field"><label for="lp-tail">Balon kuyruğu</label><select class="select" id="lp-tail" data-prop="tail">${[['', 'Yok (düz kutu)'], ['bl', 'Sol altta'], ['br', 'Sağ altta'], ['tl', 'Sol üstte'], ['tr', 'Sağ üstte']].map(([k, v]) => `<option value="${k}" ${(l.tail || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>`}
         <label class="chip-check"><input type="checkbox" data-bubble ${l.role === 'bubble' ? 'checked' : ''}><span>Maskotun konuşma balonu (konuşma yoksa gizlenir)</span></label>
         <div class="field"><span class="field-label">Renk</span>${swatches('color', l.color)}</div>`}
       <div class="field"><label for="lp-rot">Döndür: <span data-val="rot">${l.rot || 0}°</span></label><div class="row"><input type="range" id="lp-rot" min="-180" max="180" step="1" data-prop="rot" data-unit="°" value="${l.rot || 0}" class="grow"><button type="button" class="btn btn-sm btn-ghost" data-rot="-90" title="90° sola">↺</button><button type="button" class="btn btn-sm btn-ghost" data-rot="90" title="90° sağa">↻</button><button type="button" class="btn btn-sm btn-ghost" data-rot="0" title="Sıfırla">0°</button></div></div>
@@ -2090,13 +2099,13 @@ async function renderEditor(view, brand, id, models) {
       ['rot90', '90° sağa döndür'], '-',
       ['lock', anyLocked ? 'Kilidi aç' : 'Kilitle'], ['pin', anyPin ? 'Yeni sayfalarda tekrarlama' : 'Her yeni sayfada tekrarla'],
       ids.length > 1 ? ['group', 'Grupla', 'Ctrl+G'] : null, grouped ? ['ungroup', 'Grubu çöz', 'Ctrl+Shift+G'] : null,
-      one && data.slides.length > 1 ? ['all-slides', 'Tüm slaytlara uygula'] : null].filter(Boolean));
+      one && data.slides.length > 1 ? ['all-slides', 'Bütün sayfalara aynı yere ekle'] : null].filter(Boolean));
   }
   function runCtx(a) {
     if (a.startsWith('pt-')) return newPage(a.slice(3));
     const ids = selIds();
     const items = slide().layers.filter(l => ids.includes(l.id));
-    if (a === 'copy') { clip = JSON.parse(JSON.stringify(items.length > 1 ? items : items[0])); return toast('Kopyalandı; Ctrl+V ile yapıştır.', 'info', 1500); }
+    if (a === 'copy') { clip = JSON.parse(JSON.stringify(items.length > 1 ? items : items[0])); markClip(); return toast('Kopyalandı; Ctrl+V ile yapıştır.', 'info', 1500); }
     if (a === 'paste') return clip && pasteLayer(clip);
     if (a === 'dup') return pasteLayer(JSON.parse(JSON.stringify(items.length > 1 ? items : items[0])));
     if (a === 'del') { slide().layers = slide().layers.filter(l => !ids.includes(l.id)); multi = null; setSelected(null); markDirty(); return redraw(); }
@@ -2159,7 +2168,10 @@ async function renderEditor(view, brand, id, models) {
   // 11.9 Klavye kısayolları (yazı alanındayken tarayıcının kendi kısayolları çalışır):
   // Ctrl+C / Ctrl+X katmanı kopyalar / keser, Ctrl+V yapıştırır; panoda görsel varsa (ör. ekrandan kırpılan) tasarıma
   // görsel olarak eklenir. Ctrl+Z geri al, Ctrl+Y ya da Ctrl+Shift+Z yinele, Ctrl+D çoğalt, Delete sil.
-  let clip = null;
+  if (clipBrand !== brand.id) { clip = null; clipBrand = brand.id; }
+  // Sistem panosunda eski bir görsel kalmışsa Ctrl+V onu yapıştırırdı: kopyalayınca panoya kısa bir not yazılır,
+  // böylece son kopyalanan şey (katman) yapışır. Sonradan dışarıdan görsel kopyalanırsa yine görsel yapışır.
+  const markClip = () => { try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText('Kopyalanan katman').catch(() => {}); } catch { /* pano izni yok */ } };
   // Yalnızca yazı girilen alanlar "yazıyor" sayılır; renk, kaydırıcı, seçim, kutucuk ve sayı alanında kısayollar çalışır
   const typing = el => el && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && ['text', 'search', 'email', 'url', 'tel', 'password', ''].includes(el.type || '')));
   const alive = () => view.isConnected && $('#stage');
@@ -2171,8 +2183,71 @@ async function renderEditor(view, brand, id, models) {
       copies.forEach(c => { if (same) { c.x += 24; c.y += 24; } slide().layers.push(c); });
       setSelected(null); multi = copies.map(c => c.id); markDirty(); return redraw();
     }
-    const c = JSON.parse(JSON.stringify(l)); c.id = Math.random().toString(36).slice(2, 10); c.x += 24; c.y += 24; addLayer(c);
+    // Tek katman: hedef sayfada o konum boşsa TAM AYNI yere yapışır (logoyu öbür sayfaya aynı yere koymak için);
+    // aynı yerde zaten bir katman varsa üst üste binmesin diye biraz kaydırılır
+    const c = JSON.parse(JSON.stringify(l)); c.id = Math.random().toString(36).slice(2, 10);
+    if (slide().layers.some(o => o.x === c.x && o.y === c.y)) { c.x += 24; c.y += 24; }
+    addLayer(c);
   };
+  // Arka plan kaldırma: kenarlardan başlayıp zemin rengine yakın pikselleri saydam yapar. Düz renkli zeminde (logo,
+  // ürün görseli, ekran görüntüsü) iyi çalışır; karmaşık fotoğraf zemininde çalışmaz ve bunu açıkça söyler.
+  // Sonuç yeni bir PNG olarak kütüphaneye eklenir; asıl dosya değişmez (Ctrl+Z ile geri dönülür).
+  async function removeBg(btn) {
+    const l = layer();
+    if (!l || l.type !== 'image') return;
+    try {
+      const res = await busy(btn, async () => {
+        const blob = await (await fetch(l.src)).blob();
+        const img = new Image(); const u = URL.createObjectURL(blob); img.src = u;
+        try { await img.decode(); } finally { setTimeout(() => URL.revokeObjectURL(u), 1000); }
+        const k = Math.min(1, 1600 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+        const w = Math.max(1, Math.round((img.naturalWidth || 600) * k)); const h = Math.max(1, Math.round((img.naturalHeight || 600) * k));
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+        const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h);
+        const im = cx.getImageData(0, 0, w, h); const d = im.data;
+        // Zemin rengi: dört köşe ve kenar ortalarından en çok tekrar eden renk
+        const pts = [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1], [w >> 1, 0], [w >> 1, h - 1], [0, h >> 1], [w - 1, h >> 1]];
+        const cols = pts.map(([x, y]) => { const i = (y * w + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; });
+        if (cols.filter(c => c[3] < 20).length >= 5) return { already: true };
+        const dist = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
+        const solid = cols.filter(c => c[3] >= 20);
+        const bg = solid.map(c => [c, solid.filter(o => dist(c, o) < 36).length]).sort((a, b) => b[1] - a[1])[0];
+        if (!bg || bg[1] < 4) return { busyBg: true };
+        const B = bg[0]; const TOL = 60; const SOFT = 120;
+        const seen = new Uint8Array(w * h); const stack = [];
+        const push = (x, y) => { const p = y * w + x; if (seen[p]) return; const i = p * 4; if (d[i + 3] < 20 || Math.abs(d[i] - B[0]) + Math.abs(d[i + 1] - B[1]) + Math.abs(d[i + 2] - B[2]) < TOL) { seen[p] = 1; stack.push(p); } };
+        for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+        for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+        let removed = 0;
+        while (stack.length) {
+          const p = stack.pop(); removed++; d[p * 4 + 3] = 0;
+          const x = p % w; const y = (p - x) / w;
+          if (x > 0) push(x - 1, y); if (x < w - 1) push(x + 1, y); if (y > 0) push(x, y - 1); if (y < h - 1) push(x, y + 1);
+        }
+        if (removed < w * h * 0.03) return { busyBg: true };
+        if (removed > w * h * 0.985) return { empty: true };
+        // Kenar yumuşatma: silinen bölgeye komşu, zemine yakın renkli pikseller kısmen saydamlaşır (beyaz hale kalmasın)
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const p = y * w + x; if (seen[p]) continue;
+          if (!((x > 0 && seen[p - 1]) || (x < w - 1 && seen[p + 1]) || (y > 0 && seen[p - w]) || (y < h - 1 && seen[p + w]))) continue;
+          const i = p * 4; const dd = Math.abs(d[i] - B[0]) + Math.abs(d[i + 1] - B[1]) + Math.abs(d[i + 2] - B[2]);
+          if (dd < SOFT) d[i + 3] = Math.round(d[i + 3] * Math.max(0.15, dd / SOFT));
+        }
+        cx.putImageData(im, 0, 0);
+        const out = await new Promise(r => cv.toBlob(r, 'image/png'));
+        const file = new File([out], 'arka-plansiz.png', { type: 'image/png' });
+        const { asset } = await api.uploadAsset(brand.id, file, 'brand_image', 'Arka planı kaldırılmış görsel');
+        return { asset };
+      });
+      if (res.already) return toast('Bu görselin arka planı zaten saydam.', 'info');
+      if (res.busyBg) return toast('Arka plan düz bir renk değil (fotoğraf ya da desen); bu araç yalnız tek renkli zemini silebiliyor.', 'error', 6000);
+      if (res.empty) return toast('Görselin neredeyse tamamı zemin rengiyle aynı; silinecek bir arka plan ayırt edilemedi.', 'error', 6000);
+      assetCache = null;
+      Object.assign(l, { prevSrc: l.prevSrc || l.src, prevAssetId: l.prevAssetId || l.assetId, src: res.asset.url, assetId: res.asset.id });
+      markDirty(); redraw();
+      toast('Arka plan kaldırıldı (asıl görsel kütüphanede duruyor; Ctrl+Z ile geri alınır).', 'success', 4500);
+    } catch (err) { toast(err.message, 'error'); }
+  }
   async function pasteImage(file) {
     try {
       toast('Görsel ekleniyor…', 'info', 1500);
@@ -2186,6 +2261,7 @@ async function renderEditor(view, brand, id, models) {
       toast('Görsel tasarıma eklendi (kütüphanede de saklandı).', 'success');
     } catch (err) { toast(err.message, 'error'); }
   }
+  let pasteSeen = 0;
   const onKey = e => {
     if (!alive()) return document.removeEventListener('keydown', onKey, true);
     if (document.querySelector('.modal-backdrop') || typing(document.activeElement)) return;
@@ -2222,7 +2298,7 @@ async function renderEditor(view, brand, id, models) {
       if (e.key === 'Escape') { multi = null; return quick(); }
       if (mod && (k === 'c' || k === 'x')) {
         e.preventDefault();
-        clip = JSON.parse(JSON.stringify(group));
+        clip = JSON.parse(JSON.stringify(group)); markClip();
         if (k === 'x') { slide().layers = slide().layers.filter(l => !multi.includes(l.id)); multi = null; markDirty(); redraw(); }
         return toast(`${clip.length} katman ${k === 'x' ? 'kesildi' : 'kopyalandı'}; Ctrl+V ile yapıştır.`, 'info', 1800);
       }
@@ -2230,17 +2306,20 @@ async function renderEditor(view, brand, id, models) {
     }
     if (mod && (k === 'c' || k === 'x') && layer()) {
       e.preventDefault();
-      clip = JSON.parse(JSON.stringify(layer()));
+      clip = JSON.parse(JSON.stringify(layer())); markClip();
       if (k === 'x') { slide().layers = slide().layers.filter(x => x.id !== selected); setSelected(null); markDirty(); redraw(); toast('Katman kesildi; Ctrl+V ile yapıştır.', 'info', 1800); }
-      else toast('Katman kopyalandı; Ctrl+V ile istediğin slayta yapıştır.', 'info', 1800);
+      else toast('Katman kopyalandı; başka bir sayfaya ya da tasarıma geçip Ctrl+V ile aynı yere yapıştır.', 'info', 2600);
       return;
     }
     if (mod && k === 'd' && layer()) { e.preventDefault(); return pasteLayer(layer()); }
+    // Ctrl+V: asıl iş 'paste' olayında. Tarayıcı o olayı göndermezse (odak tuhaf bir yerdeyse) kopyalanan katman yine yapışır
+    if (mod && k === 'v' && clip) { const t0 = Date.now(); setTimeout(() => { if (pasteSeen < t0 && alive() && !document.querySelector('.modal-backdrop')) pasteLayer(clip); }, 150); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && layer() && document.activeElement !== $('#stage')) { e.preventDefault(); slide().layers = slide().layers.filter(x => x.id !== selected); setSelected(null); markDirty(); redraw(); }
   };
   // Yapıştırma: önce panodaki görsel, yoksa kopyalanan katman. İlham rafı (marka geneli Ctrl+V) düzenleyicide devreye girmez.
   const onPaste = e => {
     if (!alive()) return document.removeEventListener('paste', onPaste, true);
+    pasteSeen = Date.now();
     if (document.querySelector('.modal-backdrop') || typing(e.target) || typing(document.activeElement)) return;
     const file = [...(e.clipboardData ? e.clipboardData.files : [])].find(f => /^image\/(png|jpeg|webp|gif)$/.test(f.type));
     if (file) { e.preventDefault(); e.stopImmediatePropagation(); return pasteImage(file); }
@@ -2268,14 +2347,33 @@ async function renderEditor(view, brand, id, models) {
     if (rep && rep.type === 'image') { rep.src = a.url; rep.assetId = a.id; markDirty(); return redraw(); }
     if (a.category === 'mascot') return placeMascot(a);
     const F = format(); const small = a.category === 'logo' || a.category === 'sticker'; const s = small ? 240 : 480;
+    if (a.category === 'logo' && data.slides.length > 1) toast('Logoyu yerine koyduktan sonra sağ tıkla → "Bütün sayfalara aynı yere ekle" ile öbür sayfalara da aynı konumda eklenir.', 'info', 6000);
     addLayer({ id: uid(), type: 'image', src: a.url, assetId: a.id, ...(a.category === 'mascot' ? { role: 'mascot' } : a.category === 'logo' ? { role: 'logo' } : {}), x: Math.round(F.w / 2 - s / 2), y: Math.round(F.h / 2 - s / 2), w: s, h: s });
   };
+  // Yerleşim imzası: yazıların içeriği dışındaki her şey (konum, boyut, renk, görsel, zemin). Şablondan üretilen bir
+  // tasarımda bu değiştiyse Kaydet'te "ana şablona da işlensin mi" diye sorulur; yalnız metin değiştiyse sorulmaz.
+  const shapeSig = () => JSON.stringify(data.slides.map(s => [s.bg, s.bgImage || null, s.layers.map(l => Object.assign({}, l, { id: '' }, l.type === 'text' ? { text: '' } : {}))]));
+  let tplSig = shapeSig();
   async function save(btn) {
     post = (await busy(btn, () => api.savePost(brand.id, post.id, { data }))).post;
     data = JSON.parse(JSON.stringify(post.data)); dirty = false;
     if (post.editingTemplate) return finishTemplateEdit();
     toast('Tasarım kaydedildi.', 'success');
     shell();
+    if (data.template && data.template.id && shapeSig() !== tplSig) { tplSig = shapeSig(); askTemplateSync(); }
+  }
+  function askTemplateSync() {
+    const tname = data.template.name || 'Şablon';
+    openModal({
+      title: 'Bu düzenlemeler ana şablona da işlensin mi?', submitLabel: 'Evet, şablonu güncelle',
+      body: `<p>Bu tasarım <b>"${esc(tname)}"</b> şablonundan üretildi ve yerleşimini değiştirdin.</p>
+        <p class="small muted mt-2">Evet dersen şablon bu hâliyle yeni sürüm olur; bundan sonra bu şablonla üretilen tasarımlar düzelttiğin hâliyle gelir. Daha önce üretilenler değişmez, Versiyonlar'dan geri dönülebilir. Vazgeç dersen değişiklik yalnız bu tasarımda kalır.</p>`,
+      onSubmit: async () => {
+        const { template } = await api.updateTemplateFrom(brand.id, data.template.id, post.id);
+        data.template.version = template.version;
+        toast(`"${template.name}" şablonu V${template.version} oldu; sonraki üretimler bu hâliyle gelir.`, 'success', 4500);
+      }
+    });
   }
   // Şablon düzenlemesini kaydet: şablonun üzerine (yeni sürüm), yeni şablon ya da yeni tasarım
   function finishTemplateEdit() {
@@ -2333,7 +2431,8 @@ async function renderEditor(view, brand, id, models) {
     const prop = t.dataset.prop;
     const l = layer();
     if (!prop || !l) return;
-    l[prop] = ['text', 'font', 'color', 'role', 'shadowColor', 'strokeColor', 'bgColor'].includes(prop) ? t.value : Number(t.value);
+    l[prop] = ['text', 'font', 'color', 'role', 'shadowColor', 'strokeColor', 'bgColor', 'tail'].includes(prop) ? t.value : Number(t.value);
+    if (prop === 'tail' && !l.tail) delete l.tail;
     if (l.type === 'vector' && (prop === 'w' || prop === 'h')) l.fit = 'stretch'; // elle yazılan genişlik/yükseklik öğeyi esnetir
     view._propKey = `${l.id}:${prop}`;
     if (!lockAllows(prop, t.value)) { drawProps(); return; }
@@ -2535,6 +2634,7 @@ async function renderEditor(view, brand, id, models) {
     const rt = t.closest('[data-rot]');
     if (rt) { for (const l of slide().layers.filter(x => selIds().includes(x.id))) { const v = Number(rt.dataset.rot); let r = v === 0 ? 0 : ((l.rot || 0) + v); r = ((r + 180) % 360 + 360) % 360 - 180; if (r) l.rot = r; else delete l.rot; } markDirty(); drawProps(); return redraw(); }
     if (t.closest('[data-fx-reset]') && layer()) { const lr = layer(); ['fit', 'radius', 'circle', 'flipX', 'brightness', 'contrast', 'saturate', 'grayscale', 'blur', 'shadow', 'shadowColor'].forEach(k => delete lr[k]); markDirty(); return redraw(); }
+    if (t.closest('[data-remove-bg]') && layer()) return removeBg(t.closest('[data-remove-bg]'));
     if (t.closest('[data-replace-image]') && layer()) return pickAsset(a => { const l = layer(); Object.assign(l, { prevSrc: l.prevSrc || l.src, prevAssetId: l.prevAssetId || l.assetId, src: a.url, assetId: a.id }); markDirty(); redraw(); });
     if (t.closest('[data-apply-all]') && layer()) return applyAll();
     if (t.closest('[data-bg-image]')) return pickAsset(a => { slide().bgImage = Object.assign({ fit: 'cover', dim: 0 }, slide().bgImage || {}, { src: a.url }); markDirty(); drawPanelBody(); redraw(); });

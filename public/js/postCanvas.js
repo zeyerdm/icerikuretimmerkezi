@@ -225,6 +225,14 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
       if (l.shape === 'circle') ctx.ellipse(l.x + l.w / 2, l.y + l.h / 2, l.w / 2, l.h / 2, 0, 0, Math.PI * 2);
       else if (ctx.roundRect) ctx.roundRect(l.x, l.y, l.w, l.h, r);
       else ctx.rect(l.x, l.y, l.w, l.h);
+      // Konuşma balonu kuyruğu: kutunun alt/üst kenarından maskota doğru küçük üçgen (bl, br, tl, tr)
+      if (l.shape !== 'circle' && ['bl', 'br', 'tl', 'tr'].includes(l.tail)) {
+        const t = Math.max(14, Math.min(64, Math.min(l.w, l.h) * 0.32));
+        const right = l.tail[1] === 'r'; const top = l.tail[0] === 't';
+        const bx = Math.max(l.x, Math.min(l.x + l.w - t, right ? l.x + l.w - r - t * 1.5 : l.x + r + t * 0.5));
+        const by = top ? l.y : l.y + l.h;
+        ctx.moveTo(bx, by); ctx.lineTo(bx + t, by); ctx.lineTo(right ? bx + t * 1.25 : bx - t * 0.25, by + (top ? -t * 0.85 : t * 0.85)); ctx.closePath();
+      }
       ctx.fill();
       if (l.strokeW > 0) {
         ctx.save(); ctx.shadowColor = 'transparent';

@@ -325,6 +325,7 @@ function cleanLayer(l) {
   } else {
     Object.assign(out, { shape: l.shape === 'circle' ? 'circle' : 'rect', w: num(l.w, 1, 4000, 100), h: num(l.h, 1, 4000, 100), color: HEX.test(l.color || '') ? l.color : '#5b55e6', radius: num(l.radius, 0, 1000, 0) });
     if (l.role === 'bubble') out.role = 'bubble'; // maskotun konuşma balonu: konuşma yoksa gizlenir
+    if (['bl', 'br', 'tl', 'tr'].includes(l.tail) && l.shape !== 'circle') out.tail = l.tail; // balon kuyruğu
     fx('strokeW', 0, 40); col('strokeColor');
     const gr = cleanGradient(l.gradient); if (gr) out.gradient = gr;
   }

@@ -34,7 +34,7 @@ function analysisPrompt(brand, count = 1, type = 'carousel', combine = true) {
       ? `Ekte ${count} görsel var: beğenilen sosyal medya tasarımı örnekleri (bazıları aynı carousel'in slaytları olabilir). '${brand.name}' markası için hepsinin ORTAK tasarım dilini analiz et ve en iyi yaklaşımı sentezle; hiçbirini doğrudan kopyalama, farklı tasarım kararlarını karıştırıp dağınık bir sonuç üretme.`
       : `Ekteki görsel bir sosyal medya tasarımı örneği. '${brand.name}' markası için bu tasarımın görsel dilini ve yerleşimini çıkar; kopyalama, uyarla.`,
     TYPE_TASK[type] || TYPE_TASK.carousel,
-    'Maskot/karakter varsa image role "mascot" ver; yanına konuşma balonu (shape role "bubble", beyaz yuvarlak kutu) ve içine text role "speech" koy.',
+    'Maskot/karakter varsa image role "mascot" ver; yanına konuşma balonu (shape role "bubble": köşeleri belirgin yuvarlak kutu, rengi referanstaki balonun rengi, çoğunlukla beyaz; "tail" alanına kuyruğun maskota bakan köşesini yaz: bl, br, tl ya da tr) ve içine text role "speech" koy. Balonu ASLA köşeli koyu bir kutu olarak verme; yazısı balon rengiyle zıt (okunur) olsun.',
     'Metin rolleri: title (başlık), body (açıklama), speech (maskot konuşması), num (slayt numarası, ör. "02"), page (ör. "/ 06"), topic (konu etiketi), cta (buton yazısı), text (her slaytta aynı kalan sabit yazı). Başlıkta vurgulanacak kelimeyi *yıldız* içine al ve "highlight" alanına vurgu rengini yaz.',
     'Görseldeki yazıları ve başka markaya ait logo/isimleri KOPYALAMA; metin bloklarına yalnızca rolünü anlatan kısa Türkçe yer tutucu yaz (ör. "Başlık buraya", "Kısa açıklama").',
     'Koordinatlar tasarımın genişliğine/yüksekliğine göre 0 ile 1 arasında oran olsun (x, y sol üst köşe; metinde h, yazının sığması gereken kutu yüksekliği). Yazı boyutu "size" tasarım genişliğinin oranı (ör. 0.08).',
@@ -50,7 +50,7 @@ function analysisPrompt(brand, count = 1, type = 'carousel', combine = true) {
           { type: 'image', role: 'logo', x: 0.06, y: 0.05, w: 0.25, h: 0.07 },
           { type: 'text', role: 'title', text: '*Vurgulu* başlık buraya', x: 0.06, y: 0.15, w: 0.88, h: 0.38, size: 0.1, weight: 900, align: 'left', color: '#ffffff', highlight: '#ff6b00' },
           { type: 'text', role: 'body', text: 'Kısa alt başlık', x: 0.06, y: 0.58, w: 0.8, h: 0.08, size: 0.035, weight: 500, align: 'left', color: '#c7cbd6' },
-          { type: 'shape', role: 'bubble', shape: 'rect', x: 0.2, y: 0.66, w: 0.38, h: 0.07, color: '#ffffff', radius: 0.03 },
+          { type: 'shape', role: 'bubble', shape: 'rect', x: 0.2, y: 0.66, w: 0.38, h: 0.07, color: '#ffffff', radius: 0.03, tail: 'br' },
           { type: 'text', role: 'speech', text: 'Kaydırarak incele', x: 0.23, y: 0.68, w: 0.33, h: 0.04, size: 0.03, weight: 800, align: 'left', color: '#0b132b' },
           { type: 'image', role: 'mascot', x: 0.6, y: 0.62, w: 0.4, h: 0.38 }
         ] },
@@ -74,9 +74,15 @@ export function createDesignRefService({ db, ai, brands, assets }) {
     const id = () => `r${(k++).toString(36)}${newId().slice(0, 5)}`;
     const TEXT_ROLES = ['title', 'body', 'cta', 'label', 'speech', 'num', 'page', 'topic', 'text'];
     const FILL = ['title', 'body', 'cta', 'speech'];
+    // Marka maskotsuz kurulduysa (ve kütüphanede maskot yoksa) maskot, balon ve konuşma blokları şablona alınmaz
+    const skipMascot = (b.scope || {}).hasMascot === false && !mascots.length;
+    const lum = c => { const n = parseInt(String(c).slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
     const slideOf = (blocks, bg, mi) => {
       const layers = [];
+      let mascotBox = null;
       for (const bl of (Array.isArray(blocks) ? blocks : []).slice(0, 14)) {
+        if (skipMascot && (bl.role === 'mascot' || bl.role === 'bubble' || bl.role === 'speech')) continue;
+        if (bl.type === 'image' && bl.role === 'mascot') mascotBox = { x: clamp(bl.x, -0.2, 1, 0) * F.w, y: clamp(bl.y, -0.2, 1, 0) * F.h, w: clamp(bl.w, 0.02, 1.2, 0.5) * F.w, h: clamp(bl.h, 0.02, 1.2, 0.2) * F.h };
         const x = Math.round(clamp(bl.x, -0.2, 1, 0) * F.w);
         const y = Math.round(clamp(bl.y, -0.2, 1, 0) * F.h);
         const w = Math.round(clamp(bl.w, 0.02, 1.2, 0.5) * F.w);
@@ -94,6 +100,7 @@ export function createDesignRefService({ db, ai, brands, assets }) {
         } else if (bl.type === 'shape') {
           const l = { id: id(), type: 'shape', shape: bl.shape === 'circle' ? 'circle' : 'rect', x, y, w, h, color: hex(bl.color, '#e5e7eb'), radius: Math.round(clamp(bl.radius, 0, 0.5, 0) * F.w) };
           if (bl.role === 'bubble') l.role = 'bubble';
+          if (['bl', 'br', 'tl', 'tr'].includes(bl.tail)) l.tail = bl.tail;
           layers.push(l);
         } else if (bl.type === 'image') {
           const role = ['logo', 'mascot'].includes(bl.role) ? bl.role : 'photo';
@@ -107,6 +114,26 @@ export function createDesignRefService({ db, ai, brands, assets }) {
           }
         }
       }
+      // Konuşma balonu düzeltmesi: model balonu çoğu zaman rolsüz, köşeli (ve koyu) bir kutu olarak veriyor.
+      // Konuşma yazısını içine alan kutu balon sayılır; köşeleri yuvarlanır, kuyruğu maskota bakar, yazısı okunur olur.
+      for (const sp of layers.filter(l => l.type === 'text' && l.role === 'speech')) {
+        const cx = sp.x + sp.w / 2; const cy = sp.y + (sp.maxH || sp.size * 1.3) / 2;
+        let bub = layers.filter(l => l.type === 'shape' && l.shape === 'rect' && l.w < F.w * 0.95 && l.h < F.h * 0.6 && cx >= l.x && cx <= l.x + l.w && cy >= l.y && cy <= l.y + l.h).sort((p, q) => p.w * p.h - q.w * q.h)[0];
+        if (!bub) {
+          // Balon hiç verilmemiş: yazının çevresine beyaz balon konur (yazının hemen altına, yani ondan önceki sıraya)
+          const pad = Math.round(sp.size * 0.7);
+          bub = { id: id(), type: 'shape', shape: 'rect', x: sp.x - pad, y: sp.y - pad, w: sp.w + pad * 2, h: Math.round(sp.maxH || sp.size * 1.3) + pad * 2, color: '#ffffff', radius: 0 };
+          layers.splice(layers.indexOf(sp), 0, bub);
+        }
+        bub.role = 'bubble';
+        bub.radius = Math.max(bub.radius || 0, Math.round(Math.min(bub.w, bub.h) * 0.3));
+        if (!bub.tail && mascotBox) {
+          const mx = mascotBox.x + mascotBox.w / 2; const my = mascotBox.y + mascotBox.h / 2;
+          bub.tail = (my < bub.y + bub.h / 2 ? 't' : 'b') + (mx < bub.x + bub.w / 2 ? 'l' : 'r');
+        }
+        if (Math.abs(lum(sp.color) - lum(bub.color)) < 0.35) sp.color = lum(bub.color) > 0.5 ? '#111827' : '#ffffff';
+      }
+      for (const l of layers) if (l.role === 'bubble' && l.type === 'shape') l.radius = Math.max(l.radius || 0, Math.round(Math.min(l.w, l.h) * 0.3));
       return { bg: hex(bg, '#ffffff'), layers };
     };
     // Yeni biçim: kapak / içerik / kapanış; eski biçim (tek blok listesi) de okunur
