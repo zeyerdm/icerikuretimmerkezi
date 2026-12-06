@@ -2309,7 +2309,12 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 .ed-ctxbar .cb-color .cp-trigger-sw { width: 22px !important; height: 22px !important; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25), 0 0 0 1px rgba(0,0,0,.08); }
 /* Araç çubuğu tuvalin üstünde yüzer; yerleşimi kaydırmaz */
 .ed-stage { position: relative; }
-.ed-ctxbar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; margin: 0; }
+.ed-ctxbar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; margin: 0; max-width: calc(100% - 16px) !important; box-sizing: border-box; }
+/* Çubuğa üstte yer ayrılır: tuvalin ve kare düğmelerinin üstüne binmez */
+.ed-stage { padding-top: 64px; }
+.ed-ctxbar.tight .cb-btn svg + span { display: none; }
+.ed-ctxbar.tight .cb-btn { padding: 6px 8px; }
+.ed-ctxbar.tight .cb-sep { margin: 0 2px; }
 
 /* Prompt Studio: tek kutuda yazım alanı */
 .ps-step { font-weight: 600; font-size: .9rem; margin-bottom: var(--s-2); }

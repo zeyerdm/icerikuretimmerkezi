@@ -1250,7 +1250,7 @@ async function renderEditor(view, brand, id, models) {
     const area = $('#ed-stage-area');
     if (!c || !area) return;
     const F = tileInfo() || format();
-    const k = Math.min((area.clientWidth - 48) / F.w, (area.clientHeight - 72) / F.h) * (zoom / 100);
+    const k = Math.min((area.clientWidth - 48) / F.w, (area.clientHeight - 72 - 64 - ($('#ed-tile-bar') ? $('#ed-tile-bar').offsetHeight + 8 : 0)) / F.h) * (zoom / 100);
     c.style.width = `${Math.max(120, Math.round(F.w * k))}px`;
     c.style.height = `${Math.max(120, Math.round(F.h * k))}px`;
   }
@@ -1369,7 +1369,14 @@ async function renderEditor(view, brand, id, models) {
     return null;
   };
   // Seçili öğenin üstündeki araç çubuğu (Canva benzeri): hızlı yazı boyutu, kalın, büyük harf, hizalama, renk, çevir, saydamlık, konum, çoğalt, kilitle, sil
-  function drawCtxBar() {
+  // Araç çubuğu tek satıra sığmıyorsa simgeli düğmelerin yazısı gizlenir (ipucu kalır); böylece tuvalin üstüne taşmaz
+  function fitCtxBar(bar) {
+    bar.classList.remove('tight'); if (!bar.hidden && bar.offsetHeight > 52) bar.classList.add('tight');
+    // Yan panel açılıp kapanınca alan değişir: yeniden ölçülür
+    if (!bar._ro && window.ResizeObserver && bar.parentElement) { bar._ro = new ResizeObserver(() => fitCtxBar(bar)); bar._ro.observe(bar.parentElement); }
+  }
+  function drawCtxBar() { drawCtxBar0(); const bar = $('#ed-ctxbar'); if (bar) fitCtxBar(bar); }
+  function drawCtxBar0() {
     const bar = $('#ed-ctxbar'); if (!bar) return;
     const l = layer(); const many = multi && multi.length > 1;
     if (!l && !many && !pageSel) { bar.hidden = true; bar.innerHTML = ''; return; }
