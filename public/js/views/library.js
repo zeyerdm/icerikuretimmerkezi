@@ -53,7 +53,7 @@ export async function renderLibrary(view, brand) {
         <span>${icon('upload')}</span><span class="strong">${esc(g.label)} yükle</span><span class="small muted">Sürükle bırak ya da tıkla · en fazla ${Math.round(state.meta.maxAssetBytes / 1048576)} MB</span>
       </label>
       <div class="row mt-2 lib-upload-opts">${g.cats.length > 1 ? `<label class="small" for="lib-cat">Tür</label><select class="select w-auto input-sm" id="lib-cat">${g.cats.map(c => `<option value="${c}">${esc(cats[c])}</option>`).join('')}</select>` : ''}
-        <span class="spacer"></span>${g.id === 'gorseller' || g.id === 'tasarimlar' ? `<button type="button" class="btn btn-sm btn-primary" data-brand-gen title="Markanın renkleri ve tarzıyla arka plan, desen ya da illüstrasyon üretir (yapay zekâ)">${icon('sparkle')}Marka için görsel üret</button>` : ''}${g.id === 'gorseller' ? `<button type="button" class="btn btn-sm" data-site-img title="Markanın web sitesindeki görselleri listeler; seçtiklerin kütüphaneye iner">${icon('download')}Siteden görsel çek</button><button type="button" class="btn btn-sm" data-stock-find title="Markanın alanına uygun ücretsiz stok fotoğrafları arar; seçtiklerin kütüphaneye iner">${icon('search')}Stok görsel bul</button>` : ''}<button type="button" class="btn btn-sm btn-ghost" data-pack-upload>${icon('upload')}ZIP ya da paket yükle</button></div>
+        <span class="spacer"></span>${g.id === 'gorseller' || g.id === 'tasarimlar' ? `<button type="button" class="btn btn-sm btn-primary" data-brand-gen title="Markanın renkleri ve tarzıyla arka plan, desen ya da illüstrasyon üretir (yapay zekâ)">${icon('sparkle')}Marka için görsel üret</button>` : ''}${g.id === 'gorseller' ? `<button type="button" class="btn btn-sm" data-site-img title="Markanın web sitesindeki görselleri listeler; seçtiklerin kütüphaneye iner">${icon('download')}Siteden görsel çek</button><button type="button" class="btn btn-sm" data-shot title="Sitede kodla çizilmiş arayüzleri (görsel dosyası olmayan bölümleri) ekran görüntüsüyle alır">${icon('image')}Ekran görüntüsü al</button><button type="button" class="btn btn-sm" data-stock-find title="Markanın alanına uygun ücretsiz stok fotoğrafları arar; seçtiklerin kütüphaneye iner">${icon('search')}Stok görsel bul</button>` : ''}<button type="button" class="btn btn-sm btn-ghost" data-pack-upload>${icon('upload')}ZIP ya da paket yükle</button></div>
       ${list.length
         ? `<div class="lib-grid">${list.map(a => `
           <figure class="lib-item asset" data-asset-id="${esc(a.id)}">
@@ -190,6 +190,68 @@ export async function renderLibrary(view, brand) {
     void made;
   }
 
+  // Ekran görüntüsü al: sitede kodla çizilmiş (görsel dosyası olmayan) uygulama arayüzleri gibi bölümler için.
+  // Kullanıcı sekmeyi/pencereyi seçer, canlı önizlemeden kareyi yakalar, isterse sürükleyerek kırpar; kütüphaneye iner.
+  function shotModal() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return toast('Bu tarayıcı ekran yakalamayı desteklemiyor. Win+Shift+S ile görüntü alıp bu sayfaya Ctrl+V ile yapıştırabilirsin.', 'info', 7000);
+    let stream = null; let shot = false; let sel = null; let added = 0; let watch = null;
+    const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; clearInterval(watch); };
+    const m = openModal({ title: 'Ekran görüntüsü al', submitLabel: 'Bitti',
+      body: `<p class="small muted mb-2">Sitende kodla çizilmiş arayüz, tablo ya da bölümleri görsel olarak almak için: önce o sayfayı tarayıcıda aç, sonra aşağıdan o sekmeyi seç. Sekmede istediğin yere kaydırıp buraya dön ve kareyi yakala.</p>
+        <div class="row mb-2"><button type="button" class="btn btn-primary" id="ss-pick">${icon('image')}Sekme / pencere seç</button><button type="button" class="btn" id="ss-snap" hidden>Bu kareyi yakala</button><button type="button" class="btn" id="ss-back" hidden>Yeniden yakala</button><span class="spacer"></span><button type="button" class="btn btn-primary" id="ss-add" hidden>Kütüphaneye ekle</button></div>
+        <div class="ss-wrap" id="ss-wrap" hidden><video id="ss-video" muted playsinline></video><canvas id="ss-canvas" hidden></canvas><div class="ss-sel" id="ss-sel" hidden></div></div>
+        <p class="xsmall muted mt-2" id="ss-hint"></p>`,
+      onSubmit: async () => { stop(); if (added) { added = 0; group = 'gorseller'; await load(); } } });
+    const $ = id => m.form.querySelector(id);
+    const video = $('#ss-video'); const canvas = $('#ss-canvas'); const wrap = $('#ss-wrap'); const box = $('#ss-sel'); const hint = $('#ss-hint');
+    // Pencere başka yoldan kapanırsa (Vazgeç, Esc) paylaşım da biter
+    watch = setInterval(() => { if (!m.form.isConnected) { stop(); if (added) { added = 0; group = 'gorseller'; load(); } } }, 500);
+    const mode = live => {
+      video.hidden = !live; canvas.hidden = live; box.hidden = true; sel = null;
+      $('#ss-snap').hidden = !live; $('#ss-back').hidden = live || !stream; $('#ss-add').hidden = live;
+      hint.textContent = live ? 'Canlı önizleme. Seçtiğin sekmede istediğin bölümü ekrana getir, sonra "Bu kareyi yakala".' : 'İstersen görüntünün üzerinde sürükleyerek yalnız bir bölümü seç; seçmezsen tamamı eklenir.';
+    };
+    $('#ss-pick').addEventListener('click', async () => {
+      try {
+        const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        if (stream) stream.getTracks().forEach(t => t.stop());
+        stream = st; video.srcObject = st; await video.play(); wrap.hidden = false; mode(true);
+        st.getVideoTracks()[0].addEventListener('ended', () => { if (stream !== st) return; stream = null; if (!video.hidden) { wrap.hidden = true; $('#ss-snap').hidden = true; hint.textContent = 'Paylaşım bitti. Yeniden seçebilirsin.'; } else $('#ss-back').hidden = true; });
+      } catch (err) { if (err && err.name !== 'NotAllowedError' && err.name !== 'AbortError') toast('Ekran yakalanamadı: ' + err.message, 'error'); }
+    });
+    $('#ss-snap').addEventListener('click', () => {
+      if (!video.videoWidth) return toast('Görüntü henüz gelmedi; bir saniye sonra yeniden dene.', 'info');
+      canvas.width = video.videoWidth; canvas.height = video.videoHeight; canvas.getContext('2d').drawImage(video, 0, 0);
+      shot = true; mode(false);
+    });
+    $('#ss-back').addEventListener('click', () => mode(true));
+    // Kırpma: görüntü üzerinde sürükle
+    let from = null;
+    const at = e => { const r = canvas.getBoundingClientRect(); return { x: Math.min(r.width, Math.max(0, e.clientX - r.left)), y: Math.min(r.height, Math.max(0, e.clientY - r.top)) }; };
+    const paint = () => { if (!sel) { box.hidden = true; return; } box.hidden = false; Object.assign(box.style, { left: sel.x + 'px', top: sel.y + 'px', width: sel.w + 'px', height: sel.h + 'px' }); };
+    wrap.addEventListener('pointerdown', e => { if (canvas.hidden) return; e.preventDefault(); from = at(e); sel = null; paint(); try { wrap.setPointerCapture(e.pointerId); } catch { /* yakalanamazsa da sürükleme çalışır */ } });
+    wrap.addEventListener('pointermove', e => { if (!from) return; const p = at(e); sel = { x: Math.min(from.x, p.x), y: Math.min(from.y, p.y), w: Math.abs(p.x - from.x), h: Math.abs(p.y - from.y) }; paint(); });
+    wrap.addEventListener('pointerup', () => { from = null; if (sel && (sel.w < 12 || sel.h < 12)) { sel = null; paint(); } });
+    $('#ss-add').addEventListener('click', async e => {
+      if (!shot) return;
+      const r = canvas.getBoundingClientRect(); const k = canvas.width / r.width;
+      const c = sel ? { x: Math.round(sel.x * k), y: Math.round(sel.y * k), w: Math.round(sel.w * k), h: Math.round(sel.h * k) } : { x: 0, y: 0, w: canvas.width, h: canvas.height };
+      const out = document.createElement('canvas'); out.width = c.w; out.height = c.h; out.getContext('2d').drawImage(canvas, c.x, c.y, c.w, c.h, 0, 0, c.w, c.h);
+      try {
+        await busy(e.currentTarget, async () => {
+          let blob = await new Promise(res => out.toBlob(res, 'image/png'));
+          if (blob && blob.size > 6 * 1024 * 1024) blob = await new Promise(res => out.toBlob(res, 'image/jpeg', 0.92));
+          if (!blob) throw new Error('Görüntü hazırlanamadı.');
+          const file = new File([blob], 'ekran.' + (blob.type === 'image/jpeg' ? 'jpg' : 'png'), { type: blob.type });
+          const up = await api.uploadAsset(brand.id, file, 'brand_image', 'Arayüz · ekran görüntüsü');
+          const a = up && (up.asset || up); if (a && a.id) await api.updateAsset(brand.id, a.id, { tags: 'site, arayüz' }).catch(() => {});
+        });
+        added++; toast(`Görüntü kütüphaneye eklendi (${added}).`, 'success');
+        if (stream) mode(true); else { sel = null; paint(); }
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
   // Siteden görsel çek: markanın web sitesindeki görseller listelenir; seçilenler "site" etiketiyle kütüphaneye iner
   function siteModal() {
     let items = [];
@@ -222,11 +284,6 @@ export async function renderLibrary(view, brand) {
   // Stok görsel bul: markanın sektörü ve açıklamasından arama önerileri çıkar; sonuçlardan seçilenler kütüphaneye iner
   // ("stok" etiketiyle; ortak şablonlardaki fotoğraf alanları bu görsellerle dolar)
   function stockModal() {
-    const STOP0 = new Set(['için', 'olan', 'olarak', 'gibi', 'daha', 'kadar', 'ile', 'veya', 'ama', 'çok', 'her', 'bir', 'bu', 'şu', 've', 'de', 'da', 'ürün', 'ürünler', 'marka', 'markası', 'hizmet', 'hizmetleri', 'sunan', 'sunar', 'yapan', 'üreten', 'kaliteli', 'müşteri', 'müşterilere']);
-    const words = t => String(t || '').toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşü]+/).filter(w => w.length >= 4 && !STOP.has(w));
-    const freq = new Map(); words(brand.description).forEach(w => freq.set(w, (freq.get(w) || 0) + 1));
-    const sectorParts = String(brand.sector || '').split(/[,/;&]| ve /).map(s => s.trim()).filter(s => s.length >= 2);
-    void freq; void sectorParts;
     let sugg = [];
     let items = []; let page = 0; let q = '';
     const m = openModal({ title: 'Stok görsel bul', submitLabel: 'Seçilenleri ekle',
@@ -277,6 +334,7 @@ export async function renderLibrary(view, brand) {
     body.querySelector('[data-pack-upload]').addEventListener('click', packModal);
     const sf = body.querySelector('[data-stock-find]'); if (sf) sf.addEventListener('click', stockModal);
     const si = body.querySelector('[data-site-img]'); if (si) si.addEventListener('click', siteModal);
+    const ss = body.querySelector('[data-shot]'); if (ss) ss.addEventListener('click', shotModal);
     const bg = body.querySelector('[data-brand-gen]'); if (bg) bg.addEventListener('click', brandGenModal);
   }
 
