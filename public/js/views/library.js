@@ -198,25 +198,29 @@ export async function renderLibrary(view, brand) {
     const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; clearInterval(watch); };
     const m = openModal({ title: 'Ekran görüntüsü al', submitLabel: 'Bitti',
       body: `<p class="small muted mb-2">Sitende kodla çizilmiş arayüz, tablo ya da bölümleri görsel olarak almak için: önce o sayfayı tarayıcıda aç, sonra aşağıdan o sekmeyi seç. Sekmede istediğin yere kaydırıp buraya dön ve kareyi yakala.</p>
-        <div class="row mb-2"><button type="button" class="btn btn-primary" id="ss-pick">${icon('image')}Sekme / pencere seç</button><button type="button" class="btn" id="ss-snap" hidden>Bu kareyi yakala</button><button type="button" class="btn" id="ss-back" hidden>Yeniden yakala</button><span class="spacer"></span><button type="button" class="btn btn-primary" id="ss-add" hidden>Kütüphaneye ekle</button></div>
+        <div class="row mb-2"><button type="button" class="btn btn-primary" id="ss-pick">${icon('image')}Sekme / pencere seç</button><button type="button" class="btn btn-primary" id="ss-quick" hidden>Yakala ve ekle</button><button type="button" class="btn" id="ss-snap" hidden>Kırparak yakala</button><button type="button" class="btn" id="ss-back" hidden>Yeniden yakala</button><span class="spacer"></span><button type="button" class="btn btn-primary" id="ss-add" hidden>Kütüphaneye ekle</button></div>
         <div class="ss-wrap" id="ss-wrap" hidden><video id="ss-video" muted playsinline></video><canvas id="ss-canvas" hidden></canvas><div class="ss-sel" id="ss-sel" hidden></div></div>
         <p class="xsmall muted mt-2" id="ss-hint"></p>`,
-      onSubmit: async () => { stop(); if (added) { added = 0; group = 'gorseller'; await load(); } } });
+      onSubmit: async () => {
+        // Canlı önizleme video kaydı değildir: hiçbir kare eklenmeden kapatılmasın
+        if (stream && !added) throw new Error('Henüz görüntü eklenmedi. "Yakala ve ekle"ye bas; eklemeden çıkmak için Vazgeç.');
+        stop(); if (added) { added = 0; group = 'gorseller'; await load(); }
+      } });
     const $ = id => m.form.querySelector(id);
     const video = $('#ss-video'); const canvas = $('#ss-canvas'); const wrap = $('#ss-wrap'); const box = $('#ss-sel'); const hint = $('#ss-hint');
     // Pencere başka yoldan kapanırsa (Vazgeç, Esc) paylaşım da biter
     watch = setInterval(() => { if (!m.form.isConnected) { stop(); if (added) { added = 0; group = 'gorseller'; load(); } } }, 500);
     const mode = live => {
       video.hidden = !live; canvas.hidden = live; box.hidden = true; sel = null;
-      $('#ss-snap').hidden = !live; $('#ss-back').hidden = live || !stream; $('#ss-add').hidden = live;
-      hint.textContent = live ? 'Canlı önizleme. Seçtiğin sekmede istediğin bölümü ekrana getir, sonra "Bu kareyi yakala".' : 'İstersen görüntünün üzerinde sürükleyerek yalnız bir bölümü seç; seçmezsen tamamı eklenir.';
+      $('#ss-snap').hidden = !live; $('#ss-quick').hidden = !live; $('#ss-back').hidden = live || !stream; $('#ss-add').hidden = live;
+      hint.textContent = live ? 'Bu canlı önizlemedir; video kaydedilmez. Seçtiğin sekmede istediğin bölümü ekrana getir, buraya dön ve "Yakala ve ekle"ye bas: o anki görüntü kütüphaneye resim olarak eklenir. Her bölüm için yeniden basabilirsin.' : 'İstersen görüntünün üzerinde sürükleyerek yalnız bir bölümü seç; seçmezsen tamamı eklenir.';
     };
     $('#ss-pick').addEventListener('click', async () => {
       try {
         const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
         if (stream) stream.getTracks().forEach(t => t.stop());
         stream = st; video.srcObject = st; await video.play(); wrap.hidden = false; mode(true);
-        st.getVideoTracks()[0].addEventListener('ended', () => { if (stream !== st) return; stream = null; if (!video.hidden) { wrap.hidden = true; $('#ss-snap').hidden = true; hint.textContent = 'Paylaşım bitti. Yeniden seçebilirsin.'; } else $('#ss-back').hidden = true; });
+        st.getVideoTracks()[0].addEventListener('ended', () => { if (stream !== st) return; stream = null; if (!video.hidden) { wrap.hidden = true; $('#ss-snap').hidden = true; $('#ss-quick').hidden = true; hint.textContent = 'Paylaşım bitti. Yeniden seçebilirsin.'; } else $('#ss-back').hidden = true; });
       } catch (err) { if (err && err.name !== 'NotAllowedError' && err.name !== 'AbortError') toast('Ekran yakalanamadı: ' + err.message, 'error'); }
     });
     $('#ss-snap').addEventListener('click', () => {
@@ -225,6 +229,8 @@ export async function renderLibrary(view, brand) {
       shot = true; mode(false);
     });
     $('#ss-back').addEventListener('click', () => mode(true));
+    // Tek adım: o anki kareyi kırpmadan kütüphaneye ekler
+    $('#ss-quick').addEventListener('click', () => { $('#ss-snap').click(); if (shot && !canvas.hidden) $('#ss-add').click(); });
     // Kırpma: görüntü üzerinde sürükle
     let from = null;
     const at = e => { const r = canvas.getBoundingClientRect(); return { x: Math.min(r.width, Math.max(0, e.clientX - r.left)), y: Math.min(r.height, Math.max(0, e.clientY - r.top)) }; };
