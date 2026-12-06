@@ -184,6 +184,13 @@ export const api = {
   setTextPools: (id, body) => request('PUT', `${b(id)}/text-pools`, body),
   postAiEdit: (id, body) => request('POST', `${b(id)}/posts/ai-edit`, body),
   // Global öğe kütüphanesi (yönetim paneli)
+  stockStatus: () => request('GET', '/api/stock'),
+  stockSetKey: (provider, apiKey) => request('PUT', `/api/stock/keys/${provider}`, { apiKey }),
+  stockClearKey: provider => request('DELETE', `/api/stock/keys/${provider}`),
+  stockPhotos: (q, page = 1) => request('GET', `/api/stock/photos?q=${encodeURIComponent(q)}&page=${page}`),
+  stockIcons: q => request('GET', `/api/stock/icons?q=${encodeURIComponent(q)}`),
+  stockImportPhoto: (id, provider, pid) => request('POST', `${b(id)}/stock/photos`, { provider, id: pid }),
+  stockImportIcon: iid => request('POST', '/api/stock/icons', { id: iid }),
   elements: (all = false) => request('GET', `/api/elements${all ? '?all=1' : ''}`),
   elementLicenses: () => request('GET', '/api/elements/licenses'),
   uploadElement: (file, meta) => request('POST', `/api/elements?${new URLSearchParams(meta)}`, file, { 'Content-Type': file.type || 'application/octet-stream' }),

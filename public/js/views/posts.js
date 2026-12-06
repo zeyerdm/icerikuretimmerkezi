@@ -57,6 +57,8 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 // Kopyalanan katman(lar): düzenleyiciden çıkıp başka bir tasarıma girince de durur (marka değişince boşalır)
 let clip = null;
 let clipBrand = null;
+// Stok araması: son arama ve sonuçlar panel kapanıp açılınca (ve tasarım değişince) durur
+const stockState = { tab: 'photo', status: null, photo: { q: '', items: [], page: 1, more: false, busy: false, err: '', done: false }, icon: { q: '', items: [], page: 1, more: false, busy: false, err: '', done: false } };
 
 // Tasarımı şablon olarak kaydet: yeni şablon mu, kayıtlı bir şablonun yeni sürümü mü (önceki üretimler değişmez)
 async function saveAsTemplateModal(brand, post, { currentTplId = null, beforeSave = null, done = null } = {}) {
@@ -953,7 +955,7 @@ async function openVisualLibraryModal(brand, onApply = null) {
 // Tam ekran: üstte Dosya / Yeniden boyutlandır / Paylaş menüleri; solda araç rayı ve tıklandıkça açılıp kapanan panel;
 // ortada sabit tasarım alanı (sayfa kaymaz); altta sayfa şeridi ve yakınlaştırma; sağda yalnızca bir öğe seçiliyken ayarlar.
 const RAIL = [
-  ['metin', 'Metin', 'edit'], ['katmanlar', 'Katmanlar', 'layers'], ['ogeler', 'Öğeler', 'palette'], ['marka', 'Marka', 'identity'], ['yuklemeler', 'Yüklemeler', 'upload'],
+  ['metin', 'Metin', 'edit'], ['katmanlar', 'Katmanlar', 'layers'], ['ogeler', 'Öğeler', 'palette'], ['marka', 'Marka', 'identity'], ['yuklemeler', 'Yüklemeler', 'upload'], ['stok', 'Stok', 'search'],
   ['sablonlar', 'Şablonlar', 'grid'], ['zemin', 'Zemin', 'image'], ['kontrol', 'Kontrol', 'check'], ['ai', 'AI', 'sparkle'], ['aciklama', 'Açıklama', 'notes']
 ];
 
@@ -1449,6 +1451,87 @@ async function renderEditor(view, brand, id, models) {
     host.ondragstart = e => { const b = e.target.closest('[data-el]'); if (!b) return; e.dataTransfer.setData('text/x-element', b.dataset.el); e.dataTransfer.effectAllowed = 'copy'; };
   }
   // Öğeyi tuvale ekler (at: tuval koordinatı; replaceTarget varsa yerinde değiştirir; yoksa ortaya)
+  // Stok paneli: internetten ücretsiz fotoğraf (Pexels, Pixabay) ve ikon (Iconify) araması. Seçilen fotoğraf markanın
+  // kütüphanesine, ikon ortak öğe kütüphanesine iner ve tasarıma eklenir. Arama sunucudan geçer.
+  async function drawStock(box, head) {
+    const S = stockState;
+    if (!S.status) { try { S.status = await api.stockStatus(); } catch (err) { box.innerHTML = `${head}<p class="small muted">${esc(err.message)}</p>`; return; } }
+    const provs = S.status.providers; const conn = provs.filter(p => p.connected);
+    const photo = S.tab === 'photo'; const cur = S[S.tab];
+    const keyForm = provs.filter(p => !p.connected).map(p => `<div class="field mb-2"><label for="ed-stock-key-${p.id}">${esc(p.label)} anahtarı</label>
+        <div class="row"><input class="input input-sm grow" id="ed-stock-key-${p.id}" type="password" autocomplete="off" placeholder="Anahtarı yapıştır"><button type="button" class="btn btn-sm" data-stock-key="${p.id}">Bağla</button></div>
+        <a class="link xsmall" href="${esc(p.keyUrl)}" target="_blank" rel="noopener noreferrer">Ücretsiz anahtar al (${esc(p.label)})</a></div>`).join('');
+    box.innerHTML = `${head}
+      <div class="chips mb-2"><button type="button" class="chip ${photo ? 'active' : ''}" data-stock-tab="photo">Fotoğraf</button><button type="button" class="chip ${photo ? '' : 'active'}" data-stock-tab="icon">İkon</button></div>
+      ${photo && !conn.length ? `<p class="small mb-2">Fotoğraf aramak için Pexels ya da Pixabay'in <b>ücretsiz</b> anahtarı gerekiyor. Birini bağlaman yeterli; anahtar bu bilgisayarda şifreli saklanır.</p>${keyForm}`
+        : `<div class="row mb-2"><input class="input input-sm grow" id="ed-stock-q" type="search" maxlength="100" placeholder="${photo ? 'Fotoğraf ara (ör. zeytin, kahvaltı, ofis)' : 'İkon ara, İngilizce (ör. heart, leaf, phone)'}" value="${esc(cur.q)}" aria-label="Stok ara"><button type="button" class="btn btn-sm" data-stock-go>Ara</button></div>
+          <div id="ed-stock-res"></div>
+          ${photo ? `<p class="xsmall muted mt-3">Fotoğraflar ${conn.map(p => `<a class="link" href="${esc(p.site)}" target="_blank" rel="noopener noreferrer">${esc(p.label)}</a>`).join(' ve ')} üzerinden gelir; ticari kullanımı ücretsizdir. Tıkladığın fotoğraf kütüphanene iner.</p>
+            <details class="mt-2"><summary class="xsmall">Bağlantılar</summary>${conn.map(p => `<div class="row mt-2"><span class="small grow">${esc(p.label)} bağlı</span><button type="button" class="btn btn-sm btn-ghost" data-stock-unkey="${p.id}">Kaldır</button></div>`).join('')}<div class="mt-2">${keyForm}</div></details>`
+            : '<p class="xsmall muted mt-3">İkonlar <a class="link" href="https://iconify.design" target="_blank" rel="noopener noreferrer">Iconify</a> üzerindeki açık kaynak setlerden gelir; yalnız atıf yazmadan kullanılabilen lisanslar listelenir. Tıkladığın ikon Öğeler kütüphanesine de eklenir, rengi değiştirilebilir.</p>'}`}`;
+    const res = () => {
+      const el = box.querySelector('#ed-stock-res'); if (!el) return;
+      if (cur.busy && !cur.items.length) { el.innerHTML = '<p class="small muted">Aranıyor…</p>'; return; }
+      if (cur.err) { el.innerHTML = `<p class="small" role="alert">${esc(cur.err)}</p>`; return; }
+      if (!cur.items.length) { el.innerHTML = `<p class="small muted">${cur.done ? 'Sonuç bulunamadı; başka bir kelime dene' + (photo ? '.' : ' (ikon araması İngilizce çalışır).') : 'Aramak istediğini yaz ve Enter\'a bas.'}</p>`; return; }
+      el.innerHTML = `<div class="ed-asset-grid">${cur.items.map((it, i) => `<button type="button" class="ed-asset" data-stock-pick="${i}" title="${esc([it.name, it.author].filter(Boolean).join(' · '))}"><img src="${esc(it.thumb)}" alt="${esc(it.name || '')}" loading="lazy"></button>`).join('')}</div>
+        ${cur.more ? `<button type="button" class="btn btn-sm w-full mt-2" data-stock-more ${cur.busy ? 'disabled' : ''}>${cur.busy ? 'Yükleniyor…' : 'Daha fazla göster'}</button>` : ''}`;
+    };
+    const search = async page => {
+      const q = (box.querySelector('#ed-stock-q') || {}).value || cur.q;
+      if (String(q).trim().length < 2) return toast('Aramak için en az iki harf yaz.', 'info');
+      if (page === 1) cur.items = [];
+      Object.assign(cur, { q, busy: true, err: '', done: false }); res();
+      try {
+        const r = photo ? await api.stockPhotos(q, page) : await api.stockIcons(q);
+        cur.items = cur.items.concat(r.items); cur.page = page; cur.more = Boolean(r.more);
+        if (r.notes && r.notes.length) toast(r.notes[0], 'info', 4000);
+      } catch (err) { cur.err = err.message; }
+      cur.busy = false; cur.done = true; res();
+    };
+    res();
+    const qi = box.querySelector('#ed-stock-q');
+    if (qi) qi.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(1); } });
+    box.onclick = async e => {
+      if (panel !== 'stok') { box.onclick = null; return; }
+      const t = e.target;
+      const tab = t.closest('[data-stock-tab]');
+      if (tab) { S.tab = tab.dataset.stockTab; return drawStock(box, head); }
+      if (t.closest('[data-stock-go]')) return search(1);
+      if (t.closest('[data-stock-more]')) return search(cur.page + 1);
+      const kb = t.closest('[data-stock-key]');
+      if (kb) {
+        const v = (box.querySelector(`#ed-stock-key-${kb.dataset.stockKey}`) || {}).value || '';
+        if (!v.trim()) return toast('Önce anahtarı yapıştır.', 'info');
+        try { S.status = await busy(kb, () => api.stockSetKey(kb.dataset.stockKey, v.trim())); toast('Bağlandı; artık fotoğraf arayabilirsin.', 'success'); drawStock(box, head); } catch (err) { toast(err.message, 'error', 6000); }
+        return;
+      }
+      const un = t.closest('[data-stock-unkey]');
+      if (un) { try { S.status = await api.stockClearKey(un.dataset.stockUnkey); drawStock(box, head); } catch (err) { toast(err.message, 'error'); } return; }
+      const pk = t.closest('[data-stock-pick]');
+      if (!pk || pk.disabled) return;
+      const it = cur.items[Number(pk.dataset.stockPick)]; if (!it) return;
+      pk.disabled = true; pk.classList.add('is-busy');
+      try {
+        if (photo) {
+          const { asset } = await api.stockImportPhoto(brand.id, it.provider, it.id);
+          assetCache = null;
+          if (replaceTarget) addAssetLayer(asset);
+          else {
+            const F = format(); const k = Math.min((F.w * 0.7) / (it.w || 1), (F.h * 0.7) / (it.h || 1));
+            const w = Math.round((it.w || 800) * k); const h = Math.round((it.h || 800) * k);
+            addLayer({ id: uid(), type: 'image', src: asset.url, assetId: asset.id, x: Math.round((F.w - w) / 2), y: Math.round((F.h - h) / 2), w, h });
+          }
+          toast(`Fotoğraf eklendi${it.author ? ' (' + it.author + ')' : ''}; kütüphanende de duruyor.`, 'success', 3500);
+        } else {
+          const { element } = await api.stockImportIcon(it.id);
+          const item = (await loadCustom(api, true)).find(x => x.id === `custom:${element.id}`);
+          if (item) addElement(item); else toast('İkon kütüphaneye eklendi; Öğeler panelinde bulabilirsin.', 'info');
+        }
+      } catch (err) { toast(err.message, 'error', 6000); }
+      pk.disabled = false; pk.classList.remove('is-busy');
+    };
+  }
   function addElement(it, at) {
     const F = format(); markUsed(it.id);
     const rep = replaceTarget ? slide().layers.find(x => x.id === replaceTarget) : null;
@@ -1624,6 +1707,7 @@ async function renderEditor(view, brand, id, models) {
         <p class="xsmall muted mt-1">Renge tıklayınca seçili öğeye, öğe seçili değilse slayt zeminine uygulanır.</p>`;
       return;
     }
+    if (panel === 'stok') return drawStock(box, head);
     if (panel === 'yuklemeler') {
       const list = await assets();
       const cats = [...new Map(list.map(a => [a.category, a.categoryLabel])).entries()];

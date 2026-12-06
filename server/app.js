@@ -24,6 +24,7 @@ import { createPromptService } from './services/prompts.js';
 import { createPresetService } from './services/promptPresets.js';
 import { createGenQueue } from './services/genQueue.js';
 import { createElementService, MAX_ELEMENT_BYTES } from './services/elements.js';
+import { createStockService } from './services/stock.js';
 import { createPerfService } from './services/perf.js';
 import { createImageService } from './services/images.js';
 import { createFeedbackService } from './services/feedback.js';
@@ -115,7 +116,7 @@ function securityHeaders(req, res, next) {
 
 const TOKEN_SETTING = 'update.githubToken';
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'data'), root = ROOT, aiProvider, aiProviders, fetchImpl, updateFetch, driveFetch, aiRetryDelays, videoPollMs, onboardReadMs, siteFetch, siteAllowPrivate = false, remoteSpawn, remoteBins, remoteAccess = process.env.REMOTE_ACCESS === '1', queueAutostart = true, restart = code => process.exit(code) } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'data'), root = ROOT, aiProvider, aiProviders, fetchImpl, updateFetch, driveFetch, stockFetch, aiRetryDelays, videoPollMs, onboardReadMs, siteFetch, siteAllowPrivate = false, remoteSpawn, remoteBins, remoteAccess = process.env.REMOTE_ACCESS === '1', queueAutostart = true, restart = code => process.exit(code) } = {}) {
   fs.mkdirSync(dataDir, { recursive: true });
   const db = openDb(path.join(dataDir, 'app.db'));
   const ownerId = ensureOwner(db);
@@ -1031,6 +1032,28 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.put('/brands/:brandId/perf/:month/active', (req, res) => res.json({ report: perf.setActive(req.brand.id, req.params.month, Boolean((req.body || {}).active)) }));
 
   // --- Global öğe kütüphanesi (yönetim paneli) ---
+  // --- Stok fotoğraf (Pexels, Pixabay) ve ikon (Iconify) araması: tarayıcı dışarı bağlanmaz, her şey buradan geçer ---
+  const stock = createStockService(Object.assign({ settings, assets, elements }, stockFetch ? { fetchImpl: stockFetch } : {}));
+  api.get('/stock', (req, res) => res.json(stock.status()));
+  api.put('/stock/keys/:provider', route(async (req, res) => res.json(await stock.setKey(String(req.params.provider), readKey(req.body)))));
+  api.delete('/stock/keys/:provider', (req, res) => res.json(stock.clearKey(String(req.params.provider))));
+  api.get('/stock/photos', route(async (req, res) => res.json(await stock.searchPhotos(req.query.q, { page: req.query.page, provider: String(req.query.provider || '') }))));
+  api.get('/stock/icons', route(async (req, res) => res.json(await stock.searchIcons(req.query.q))));
+  api.get('/stock/thumb/:provider/:id', route(async (req, res) => {
+    const f = await stock.thumb(String(req.params.provider), String(req.params.id));
+    res.setHeader('Content-Type', f.mime);
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (f.svg) res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    res.send(f.buffer);
+  }));
+  api.post('/stock/icons', route(async (req, res) => res.status(201).json({ element: await stock.importIcon(String((req.body || {}).id || '')) })));
+  api.post('/brands/:brandId/stock/photos', route(async (req, res) => {
+    const asset = await stock.importPhoto(req.brand.id, String((req.body || {}).provider || ''), String((req.body || {}).id || ''));
+    brands.logActivity(req.brand.id, 'asset.uploaded', `Stok fotoğraf eklendi: ${asset.label}`);
+    res.status(201).json({ asset });
+  }));
+
   const elMeta = q => ({ name: q.name, category: q.category, tags: q.tags, pack: q.pack, published: q.published, license: q.license, author: q.author, attribution: q.attribution, sourceUrl: q.sourceUrl });
   api.get('/elements', (req, res) => res.json({ elements: elements.list({ all: req.query.all === '1' }), categories: elements.categories, licenses: elements.licenses }));
   api.get('/elements/licenses', (req, res) => res.json({ custom: elements.licenseSummary() }));
