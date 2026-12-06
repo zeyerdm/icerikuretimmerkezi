@@ -3,7 +3,7 @@
 // Kullanılan fikir işaretli durur ve stüdyoların "rastgele fikir çek"ine girmez; çok benzer fikir eklenince uyarı çıkar.
 import { api, trashBatch } from '../api.js';
 import { esc, icon, toast, timeAgo, pageHead, emptyState, busy, openModal } from '../ui.js';
-import { state, go } from '../app.js';
+import { state, go, inScope, noMascot } from '../app.js';
 import { contentModal } from './forms.js';
 import { aiModels, modelSelect, busyTimer, aiNote } from '../aiPicker.js';
 
@@ -57,7 +57,7 @@ export async function renderIdeas(view, brand) {
           </span></div>
         <div class="idea-menu" data-menu="${esc(i.id)}" role="menu" hidden>
           ${aiReady ? `<button type="button" role="menuitem" data-similar="${esc(i.id)}">${icon('sparkle')}Benzerlerini üret…</button>` : ''}
-          <a role="menuitem" href="#/m/${esc(brand.id)}/linkedin/idea-${esc(i.id)}">${icon('send')}LinkedIn yazısı yaz</a>
+          ${inScope('linkedin', brand) ? `<a role="menuitem" href="#/m/${esc(brand.id)}/linkedin/idea-${esc(i.id)}">${icon('send')}LinkedIn yazısı yaz</a>` : ''}
           <button type="button" role="menuitem" data-used="${esc(i.id)}">${icon('check')}${i.used ? 'Kullanılmadı olarak işaretle' : 'Kullanıldı olarak işaretle'}</button>
           <button type="button" role="menuitem" data-archive="${esc(i.id)}">${icon('archive')}${i.archived ? 'Arşivden çıkar' : 'Arşivle'}</button>
 
@@ -90,7 +90,7 @@ export async function renderIdeas(view, brand) {
         <div class="form-grid">
           <div class="field full"><label for="bg-tpl">Şablon</label><select class="select" id="bg-tpl" name="templateId"><option value="">Her fikre en uygun şablon (yoksa marka yerleşimi)</option>${usable.map(t => `<option value="${esc(t.id)}">${t.pack ? `${esc(t.pack)} / ` : ''}${esc(t.name)} V${t.version || 1} · ${esc(t.kindLabel)}</option>`).join('')}</select></div>
           <div class="field"><label for="bg-slides">Slayt (carousel)</label><select class="select" id="bg-slides" name="slides"><option value="">Şablondaki kadar</option>${[3, 4, 5, 6, 7, 8].map(n => `<option>${n}</option>`).join('')}</select></div>
-          <div class="field"><label for="bg-mascot">Maskot</label><select class="select" id="bg-mascot" name="mascot"><option value="auto">Otomatik yerleştir</option><option value="none">Kullanma</option></select></div>
+          ${noMascot(brand) ? '<input type="hidden" name="mascot" value="none">' : '<div class="field"><label for="bg-mascot">Maskot</label><select class="select" id="bg-mascot" name="mascot"><option value="auto">Otomatik yerleştir</option><option value="none">Kullanma</option></select></div>'}
           <div class="field full"><label for="bg-model">Model</label>${modelSelect(models, 'yazim', { id: 'bg-model' })}</div>
         </div>`,
       onSubmit: async (fd, form) => {

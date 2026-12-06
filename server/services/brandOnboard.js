@@ -55,8 +55,8 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
     add('colors', !b.colors.primary, { type: 'color', label: 'Markanın ana rengi ne?' });
     add('hasMascot', visual && !counts.mascot && idt.hasMascot === undefined && s.hasMascot == null, { type: 'yesno', label: 'Markanın bir maskotu var mı?', yes: 'Evet, var', no: 'Hayır' });
     add('mascotUpload', visual && (idt.hasMascot || s.hasMascot) && !counts.mascot, { type: 'upload', label: 'Maskotun görsellerini at (farklı pozlar olursa daha iyi).', category: 'mascot', multiple: true });
-    add('mascotName', visual && (idt.hasMascot || counts.mascot) && !(idt.mascotName || book.name), { type: 'text', label: 'Maskotun adı ne?' });
-    add('mascotPersonality', visual && (idt.hasMascot || counts.mascot) && !book.personality, { type: 'many', label: 'Maskot nasıl bir karakter?', options: CHOICES.mascotPersonality, other: true });
+    add('mascotName', visual && s.hasMascot !== false && (idt.hasMascot || counts.mascot) && !(idt.mascotName || book.name), { type: 'text', label: 'Maskotun adı ne?' });
+    add('mascotPersonality', visual && s.hasMascot !== false && (idt.hasMascot || counts.mascot) && !book.personality, { type: 'many', label: 'Maskot nasıl bir karakter?', options: CHOICES.mascotPersonality, other: true });
     add('audience', !b.audience, { type: 'many', label: 'Kime sesleniyoruz?', options: CHOICES.audience, other: true });
     add('goals', !b.goals, { type: 'many', label: 'İçeriklerden ne bekliyoruz?', options: CHOICES.goals, other: true });
     add('character', !b.character, { type: 'many', label: 'Marka bir insan olsaydı nasıl biri olurdu?', options: CHOICES.character, other: true });

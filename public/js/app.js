@@ -109,6 +109,8 @@ export function inScope(page, brand) {
   if (page === 'post') return !ck.length || ck.some(k => ['post', 'carousel', 'story'].includes(k)) || ch.includes('linkedin');
   return true;
 }
+// Kurulumda "maskot yok" denmiş ve maskot görseli de yoksa maskot seçenekleri gösterilmez (sonradan eklenirse geri gelir)
+export const noMascot = brand => Boolean(brand) && ((brand.scope || {}).hasMascot === false) && !brand.mascotUrl;
 export const isVisualBrand = brand => { const ck = ((brand && brand.scope) || {}).contentKinds || []; return !ck.length || ck.some(k => VISUAL_KINDS.includes(k)); };
 
 export const BRAND_NAV = [

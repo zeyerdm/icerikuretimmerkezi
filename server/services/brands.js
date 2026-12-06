@@ -98,7 +98,7 @@ export function toBrand(row) {
     isDemo: Boolean(row.is_demo),
     website: row.website || '',
     // Kurulumda seçilen kanal ve içerik türleri: menü ve sorular buna göre açılır/kapanır (boşsa hepsi açık)
-    scope: (({ channels = [], contentKinds = [] }) => ({ channels, contentKinds }))(parseJson(row.setup, {}) || {}),
+    scope: (({ channels = [], contentKinds = [], hasMascot = null }) => ({ channels, contentKinds, hasMascot }))(parseJson(row.setup, {}) || {}),
     driveFolderId: row.drive_folder || '',
     driveFolderUrl: folderUrl(row.drive_folder || ''),
     colors: Object.assign({ primary: '', secondary: [], backgrounds: [], heading: '', body: '' }, parseJson(row.colors, {})),

@@ -206,7 +206,12 @@ export async function renderOnboard(view, brand = null) {
     if (first) first.focus();
     const submit = async (value, label, btn) => {
       me(esc(label));
-      try { st = await busy(btn, () => api.onboardAnswer(brand.id, q.key, { value })); next(); } catch (err) { toast(err.message, 'error'); }
+      try {
+        st = await busy(btn, () => api.onboardAnswer(brand.id, q.key, { value }));
+        // Seçime bağlı menü (LinkedIn, YouTube…) ve marka teması beklemeden güncellenir
+        if (['channels', 'contentKinds', 'hasMascot', 'logo', 'colors'].includes(q.key)) await refreshBrands().catch(() => {});
+        next();
+      } catch (err) { toast(err.message, 'error'); }
     };
     form.addEventListener('input', e => {
       if (e.target.name === 'pick') form.hex.value = e.target.value;

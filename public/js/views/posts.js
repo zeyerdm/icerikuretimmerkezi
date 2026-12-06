@@ -2,7 +2,7 @@
 // Katmanı tıkla seç, sürükle taşı (ok tuşlarıyla ince ayar); yazı, renk, font, boyut sağ panelden; logo/maskot/görsel kütüphaneden.
 import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo } from '../ui.js';
-import { state, go, route } from '../app.js';
+import { state, go, route, noMascot } from '../app.js';
 import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
 import { drawSlide, resolveImages, slideBlob, hitTest, layerBox, handlesOf, fitText, THUMB, drawThumb } from '../postCanvas.js';
 import { downloadBlob, safeName, drawTitle, ensureTitleFonts } from '../titlePng.js';
@@ -129,7 +129,7 @@ export async function renderPosts(view, brand, sub) {
         <div class="ps-opts">
           <label>Tasarım<select class="select input-sm" name="templateId" id="qp-tpl" aria-label="Tasarım"><option value="">Otomatik</option>${templates.filter(t => !t.match.frame).map(t => `<option value="${esc(t.id)}" ${t.id === lastTpl ? 'selected' : ''}>${t.match.isDefault ? '★ ' : ''}${esc(t.name)}</option>`).join('')}</select></label>
           <label>Sayfa<select class="select input-sm" name="slides" id="qp-slides" aria-label="Slayt sayısı">${[['1', '1 (Tek / Afiş)'], ...[3, 4, 5, 6, 7, 8].map(n => [String(n), String(n)])].map(([v, l]) => `<option value="${v}" ${v === '5' ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-          <label>Maskot<select class="select input-sm" name="mascot" aria-label="Maskot" title="Maskot kullanımı">${MASCOT_OPTS}</select></label>
+          ${noMascot(brand) ? '<input type="hidden" name="mascot" value="none">' : `<label>Maskot<select class="select input-sm" name="mascot" aria-label="Maskot" title="Maskot kullanımı">${MASCOT_OPTS}</select></label>`}
         </div>
         <details class="ps-notes"><summary class="small">Kendi maddelerini ekle (isteğe bağlı)</summary>
           <textarea class="textarea mt-2" name="notes" rows="4" maxlength="3000" aria-label="Kendi maddelerin" placeholder="Her satıra bir madde. Ör.&#10;Kahveyi aç karnına içme&#10;Günde en çok 3 fincan&#10;Sınavdan 1 saat önce son fincan"></textarea>
@@ -536,7 +536,7 @@ async function fromIdeaFlow(brand, models, templates, designs = []) {
       <details class="fi-more"><summary>Kendi maddelerin (isteğe bağlı)</summary>
         <textarea class="textarea mt-2" id="fi-notes" name="notes" rows="4" maxlength="3000" aria-label="Kendi maddelerin" placeholder="Her satıra bir madde; slaytlar bu maddelerden kurulur, yapay zekâ özünü korur."></textarea></details>
       <details class="fi-more"><summary>Maskot ve model</summary><div class="form-grid mt-2">
-        <div class="field"><label for="fi-mascot">Maskot</label><select class="select" id="fi-mascot" name="mascot">${MASCOT_OPTS}</select></div>
+        ${noMascot(brand) ? '<input type="hidden" name="mascot" value="none">' : `<div class="field"><label for="fi-mascot">Maskot</label><select class="select" id="fi-mascot" name="mascot">${MASCOT_OPTS}</select></div>`}
         <div class="field full"><label for="fi-model">Model</label>${modelSelect(models, 'yazim', { id: 'fi-model' })}</div>
       </div></details>
       <p class="fi-status" id="fi-status" role="status" hidden></p>

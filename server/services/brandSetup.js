@@ -56,7 +56,7 @@ export function createBrandSetupService({ db, brands, memory, identity, characte
     const n = [];
     const want = (ok, label) => { if (!ok) n.push(label); };
     if (stepId === 'temel') { want(b.sector, 'Sektör'); want(b.description, 'Marka açıklaması'); }
-    if (stepId === 'yapi') { want(s.channels.length, 'Kanallar'); want(s.contentKinds.length, 'İçerik türleri'); want(s.hasMascot !== null, 'Maskot var mı?'); }
+    if (stepId === 'yapi') { want(s.channels.length, 'Kanallar'); want(s.contentKinds.length, 'İçerik türleri'); if (!s.contentKinds.length || s.contentKinds.some(k => VISUAL.includes(k))) want(s.hasMascot !== null, 'Maskot var mı?'); }
     if (stepId === 'kitle') { want(b.audience, 'Hedef kitle'); want(b.goals, 'İçerik hedefleri'); }
     if (stepId === 'ses') { want(b.character, 'Marka karakteri'); want(b.tone, 'İletişim dili'); }
     if (stepId === 'gorsel') { want(counts.logo, 'Logo'); want(b.colors.primary, 'Ana renk'); want(b.fonts.heading && b.fonts.body, 'Fontlar'); }
