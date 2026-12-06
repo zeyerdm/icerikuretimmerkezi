@@ -36,9 +36,13 @@ export function checkDesign(data, brand, F, lock = {}) {
       const add = (level, code, msg, fix) => out.push({ level, slide: si, layer: l.id, code, msg, fix });
       if (l.type === 'text') {
         const t = textMetrics(ctx, l);
-        // Taşma: okunurluk sınırına kadar küçültüldüğü hâlde kutuya sığmıyor
-        if (l.maxH > 0 && t.h > l.maxH + 2) add('error', 'overflow', `Metin kutuya sığmıyor (${t.lines} satır). Kısalt ya da kutuyu büyüt.`, { type: 'grow', h: Math.ceil(t.h) });
-        else if (t.shrunk && t.size < l.size * 0.85) add('info', 'shrunk', `Metin sığmak için %${Math.round((1 - t.size / l.size) * 100)} küçüldü; kısaltmak okunurluğu artırır.`, null);
+        // Taşma yalnız gerçekten sorun çıkarıyorsa bildirilir: yazı kutusunu aşıp tuvalden çıkıyor ya da alttaki yazıya
+        // biniyorsa. Kutuyu biraz aşıp boş alana inen yazı görünüşte sığar; uyarı kalabalığı yapmaz.
+        const bottom = l.y + t.h;
+        const spill = l.maxH > 0 && t.h > l.maxH + 2;
+        const onText = spill && s.layers.some(o => o !== l && o.type === 'text' && !o.hidden && (o.text || '').trim() && o.y >= l.y + l.maxH - 2 && o.y < bottom - 4 && o.x < l.x + l.w && o.x + o.w > l.x);
+        if (spill && (bottom > F.h + 2 || onText)) add('error', 'overflow', `Metin kutusundan taşıp ${onText ? 'alttaki yazının üstüne biniyor' : 'tuvalin dışına çıkıyor'}. Kısalt ya da yazıyı küçült.`, null);
+        else if (t.shrunk && t.size < 20) add('warn', 'shrunk', `Yazı sığmak için ${Math.round(t.size)} piksele küçüldü; okunması zor. Kısalt.`, null);
         if (b.y + Math.min(b.h, t.h) > F.h || b.x + b.w > F.w + 2 || b.x < -2 || b.y < -2) add('error', 'outside', 'Metin tuvalin dışına taşıyor.', { type: 'inside' });
         const under = bgUnder(s, l, ctx);
         if (under && HEX.test(l.color || '') && contrast(l.color, under) < 3) add('warn', 'contrast', `Yazı zeminde zor okunuyor (kontrast ${contrast(l.color, under).toFixed(1)}).`, { type: 'contrast', color: contrast('#ffffff', under) >= contrast('#111111', under) ? '#ffffff' : '#111111' });

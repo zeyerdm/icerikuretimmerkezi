@@ -2083,6 +2083,15 @@ body.editor-mode .radial-fab { display: none; }
 .el-tile-pv { width: 100%; aspect-ratio: 1.3; border-radius: 8px; background: var(--surface-2, #f4f4f8); display: grid; place-items: center; overflow: hidden; }
 .el-tile-pv img { width: 62%; height: 62%; object-fit: contain; }
 .el-tile-name { line-height: 1.2; overflow-wrap: anywhere; }
+/* Düzenleyici paneli: kısa çip grupları sarılır (iki satırı geçmeyen gruplar), kapsam seçici paneli doldurur */
+.ed-panel .chips.chips-wrap { flex-wrap: wrap; overflow: visible; gap: 6px; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
+.ed-panel .chips.chips-wrap .chip { height: 26px; min-height: 0; padding: 0 8px; font-size: 12px; }
+.ed-panel .seg.seg-fill { display: flex; width: 100%; }
+.ed-panel .seg.seg-fill button { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 12px; height: 30px; }
+.ai-go { display: flex; gap: 6px; align-items: flex-end; margin-top: 6px; }
+.ai-go > :first-child { flex: 1 1 0; min-width: 0; }
+.ai-go .btn { flex: none; }
+.cb-label { padding: 0 8px 0 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .cb-btn[data-cb-apply] { background: var(--brand, #5b55e6); color: #fff; }
 .cb-btn[data-cb-apply]:hover { background: var(--brand, #5b55e6); filter: brightness(1.08); }
 .pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }

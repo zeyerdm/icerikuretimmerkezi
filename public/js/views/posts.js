@@ -1260,7 +1260,9 @@ async function renderEditor(view, brand, id, models) {
     if (JSON.stringify(l) === JSON.stringify(selSnap)) return false;
     return data.slides.some((sl, i) => i !== current && twinOf(sl, selSnap));
   };
+  let pageSel = false; // boş tuvale tıklandı: araç çubuğunda sayfanın zemin rengi çıkar
   function setSelected(id) {
+    pageSel = false;
     if (!id) selSnap = null;
     else if (!selSnap || selSnap.id !== id) { const sl0 = slide().layers.find(x => x.id === id); selSnap = sl0 ? JSON.parse(JSON.stringify(sl0)) : null; }
     selected = id;
@@ -1274,8 +1276,14 @@ async function renderEditor(view, brand, id, models) {
   function drawCtxBar() {
     const bar = $('#ed-ctxbar'); if (!bar) return;
     const l = layer(); const many = multi && multi.length > 1;
-    if (!l && !many) { bar.hidden = true; bar.innerHTML = ''; return; }
+    if (!l && !many && !pageSel) { bar.hidden = true; bar.innerHTML = ''; return; }
     const b = (k, ic, label, extra = '') => `<button type="button" class="cb-btn" data-cb="${k}" ${extra}>${ic ? icon(ic) : ''}<span>${label}</span></button>`;
+    if (!l && !many) {
+      const sl = slide(); const g = sl.bgGradient;
+      bar.hidden = false;
+      bar.innerHTML = `<span class="cb-label">Sayfa ${current + 1}</span><button type="button" class="cb-btn cb-color" data-cp-bg title="Zemin rengini değiştir" aria-label="Zemin rengi"><span class="cp-ring"><span class="cp-trigger-sw" style="background:${g ? gradCss(g) : esc(sl.bg || '#ffffff')}"></span></span><span>Zemin rengi</span><span class="sr-only">${g ? 'Gradyan' : esc(String(sl.bg || '').toUpperCase())}</span></button>${b('bg-panel', 'image', 'Görsel / gradyan', 'title="Zemin panelini aç: görsel, gradyan, hazır zeminler"')}`;
+      return;
+    }
     const sep = '<span class="cb-sep" aria-hidden="true"></span>';
     const colorable = l && ['text', 'shape', 'qr'].includes(l.type) || (l && l.type === 'vector' && l.recolor);
     const alignLabel = l && l.align === 'center' ? 'Orta' : l && l.align === 'right' ? 'Sağ' : 'Sol';
@@ -1309,6 +1317,7 @@ async function renderEditor(view, brand, id, models) {
     if (k === 'size-' && l && l.type === 'text') { l.size = Math.max(10, Math.round(l.size - 4)); markDirty(false, `${l.id}:size`); return redraw({ keepProps: false }); }
     if (k === 'size+' && l && l.type === 'text') { l.size = Math.min(300, Math.round(l.size + 4)); markDirty(false, `${l.id}:size`); return redraw({ keepProps: false }); }
     if (k === 'bold' && l && l.type === 'text') { l.weight = (l.weight || 700) >= 700 ? 400 : 800; markDirty(); return redraw({ keepProps: false }); }
+    if (k === 'bg-panel') return openPanel('zemin');
     if (k === 'apply-all' && l) return applyAll();
     if (['italic', 'underline', 'strike'].includes(k) && l && l.type === 'text') { if (l[k]) delete l[k]; else l[k] = true; markDirty(); return redraw({ keepProps: false }); }
     if (k === 'upper' && l && l.type === 'text') { l.upper = !l.upper; markDirty(); return redraw({ keepProps: false }); }
@@ -1645,13 +1654,17 @@ async function renderEditor(view, brand, id, models) {
       const lock = brand.designLock || {};
       const issues = checkDesign(data, brand, format(), lock);
       const lv = { error: 'Hata', warn: 'Uyarı', info: 'Öneri' };
-      const fixable = issues.filter(i => i.fix);
-      box.innerHTML = `${head}<div class="ck-sum">${['error', 'warn', 'info'].map(k => `<span class="ck-pill ck-${k}">${issues.filter(i => i.level === k).length} ${lv[k].toLocaleLowerCase('tr')}</span>`).join('')}</div>
-        ${aiReady ? `<button type="button" class="btn btn-sm w-full mb-2" data-ai-cmd="kontrol">${icon('sparkle')}Metinleri içeriğe göre kontrol et (AI)</button><div id="ai-result" class="mb-2"></div>` : ''}
-        ${issues.length ? `${fixable.length ? `<button type="button" class="btn btn-sm w-full mb-2" data-ck-fixall>${icon('check')}Düzeltilebilenleri düzelt (${fixable.length})</button>` : ''}
-        <ul class="ck-list">${issues.map((it, i) => `<li class="ck-item ck-${it.level}"><span class="ck-dot" aria-hidden="true"></span><div class="grow"><div class="small">${esc(it.msg)}</div><div class="xsmall muted">Sayfa ${it.slide + 1} · ${lv[it.level]}</div></div>
-          <div class="row"><button type="button" class="btn btn-sm btn-ghost" data-ck-go="${i}">Git</button>${it.fix ? `<button type="button" class="btn btn-sm" data-ck-fix="${i}">Düzelt</button>` : ''}${aiReady && ['overflow', 'shrunk'].includes(it.code) ? `<button type="button" class="btn btn-sm" data-ai-short="${i}">${icon('sparkle')}Kısalt (AI)</button>` : ''}</div></li>`).join('')}</ul>`
-        : '<p class="small">Sorun bulunmadı: metinler sığıyor, okunuyor ve sayfalar tutarlı.</p>'}
+      const fixable = issues.filter(i => i.fix && i.level !== 'info');
+      const ckItem = (it, i) => `<li class="ck-item ck-${it.level}"><span class="ck-dot" aria-hidden="true"></span><div class="grow"><div class="small">${esc(it.msg)}</div><div class="xsmall muted">Sayfa ${it.slide + 1} · ${lv[it.level]}</div></div>
+          <div class="row"><button type="button" class="btn btn-sm btn-ghost" data-ck-go="${i}">Git</button>${it.fix ? `<button type="button" class="btn btn-sm" data-ck-fix="${i}">Düzelt</button>` : ''}${aiReady && ['overflow', 'shrunk'].includes(it.code) ? `<button type="button" class="btn btn-sm" data-ai-short="${i}">${icon('sparkle')}Kısalt (AI)</button>` : ''}</div></li>`;
+      const rows = lvl => issues.map((it, i) => (lvl(it) ? ckItem(it, i) : '')).join('');
+      const nSerious = issues.filter(i => i.level !== 'info').length; const nInfo = issues.length - nSerious;
+      box.innerHTML = `${head}<div class="ck-sum">${['error', 'warn'].map(k => `<span class="ck-pill ck-${k}">${issues.filter(i => i.level === k).length} ${lv[k].toLocaleLowerCase('tr')}</span>`).join('')}</div>
+        ${aiReady ? `<button type="button" class="btn btn-sm w-full mb-2" data-ai-cmd="kontrol">${icon('sparkle')}Metinleri AI ile kontrol et</button><div id="ai-result" class="mb-2"></div>` : ''}
+        ${nSerious ? `${fixable.length ? `<button type="button" class="btn btn-sm w-full mb-2" data-ck-fixall>${icon('check')}Düzeltilebilenleri düzelt (${fixable.length})</button>` : ''}
+        <ul class="ck-list">${rows(it => it.level !== 'info')}</ul>`
+        : '<p class="small">Önemli bir sorun yok: metinler okunuyor ve sayfalar tutarlı.</p>'}
+        ${nInfo ? `<details class="ed-fx mt-2" ${view._ckInfoOpen ? 'open' : ''} data-ck-info><summary>Öneriler (${nInfo}) <span class="xsmall muted">· zorunlu değil</span></summary><ul class="ck-list mt-2">${rows(it => it.level === 'info')}</ul></details>` : ''}
         <details class="ed-fx mt-3" ${lock.colors || lock.fonts || lock.margin ? '' : ''}><summary>Marka tasarım kuralları (${esc(brand.name)})</summary>
           <form class="stack-sm mt-2" id="ck-lock">
             <label class="chip-check"><input type="checkbox" name="colors" ${lock.colors ? 'checked' : ''}><span>Renkler kilitli (yalnız marka renkleri)</span></label>
@@ -1780,22 +1793,20 @@ async function renderEditor(view, brand, id, models) {
       return;
     }
     if (panel === 'ai') {
-      const cmds = [['kontrol', '✓ Metinleri içeriğe göre kontrol et'], ['kisalt', 'Kısalt'], ['kanca', 'Daha güçlü kanca'], ['cta', "CTA'yı güçlendir"], ['samimi', 'Daha samimi'], ['resmi', 'Daha resmi'], ['sade', 'Sadeleştir'], ['yazim', 'Yazımı düzelt']];
+      const cmds = [['kisalt', 'Kısalt'], ['kanca', 'Güçlü kanca'], ['samimi', 'Samimi'], ['resmi', 'Resmi'], ['cta', "CTA'yı güçlendir"], ['sade', 'Sadeleştir'], ['yazim', 'Yazımı düzelt'], ['kontrol', 'Kontrol et']];
       box.innerHTML = `${head}
-        <h4 class="ed-sub">Hızlı düzen (AI'sız)</h4>
-        <div class="chips mb-3">
+        <h4 class="ed-sub">Hızlı düzen <span class="xsmall muted">· AI'sız</span></h4>
+        <div class="chips chips-wrap mb-3">
           <button type="button" class="chip" data-quick="mascot-right">Maskot sağ alta</button><button type="button" class="chip" data-quick="mascot-left">Maskot sol alta</button>
           <button type="button" class="chip" data-quick="dup">Sayfayı çoğalt</button><button type="button" class="chip" data-quick="center-title">Başlığı ortala</button><button type="button" class="chip" data-quick="cta-page">Kapanış (CTA) sayfası</button>
         </div>
-        ${aiReady ? `<h4 class="ed-sub">AI ile metin düzenle</h4>
-        <p class="xsmall muted mb-2">Yalnızca metinler değişir; yerleşim, renk, yazı tipi ve marka kilidi korunur. Sonucu görüp onaylarsın.</p>
-        <div class="seg seg-sm mb-2" role="group" aria-label="Kapsam">${[['sel', 'Seçili metin'], ['page', 'Bu sayfa'], ['all', 'Bütün sayfalar']].map(([k, v]) => `<button type="button" class="${aiScope === k ? 'active' : ''}" data-ai-scope="${k}">${v}</button>`).join('')}</div>
-        <div class="chips mb-2">${cmds.map(([k, v]) => `<button type="button" class="chip" data-ai-cmd="${k}">${v}</button>`).join('')}</div>
-        <div class="field"><label for="ai-free">Ne yapayım?</label><textarea class="textarea" id="ai-free" rows="2" maxlength="400" placeholder="Ör. başlığı soru cümlesi yap · maskotu sola taşı · bu sayfayı çoğalt"></textarea></div>
-        <div class="stack-sm">${modelSelect(models, 'yazim', { id: 'pw-model' })}<button type="button" class="btn btn-primary" data-ai-cmd="serbest">${icon('sparkle')}Uygula</button></div>
+        ${aiReady ? `<h4 class="ed-sub" title="Yalnızca metinler değişir; yerleşim, renk, yazı tipi ve marka kilidi korunur. Sonucu görüp onaylarsın.">AI ile metin düzenle</h4>
+        <div class="seg seg-sm seg-fill mb-2" role="group" aria-label="Kapsam">${[['sel', 'Seçili metin'], ['page', 'Bu sayfa'], ['all', 'Tüm sayfalar']].map(([k, v]) => `<button type="button" class="${aiScope === k ? 'active' : ''}" data-ai-scope="${k}">${v}</button>`).join('')}</div>
+        <div class="chips chips-wrap mb-2">${cmds.map(([k, v]) => `<button type="button" class="chip" data-ai-cmd="${k}">${v}</button>`).join('')}</div>
+        <div class="field"><textarea class="textarea" id="ai-free" aria-label="Ne yapayım?" rows="2" maxlength="400" placeholder="Ya da kendin yaz: başlığı soru cümlesi yap · maskotu sola taşı"></textarea></div>
+        <div class="ai-go">${modelSelect(models, 'yazim', { id: 'pw-model' })}<button type="button" class="btn btn-primary" data-ai-cmd="serbest">${icon('sparkle')}Uygula</button></div>
         <div id="ai-result" class="mt-3"></div>
-        <h4 class="ed-sub mt-3">Baştan yaz / Zenginleştir</h4>
-        <p class="small muted mb-2">Bütün slayt metinleri seçtiğin modelle yeniden yazılır veya daha detaylı bilgilendirici metinlerle zenginleştirilir; şablonlu tasarımda yerleşim korunur.</p>
+        <h4 class="ed-sub mt-3" title="Bütün slayt metinleri seçtiğin modelle yeniden yazılır ya da daha ayrıntılı metinlerle zenginleştirilir; şablonlu tasarımda yerleşim korunur.">Bütün metinler</h4>
         <div class="row"><button type="button" class="btn btn-primary" data-enrich>${icon('sparkle')}Zenginleştir</button><button type="button" class="btn" data-rewrite>${icon('refresh')}Metni yeniden yaz</button></div>`
         : '<div class="notice"><div>AI bağlı değil. Hızlı düzen komutları AI olmadan çalışır.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>'}`;
       return;
@@ -1908,6 +1919,29 @@ async function renderEditor(view, brand, id, models) {
     l.w = Math.round(w); l.h = Math.round(hh);
     if (west) l.x = Math.round(o.x + o.w - l.w);
     if (north) l.y = Math.round(o.y + o.h - l.h);
+  }
+  // Boyutlandırırken mıknatıs: çekilen kenar diğer öğelerin kenar/ortasına ve sayfanın kenar/ortasına yapışır,
+  // hizalama çizgisi görünür. Oranı korunan köşe çekişinde tek kenar yapışır, öbür ölçü orana göre gelir.
+  function snapResize(c, l, d, shift) {
+    const h = d.resize; const isText = l.type === 'text';
+    if (l.type === 'qr' || (isText && h.length === 2)) return [];
+    const ctx = c.getContext('2d');
+    const F = format(); const T = Math.max(8, F.w / 110);
+    const xs = [0, F.w / 2, F.w]; const ys = [0, F.h / 2, F.h];
+    for (const o of slide().layers) { if (o.id === l.id || o.hidden) continue; const ob = layerBox(ctx, o); xs.push(ob.x, ob.x + ob.w / 2, ob.x + ob.w); ys.push(ob.y, ob.y + ob.h / 2, ob.y + ob.h); }
+    const near = (v, list) => { let best = null; for (const t of list) { const dd = t - v; if (Math.abs(dd) <= T && (best === null || Math.abs(dd) < Math.abs(best - v))) best = t; } return best; };
+    const west = h.includes('w'); const east = h.includes('e'); const north = h.includes('n'); const south = h.includes('s');
+    const keep = !isText && h.length === 2 && ((l.type === 'image' || l.type === 'vector') !== shift);
+    const out = []; const ratio = l.h / l.w; const right = l.x + l.w; const bottom = l.y + l.h;
+    const setW = w => { if (w < 12) return false; if (west) l.x = Math.round(right - w); l.w = Math.round(w); return true; };
+    const setH = hh => { if (hh < 12) return false; if (north) l.y = Math.round(bottom - hh); l.h = Math.round(hh); return true; };
+    let tx = null;
+    if (west || east) { tx = near(west ? l.x : right, xs); if (tx !== null && setW(west ? right - tx : tx - l.x)) { out.push({ x: tx }); if (keep) setH(l.w * ratio); } else tx = null; }
+    if (!isText && (north || south) && !(keep && tx !== null)) {
+      const ty = near(north ? l.y : bottom, ys);
+      if (ty !== null && setH(north ? bottom - ty : ty - l.y)) { out.push({ y: ty }); if (keep) setW(l.h / ratio); }
+    }
+    return out;
   }
   function snapLayer(c, l) {
     const ctx = c.getContext('2d');
@@ -2047,6 +2081,7 @@ async function renderEditor(view, brand, id, models) {
       }
       multi = null;
       setSelected(hit ? hit.id : null);
+      pageSel = !hit;
       if (hit) { drag = { id: hit.id, dx: p.x - hit.x, dy: p.y - hit.y, moved: false }; c.setPointerCapture(e.pointerId); }
       c.focus();
       redraw();
@@ -2057,7 +2092,7 @@ async function renderEditor(view, brand, id, models) {
       if (drag.group) { drag.group.forEach(g => { g.l.x = Math.round(g.x + p.x - drag.sx); g.l.y = Math.round(g.y + p.y - drag.sy); }); drag.moved = true; return quick(); }
       const l = slide().layers.find(x => x.id === drag.id);
       if (!l) return;
-      if (drag.resize) { resizeLayer(l, drag, p, e.shiftKey); drag.moved = true; return quick(); }
+      if (drag.resize) { resizeLayer(l, drag, p, e.shiftKey); guides = e.altKey ? [] : snapResize(c, l, drag, e.shiftKey); drag.moved = true; return quick(); }
       l.x = Math.round(p.x - drag.dx); l.y = Math.round(p.y - drag.dy);
       // Mıknatıs: sayfanın ortası/kenarları ve diğer katmanların kenar/ortaları (Alt basılıysa kapalı)
       guides = e.altKey ? [] : snapLayer(c, l);
@@ -2084,6 +2119,7 @@ async function renderEditor(view, brand, id, models) {
       if (e.key === 'Delete') { slide().layers = slide().layers.filter(x => x.id !== l.id); setSelected(null); markDirty(); redraw(); }
       if (e.key === 'Escape') { setSelected(null); redraw(); }
     });
+    c.addEventListener('keydown', e => { if (e.key === 'Escape' && pageSel) { pageSel = false; drawCtxBar(); } });
     // Pencere boyutu değişince tasarım alanı yeniden sığdırılır
     if (view._ro) view._ro.disconnect();
     view._ro = new ResizeObserver(() => fit());
@@ -2613,7 +2649,7 @@ async function renderEditor(view, brand, id, models) {
   // Yana kayan satırlar (çipler, öğe şeritleri) fare tekerleğiyle de kayar
   view.addEventListener('wheel', e => { const row = e.target.closest && e.target.closest('.ed-panel .chips, .el-strip'); if (row && row.scrollWidth > row.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   // "Şablon ayarları" açıksa panel yeniden çizilince de açık kalır
-  view.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('ed-tplset')) view._tplSetOpen = e.target.open; }, true);
+  view.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('ed-tplset')) view._tplSetOpen = e.target.open; if (e.target.dataset && 'ckInfo' in e.target.dataset) view._ckInfoOpen = e.target.open; }, true);
   view.onchange = e => { const pr = e.target.dataset.prop; if (pr || e.target.id === 'slide-bg') redraw({ keepProps: Boolean(pr) && !['shadow', 'strokeW'].includes(pr) }); };
 
   // Katmanlar paneli: ada çift tıklayınca yeniden adlandır
@@ -2638,7 +2674,7 @@ async function renderEditor(view, brand, id, models) {
     if (ckg) { const it = $('#ed-panel-body')._issues[Number(ckg.dataset.ckGo)]; current = it.slide; multi = null; setSelected(it.layer || null); drawList(); return redraw(); }
     const ckf = t.closest('[data-ck-fix]');
     if (ckf) { const it = $('#ed-panel-body')._issues[Number(ckf.dataset.ckFix)]; if (applyFix(data, it, format())) { markDirty(); drawList(); redraw(); drawPanelBody(); } return; }
-    if (t.closest('[data-ck-fixall]')) { let n = 0; for (const it of $('#ed-panel-body')._issues.filter(i => i.fix)) if (applyFix(data, it, format())) n++; if (n) { markDirty(); drawList(); redraw(); drawPanelBody(); toast(`${n} sorun düzeltildi. Geri almak için Ctrl+Z.`, 'success', 2500); } return; }
+    if (t.closest('[data-ck-fixall]')) { let n = 0; for (const it of $('#ed-panel-body')._issues.filter(i => i.fix && i.level !== 'info')) if (applyFix(data, it, format())) n++; if (n) { markDirty(); drawList(); redraw(); drawPanelBody(); toast(`${n} sorun düzeltildi. Geri almak için Ctrl+Z.`, 'success', 2500); } return; }
     if (t.closest('[data-ck-save]')) {
       const fd = new FormData($('#ck-lock'));
       const body = { colors: fd.get('colors') === 'on', fonts: fd.get('fonts') === 'on', logo: fd.get('logo') === 'on', mascot: fd.get('mascot') === 'on', margin: Number(fd.get('margin')) || 0, policy: fd.get('policy'), titleMin: Number(fd.get('titleMin')) || 0, titleMax: Number(fd.get('titleMax')) || 0, bodyMin: Number(fd.get('bodyMin')) || 0, bodyMax: Number(fd.get('bodyMax')) || 0, notes: fd.get('notes') };
