@@ -53,7 +53,7 @@ export async function renderLibrary(view, brand) {
         <span>${icon('upload')}</span><span class="strong">${esc(g.label)} yükle</span><span class="small muted">Sürükle bırak ya da tıkla · en fazla ${Math.round(state.meta.maxAssetBytes / 1048576)} MB</span>
       </label>
       <div class="row mt-2 lib-upload-opts">${g.cats.length > 1 ? `<label class="small" for="lib-cat">Tür</label><select class="select w-auto input-sm" id="lib-cat">${g.cats.map(c => `<option value="${c}">${esc(cats[c])}</option>`).join('')}</select>` : ''}
-        <span class="spacer"></span><button type="button" class="btn btn-sm btn-ghost" data-pack-upload>${icon('upload')}ZIP ya da paket yükle</button></div>
+        <span class="spacer"></span>${g.id === 'gorseller' ? `<button type="button" class="btn btn-sm btn-primary" data-stock-find title="Markanın alanına uygun ücretsiz stok fotoğrafları arar; seçtiklerin kütüphaneye iner">${icon('search')}Stok görsel bul</button>` : ''}<button type="button" class="btn btn-sm btn-ghost" data-pack-upload>${icon('upload')}ZIP ya da paket yükle</button></div>
       ${list.length
         ? `<div class="lib-grid">${list.map(a => `
           <figure class="lib-item asset" data-asset-id="${esc(a.id)}">
@@ -149,6 +149,48 @@ export async function renderLibrary(view, brand) {
     });
   }
 
+  // Stok görsel bul: markanın sektörü ve açıklamasından arama önerileri çıkar; sonuçlardan seçilenler kütüphaneye iner
+  // ("stok" etiketiyle; ortak şablonlardaki fotoğraf alanları bu görsellerle dolar)
+  function stockModal() {
+    const STOP = new Set(['için', 'olan', 'olarak', 'gibi', 'daha', 'kadar', 'ile', 'veya', 'ama', 'çok', 'her', 'bir', 'bu', 'şu', 've', 'de', 'da', 'ürün', 'ürünler', 'marka', 'markası', 'hizmet', 'hizmetleri', 'sunan', 'sunar', 'yapan', 'üreten', 'kaliteli', 'müşteri', 'müşterilere']);
+    const words = t => String(t || '').toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşü]+/).filter(w => w.length >= 4 && !STOP.has(w));
+    const freq = new Map(); words(brand.description).forEach(w => freq.set(w, (freq.get(w) || 0) + 1));
+    const sectorParts = String(brand.sector || '').split(/[,/;&]| ve /).map(s => s.trim()).filter(s => s.length >= 2);
+    const sugg = [...new Set([String(brand.sector || '').trim(), ...sectorParts, ...[...freq].sort((a, b) => b[1] - a[1]).map(x => x[0])].filter(Boolean))].slice(0, 7);
+    let items = []; let page = 0; let q = '';
+    const m = openModal({ title: 'Stok görsel bul', submitLabel: 'Seçilenleri ekle',
+      body: `<div class="sf-row mb-2"><input class="input" id="sf-q" maxlength="100" aria-label="Ne fotoğrafı?" placeholder="Ör. zeytin, kahve, ofis, doğa" value="${esc(sugg[0] || '')}"><button type="button" class="btn" id="sf-go">${icon('search')}Ara</button></div>
+        ${sugg.length ? `<div class="chips chips-wrap mb-3" aria-label="Markaya göre öneriler">${sugg.map(s => `<button type="button" class="chip" data-sf-s="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
+        <div id="sf-res"><p class="small muted">Markana uygun bir kelimeyle ara; beğendiklerini işaretle.</p></div>`,
+      onSubmit: async () => {
+        const picks = [...m.form.querySelectorAll('[name="sf-pick"]:checked')].map(x => items[Number(x.value)]).filter(Boolean);
+        if (!picks.length) throw new Error('Önce eklemek istediğin görselleri işaretle.');
+        let n = 0;
+        for (const it of picks) { try { await api.stockImportPhoto(brand.id, it.provider, it.id); n++; } catch (err) { if (!n) throw err; } }
+        toast(`${n} stok görsel kütüphaneye eklendi.`, 'success'); group = 'gorseller'; await load();
+      } });
+    const res = m.form.querySelector('#sf-res'); const qi = m.form.querySelector('#sf-q');
+    const show = more => {
+      res.innerHTML = items.length ? `<div class="stock-find-grid">${items.map((it, i) => `<label title="${esc(it.author ? it.author + ' · ' : '')}${esc(it.provider)}"><input type="checkbox" name="sf-pick" value="${i}"><img src="${esc(it.thumb)}" alt="${esc(it.name || '')}" loading="lazy"></label>`).join('')}</div>${more ? '<button type="button" class="btn btn-sm btn-ghost w-full mt-2" id="sf-more">Daha fazla göster</button>' : ''}<p class="xsmall muted mt-2">Pexels / Pixabay · ücretsiz kullanım lisanslı</p>` : '<p class="small muted">Bu konuda fotoğraf bulunamadı; başka bir kelime dene.</p>';
+    };
+    const search = async next => {
+      const term = qi.value.trim(); if (term.length < 2) return toast('Aramak için en az iki harf yaz.', 'info');
+      const keep = next ? new Set([...m.form.querySelectorAll('[name="sf-pick"]:checked')].map(x => Number(x.value))) : new Set();
+      if (!next) { items = []; page = 0; q = term; res.innerHTML = '<p class="small muted">Aranıyor…</p>'; }
+      try {
+        const r = await api.stockPhotos(q, page + 1); page++; items = items.concat(r.items); show(r.more);
+        keep.forEach(i => { const c = m.form.querySelector(`[name="sf-pick"][value="${i}"]`); if (c) c.checked = true; });
+      } catch (err) { res.innerHTML = `<div class="notice"><div>${esc(err.message)}</div><a class="btn btn-sm" href="#/ayarlar">Ayarlar</a></div>`; }
+    };
+    m.form.querySelector('#sf-go').addEventListener('click', () => search(false));
+    qi.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(false); } });
+    m.form.addEventListener('click', e => {
+      const s = e.target.closest('[data-sf-s]'); if (s) { qi.value = s.dataset.sfS; return search(false); }
+      if (e.target.closest('#sf-more')) search(true);
+    });
+    if (sugg[0]) search(false);
+  }
+
   function wire() {
     const dz = body.querySelector('#dropzone');
     body.querySelector('#asset-file').addEventListener('change', e => upload(e.target.files));
@@ -158,6 +200,7 @@ export async function renderLibrary(view, brand) {
     let t = null;
     body.querySelector('#lib-q').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { query = e.target.value.trim(); draw(); const i = body.querySelector('#lib-q'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); });
     body.querySelector('[data-pack-upload]').addEventListener('click', packModal);
+    const sf = body.querySelector('[data-stock-find]'); if (sf) sf.addEventListener('click', stockModal);
   }
 
   tabs.addEventListener('click', e => { const b = e.target.closest('[data-group]'); if (b && b.dataset.group !== group) { group = b.dataset.group; query = ''; draw(); } });
