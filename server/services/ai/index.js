@@ -539,6 +539,18 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
       };
     },
 
+    recentUsage({ brandId = null, limit = 25 } = {}) {
+      const n = Math.min(60, Math.max(1, Number(limit) || 25));
+      const rows = brandId
+        ? db.prepare('SELECT u.id, u.created_at AS createdAt, u.provider, u.model, u.task, u.brand_id AS brandId, b.name AS brandName, u.cost_usd AS costUsd, u.ok, u.error, u.ref FROM ai_usage u LEFT JOIN brands b ON b.id = u.brand_id WHERE u.brand_id = ? ORDER BY u.created_at DESC LIMIT ?').all(String(brandId), n)
+        : db.prepare('SELECT u.id, u.created_at AS createdAt, u.provider, u.model, u.task, u.brand_id AS brandId, b.name AS brandName, u.cost_usd AS costUsd, u.ok, u.error, u.ref FROM ai_usage u LEFT JOIN brands b ON b.id = u.brand_id ORDER BY u.created_at DESC LIMIT ?').all(n);
+      return rows.map(r => Object.assign(r, {
+        ok: Boolean(r.ok),
+        modelLabel: labelOf(`${r.provider}:${r.model}`),
+        taskLabel: (TASKS[r.task] && TASKS[r.task].label) || (r.task === 'gorsel' ? 'Görsel üretimi' : r.task === 'seslendirme' ? 'Seslendirme' : r.task === 'video' ? 'Video üretimi' : r.task)
+      }));
+    },
+
     run,
     runOne: async (ref, opts) => { checkBudget(); return runOne(ref, opts); },
     labelOf,

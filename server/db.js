@@ -794,7 +794,166 @@ const MIGRATIONS = [
   CREATE INDEX idx_brand_source_items ON brand_source_items(brand_id, fetched_at);
   `,
   // v54: çekilen kaynak başlıklarının tam makale metnini de önbellekte sakla (post üretiminde bekleme olmaz)
-  `ALTER TABLE brand_source_items ADD COLUMN body TEXT NOT NULL DEFAULT '';`
+  `ALTER TABLE brand_source_items ADD COLUMN body TEXT NOT NULL DEFAULT '';`,
+  // v55: LinkedIn İçerik Stüdyosu — kaynaklar (URL/metin/PDF/mevcut içerik) ve adım adım fikir/içerik takibi
+  `
+  CREATE TABLE linkedin_sources (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL DEFAULT '',
+    raw_text TEXT NOT NULL DEFAULT '',
+    analysis_json TEXT NOT NULL DEFAULT '{}',
+    status TEXT NOT NULL DEFAULT 'analiz_bekliyor',
+    ref_id TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_li_sources_brand ON linkedin_sources(brand_id, updated_at);
+  CREATE TABLE linkedin_items (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    source_id TEXT REFERENCES linkedin_sources(id) ON DELETE CASCADE,
+    angle_title TEXT NOT NULL,
+    angle_summary TEXT NOT NULL DEFAULT '',
+    angle_type TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'fikir_olusturuldu',
+    voice TEXT NOT NULL DEFAULT 'sirket',
+    person TEXT NOT NULL DEFAULT '',
+    draft_title TEXT NOT NULL DEFAULT '',
+    draft_text TEXT NOT NULL DEFAULT '',
+    hashtags_json TEXT NOT NULL DEFAULT '[]',
+    recommended_format TEXT NOT NULL DEFAULT 'duz_metin',
+    selected_format TEXT NOT NULL DEFAULT '',
+    format_reason TEXT NOT NULL DEFAULT '',
+    strategy_json TEXT NOT NULL DEFAULT '{}',
+    content_id TEXT REFERENCES contents(id) ON DELETE SET NULL,
+    post_id TEXT REFERENCES posts(id) ON DELETE SET NULL,
+    chat_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_li_items_brand ON linkedin_items(brand_id, updated_at);
+  `,
+  // v56: LinkedIn İçerik İstihbaratı — Faz 1 (kaynak türleri, tarama geçmişi ve tekrar kontrollü makale keşfi)
+  `
+  ALTER TABLE brand_sources ADD COLUMN channel TEXT NOT NULL DEFAULT 'genel';
+  ALTER TABLE brand_sources ADD COLUMN source_type TEXT NOT NULL DEFAULT 'web';
+  ALTER TABLE brand_sources ADD COLUMN scan_frequency TEXT NOT NULL DEFAULT 'manual';
+  ALTER TABLE brand_sources ADD COLUMN last_item_at TEXT NOT NULL DEFAULT '';
+
+  CREATE TABLE source_scans (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    source_id TEXT NOT NULL REFERENCES brand_sources(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'running',
+    found_count INTEGER NOT NULL DEFAULT 0,
+    new_count INTEGER NOT NULL DEFAULT 0,
+    error TEXT NOT NULL DEFAULT '',
+    started_at TEXT NOT NULL,
+    finished_at TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX idx_source_scans_source ON source_scans(source_id, started_at);
+
+  CREATE TABLE discovered_articles (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    source_id TEXT REFERENCES brand_sources(id) ON DELETE SET NULL,
+    url TEXT NOT NULL DEFAULT '',
+    canonical_url TEXT NOT NULL DEFAULT '',
+    content_hash TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    published_at TEXT NOT NULL DEFAULT '',
+    discovered_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'analiz_bekliyor',
+    topic_category TEXT NOT NULL DEFAULT '',
+    relevance_score INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX idx_disc_articles_brand ON discovered_articles(brand_id, discovered_at);
+  CREATE INDEX idx_disc_articles_status ON discovered_articles(brand_id, status);
+  CREATE UNIQUE INDEX idx_disc_articles_url ON discovered_articles(brand_id, canonical_url) WHERE canonical_url != '';
+  CREATE UNIQUE INDEX idx_disc_articles_hash ON discovered_articles(brand_id, content_hash) WHERE content_hash != '';
+  `,
+  // v57: LinkedIn İçerik İstihbaratı — Faz 2 (makale analizleri ve çoklu LinkedIn içerik fırsatları)
+  `
+  CREATE TABLE article_analyses (
+    id TEXT PRIMARY KEY,
+    article_id TEXT NOT NULL REFERENCES discovered_articles(id) ON DELETE CASCADE,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    main_topic TEXT NOT NULL DEFAULT '',
+    topic_category TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    verifiable_facts_json TEXT NOT NULL DEFAULT '[]',
+    brand_relevance_score INTEGER NOT NULL DEFAULT 0,
+    brand_relevance_reason TEXT NOT NULL DEFAULT '',
+    recommended_opportunity_id TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_article_analyses_art ON article_analyses(article_id);
+  CREATE INDEX idx_article_analyses_brand ON article_analyses(brand_id, created_at);
+
+  CREATE TABLE content_opportunities (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    article_id TEXT REFERENCES discovered_articles(id) ON DELETE SET NULL,
+    analysis_id TEXT REFERENCES article_analyses(id) ON DELETE SET NULL,
+    title TEXT NOT NULL,
+    angle_type TEXT NOT NULL DEFAULT 'bilgilendirici',
+    account_type TEXT NOT NULL DEFAULT 'sirket',
+    pillar_name TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    target_audience TEXT NOT NULL DEFAULT '',
+    rationale TEXT NOT NULL DEFAULT '',
+    recommended_format TEXT NOT NULL DEFAULT 'duz_metin',
+    priority_score INTEGER NOT NULL DEFAULT 50,
+    is_recommended INTEGER NOT NULL DEFAULT 0,
+    series_tag TEXT NOT NULL DEFAULT '',
+    series_order INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'bekliyor',
+    idea_id TEXT REFERENCES ideas(id) ON DELETE SET NULL,
+    linkedin_item_id TEXT REFERENCES linkedin_items(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_content_opps_brand ON content_opportunities(brand_id, created_at);
+  CREATE INDEX idx_content_opps_article ON content_opportunities(article_id);
+  CREATE INDEX idx_content_opps_status ON content_opportunities(brand_id, status);
+  `,
+  // v58: LinkedIn İçerik İstihbaratı — Faz 4 & 5 (Fikir Havuzu/Stüdyo bağı, Yayın Planı aşamaları ve performans takibi)
+  `
+  ALTER TABLE ideas ADD COLUMN source_article_id TEXT REFERENCES discovered_articles(id) ON DELETE SET NULL;
+  ALTER TABLE ideas ADD COLUMN source_opportunity_id TEXT REFERENCES content_opportunities(id) ON DELETE SET NULL;
+  ALTER TABLE ideas ADD COLUMN source_url TEXT NOT NULL DEFAULT '';
+
+  ALTER TABLE content_opportunities ADD COLUMN prompt_id TEXT REFERENCES prompts(id) ON DELETE SET NULL;
+  ALTER TABLE content_opportunities ADD COLUMN post_id TEXT REFERENCES posts(id) ON DELETE SET NULL;
+  ALTER TABLE content_opportunities ADD COLUMN content_id TEXT REFERENCES contents(id) ON DELETE SET NULL;
+  ALTER TABLE content_opportunities ADD COLUMN publish_stage TEXT NOT NULL DEFAULT 'fikir_asamasinda';
+  ALTER TABLE content_opportunities ADD COLUMN scheduled_at TEXT NOT NULL DEFAULT '';
+  ALTER TABLE content_opportunities ADD COLUMN published_url TEXT NOT NULL DEFAULT '';
+
+  CREATE TABLE content_performance (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    opportunity_id TEXT REFERENCES content_opportunities(id) ON DELETE CASCADE,
+    content_id TEXT REFERENCES contents(id) ON DELETE SET NULL,
+    impressions INTEGER NOT NULL DEFAULT 0,
+    reach INTEGER NOT NULL DEFAULT 0,
+    likes INTEGER NOT NULL DEFAULT 0,
+    comments INTEGER NOT NULL DEFAULT 0,
+    shares INTEGER NOT NULL DEFAULT 0,
+    clicks INTEGER NOT NULL DEFAULT 0,
+    engagement_rate REAL NOT NULL DEFAULT 0,
+    note TEXT NOT NULL DEFAULT '',
+    recorded_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_content_perf_brand ON content_performance(brand_id, recorded_at);
+  CREATE INDEX idx_content_perf_opp ON content_performance(opportunity_id);
+  `
 ];
 
 export function openDb(file) {

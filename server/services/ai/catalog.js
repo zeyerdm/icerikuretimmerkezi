@@ -51,7 +51,10 @@ export const TASKS = {
   fikir: { label: 'Fikir üretimi ve asistan', hint: 'Marka asistanı, fikir havuzu ve Reels fikir havuzunu genişletme bunu kullanır.' },
   yazim: { label: 'Metin yazımı', hint: 'Reels senaryosu, carousel/post metni, açıklamalar ve Prompt Studio bunu kullanır.' },
   ceviri: { label: 'Çeviri', hint: 'Türkçe sahne tarifini İngilizce Flow/Veo prompt\'una çevirme.' },
-  denetim: { label: 'İçerik denetimi', hint: 'Üretilen metni marka diline, uzunluğa ve kurallara göre kontrol eder.' }
+  denetim: { label: 'İçerik denetimi', hint: 'Üretilen metni marka diline, uzunluğa ve kurallara göre kontrol eder.' },
+  kesif_analiz: { label: 'Keşif ve makale analizi', hint: 'LinkedIn İstihbaratı makalelerini özetler, doğrulanabilir bilgileri ayırır ve içerik fırsatları çıkarır (Gemini önerilir).' },
+  linkedin_yazim: { label: 'LinkedIn post yazımı', hint: 'Seçilen içerik fırsatından marka diline uygun LinkedIn paylaşımı üretir (OpenAI önerilir).' },
+  linkedin_revizyon: { label: 'LinkedIn revizyon ve kontrol', hint: 'Taslağı düzenler, sadeleştirir ve kaynak dışı bilgi kontrolü yapar (OpenAI önerilir).' }
 };
 
 // Ayar yapılmadıysa: anahtarı olan ilk sağlayıcının bu iş için önerilen modeli
@@ -61,12 +64,12 @@ export const DEFAULT_ORDER = ['anthropic', 'openai', 'gemini', 'openrouter'];
 // Flash-Lite çoğunlukla yanıt veriyor; 2.5 serisi yeni kullanıcılara kapalı (Google 3.5 Flash-Lite ve 3.8 Flash'ı öneriyor).
 export const STABLE_FALLBACKS = { gemini: ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3-flash-preview'] };
 export const RECOMMENDED = {
-  anthropic: { fikir: 'claude-sonnet-5-5', yazim: 'claude-sonnet-5-5', ceviri: 'claude-haiku-5-5', denetim: 'claude-haiku-5-5' },
-  openai: { fikir: 'gpt-5-mini', yazim: 'gpt-5', ceviri: 'gpt-5-mini', denetim: 'gpt-5-mini' },
-  gemini: { fikir: 'gemini-flash-latest', yazim: 'gemini-flash-latest', ceviri: 'gemini-flash-lite-latest', denetim: 'gemini-flash-latest' }, // Pro ücretsiz anahtarlarda kotaya takılıyor
+  anthropic: { fikir: 'claude-sonnet-5-5', yazim: 'claude-sonnet-5-5', ceviri: 'claude-haiku-5-5', denetim: 'claude-haiku-5-5', kesif_analiz: 'claude-haiku-5-5', linkedin_yazim: 'claude-sonnet-5-5', linkedin_revizyon: 'claude-haiku-5-5' },
+  openai: { fikir: 'gpt-5-mini', yazim: 'gpt-5', ceviri: 'gpt-5-mini', denetim: 'gpt-5-mini', kesif_analiz: 'gpt-5-mini', linkedin_yazim: 'gpt-5', linkedin_revizyon: 'gpt-5-mini' },
+  gemini: { fikir: 'gemini-flash-latest', yazim: 'gemini-flash-latest', ceviri: 'gemini-flash-lite-latest', denetim: 'gemini-flash-latest', kesif_analiz: 'gemini-flash-latest', linkedin_yazim: 'gemini-flash-latest', linkedin_revizyon: 'gemini-flash-latest' }, // Pro ücretsiz anahtarlarda kotaya takılıyor
   // Tek anahtar, düşük bütçe (docs/AI_PLATFORM_KARARI.md): metin DeepSeek, fikir ve denetim Gemini Flash, çeviri Flash Lite.
   // Uzun kurallı video prompt'u gibi işler için Modeller ekranından Claude Sonnet atanabilir.
-  openrouter: { fikir: 'google/gemini-2.5-flash', yazim: 'deepseek/deepseek-chat', ceviri: 'google/gemini-2.5-flash-lite', denetim: 'google/gemini-2.5-flash' }
+  openrouter: { fikir: 'google/gemini-2.5-flash', yazim: 'deepseek/deepseek-chat', ceviri: 'google/gemini-2.5-flash-lite', denetim: 'google/gemini-2.5-flash', kesif_analiz: 'google/gemini-2.5-flash', linkedin_yazim: 'deepseek/deepseek-chat', linkedin_revizyon: 'google/gemini-2.5-flash' }
 };
 
 // Görsel üretim modelleri. refs: marka görseli (maskot) referans olarak gönderilebilir mi.

@@ -132,6 +132,13 @@ export const api = {
   aiSaveBudget: body => request('PUT', '/api/ai/budget', body),
   aiSavePrice: (ref, price) => request('PUT', '/api/ai/prices', { ref, price }),
   aiUsage: month => request('GET', '/api/ai/usage' + (month ? '?month=' + encodeURIComponent(month) : '')),
+  aiRecent: ({ brandId, limit } = {}) => {
+    const p = new URLSearchParams();
+    if (brandId) p.set('brandId', brandId);
+    if (limit) p.set('limit', String(limit));
+    const q = p.toString();
+    return request('GET', '/api/ai/recent' + (q ? '?' + q : ''));
+  },
   aiCompare: body => request('POST', '/api/ai/compare', body),
   aiComparisons: () => request('GET', '/api/ai/comparisons'),
   aiSetWinner: (id, ref) => request('PUT', '/api/ai/comparisons/' + encodeURIComponent(id) + '/winner', { ref }),
@@ -324,14 +331,60 @@ export const api = {
   onboardSite: (id, body) => request('POST', b(id) + '/onboard/site', body),
   linkedinWrite: (id, body) => request('POST', b(id) + '/linkedin/write', body),
   linkedinSave: (id, body) => request('POST', b(id) + '/linkedin/save', body),
+  linkedinStudio: id => request('GET', b(id) + '/linkedin/studio'),
+  linkedinAddSource: (id, body) => request('POST', b(id) + '/linkedin/sources', body),
+  linkedinRemoveSource: (id, sid) => request('DELETE', `${b(id)}/linkedin/sources/${sid}`),
+  linkedinAnalyzeSource: (id, sid, body = {}) => request('POST', `${b(id)}/linkedin/sources/${sid}/analyze`, body),
+  linkedinDraftItem: (id, iid, body = {}) => request('POST', `${b(id)}/linkedin/items/${iid}/draft`, body),
+  linkedinReviseItem: (id, iid, body = {}) => request('PUT', `${b(id)}/linkedin/items/${iid}`, body),
+  linkedinSelectFormat: (id, iid, format) => request('POST', `${b(id)}/linkedin/items/${iid}/format`, { format }),
+  linkedinCompleteItem: (id, iid, body = {}) => request('POST', `${b(id)}/linkedin/items/${iid}/complete`, body),
+  linkedinSaveToPool: (id, iid) => request('POST', `${b(id)}/linkedin/items/${iid}/to-pool`, {}),
+  // LinkedIn İçerik İstihbaratı (Faz 1)
+  liIntelSources: id => request('GET', `${b(id)}/linkedin-intel/sources`),
+  liIntelAddSource: (id, body) => request('POST', `${b(id)}/linkedin-intel/sources`, body),
+  liIntelUpdateSource: (id, sid, body) => request('PATCH', `${b(id)}/linkedin-intel/sources/${sid}`, body),
+  liIntelRemoveSource: (id, sid) => request('DELETE', `${b(id)}/linkedin-intel/sources/${sid}`),
+  liIntelScanSource: (id, sid) => request('POST', `${b(id)}/linkedin-intel/sources/${sid}/scan`, {}),
+  liIntelScanAll: id => request('POST', `${b(id)}/linkedin-intel/scan-all`, {}),
+  liIntelScans: (id, sid = '') => request('GET', `${b(id)}/linkedin-intel/scans${sid ? `?sourceId=${encodeURIComponent(sid)}` : ''}`),
+  liIntelArticles: (id, q = {}) => {
+    const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== '' && v != null));
+    const qs = p.toString();
+    return request('GET', `${b(id)}/linkedin-intel/articles${qs ? `?${qs}` : ''}`);
+  },
+  liIntelArticle: (id, aid) => request('GET', `${b(id)}/linkedin-intel/articles/${aid}`),
+  liIntelAddManualArticle: (id, body) => request('POST', `${b(id)}/linkedin-intel/articles/manual`, body),
+  liIntelUpdateArticleStatus: (id, aid, status) => request('PATCH', `${b(id)}/linkedin-intel/articles/${aid}`, { status }),
+  liIntelAnalyzeArticle: (id, aid, body = {}) => request('POST', `${b(id)}/linkedin-intel/articles/${aid}/analyze`, body),
+  liIntelArticleAnalysis: (id, aid) => request('GET', `${b(id)}/linkedin-intel/articles/${aid}/analysis`),
+  liIntelOpportunities: (id, q = {}) => {
+    const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v !== '' && v != null));
+    const qs = p.toString();
+    return request('GET', `${b(id)}/linkedin-intel/opportunities${qs ? `?${qs}` : ''}`);
+  },
+  liIntelUpdateOpportunityStatus: (id, oid, status) => request('PATCH', `${b(id)}/linkedin-intel/opportunities/${oid}`, { status }),
+  liIntelLaunchPlan: (id, body = {}) => request('POST', `${b(id)}/linkedin-intel/launch-plan`, body),
+  liIntelGetDraft: (id, oid) => request('GET', `${b(id)}/linkedin-intel/opportunities/${oid}/draft`),
+  liIntelDraftOpportunity: (id, oid, body = {}) => request('POST', `${b(id)}/linkedin-intel/opportunities/${oid}/draft`, body),
+  liIntelReviseDraft: (id, oid, body = {}) => request('PUT', `${b(id)}/linkedin-intel/opportunities/${oid}/draft`, body),
+  liIntelToPool: (id, oid) => request('POST', `${b(id)}/linkedin-intel/opportunities/${oid}/to-pool`, {}),
+  liIntelToStudio: (id, oid, target = 'post') => request('POST', `${b(id)}/linkedin-intel/opportunities/${oid}/to-studio`, { target }),
+  liIntelPlan: id => request('GET', `${b(id)}/linkedin-intel/plan`),
+  liIntelAddToPlan: (id, oid, body = {}) => request('POST', `${b(id)}/linkedin-intel/opportunities/${oid}/plan`, body),
+  liIntelUpdateStage: (id, oid, body = {}) => request('PATCH', `${b(id)}/linkedin-intel/opportunities/${oid}/stage`, body),
+  liIntelRecordPerf: (id, oid, body = {}) => request('POST', `${b(id)}/linkedin-intel/opportunities/${oid}/performance`, body),
+  liIntelLearn: id => request('POST', `${b(id)}/linkedin-intel/learn`, {}),
   onboardAnswer: (id, key, body) => request('PUT', `${b(id)}/onboard/answer/${encodeURIComponent(key)}`, body),
   onboardFinish: (id, body = {}) => request('POST', b(id) + '/onboard/finish', body),
   onboardEnrich: id => request('POST', b(id) + '/onboard/enrich', {}),
   saveSetupStep: (id, step, body) => request('PUT', `${b(id)}/setup/${step}`, body),
   draftCharacterBook: id => request('POST', b(id) + '/character-book/draft', {}),
   deletePost: (id, pid) => request('DELETE', `${b(id)}/posts/${pid}`),
+  postVisualLibrary: id => request('GET', `${b(id)}/posts/visual-library`),
+  savePostVisualDefaults: (id, body) => request('PUT', `${b(id)}/posts/visual-library/defaults`, body),
   rewritePost: (id, pid, body) => request('POST', `${b(id)}/posts/${pid}/rewrite`, body),
-  splitSeries: (id, pid) => request('POST', `${b(id)}/posts/${pid}/split`),
+  splitSeries: (id, pid) => request('POST', `${b(id)}/posts/${pid}/split`, {}),
   schedulePost: (id, pid, scheduledAt) => request('POST', `${b(id)}/posts/${pid}/schedule`, { scheduledAt }),
   sharedTemplates: id => request('GET', b(id) + '/shared-templates'),
   shareTemplate: (id, pid, name) => request('POST', `${b(id)}/posts/${pid}/share-template`, { name }),

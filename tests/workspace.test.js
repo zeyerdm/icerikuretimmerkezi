@@ -166,8 +166,8 @@ test('eski veritabanı (sürüm 2) veri kaybetmeden yeni sürüme taşınır', (
   old.close();
   const db = openDb(file);
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 54);
-    // 53-54: sektör kaynakları ve önbelleğe alınan makale metni
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 58);
+    // 53-54: sektör kaynakları ve önbelleğe alınan makale metni; 55-58: LinkedIn stüdyosu ve içerik istihbaratı
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'brand_sources'").get());
     assert.ok(db.prepare('PRAGMA table_info(brand_source_items)').all().some(c => c.name === 'body'));
     const act = db.prepare('SELECT * FROM activity').get();

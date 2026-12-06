@@ -51,6 +51,8 @@ import { createIdentityService } from './services/identity.js';
 import { createSiteReader } from './services/siteReader.js';
 import { createSourceService } from './services/sources.js';
 import { createLinkedinService } from './services/linkedin.js';
+import { createLinkedinStudioService } from './services/linkedinStudio.js';
+import { createLinkedinIntelService } from './services/linkedinIntel.js';
 import { createInsightService } from './services/insights.js';
 import { usageCtx, scopeFromPath, costCtx } from './lib/usageCtx.js';
 import { createStrategyService, GOAL_KINDS, PURPOSES, PLATFORMS } from './services/strategy.js';
@@ -137,7 +139,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const siteReader = createSiteReader(Object.assign({ allowPrivate: Boolean(siteAllowPrivate) }, siteFetch ? { fetchImpl: siteFetch } : {}));
   const sources = createSourceService({ db, brands, siteReader });
   if (queueAutostart) sources.startWeeklySync();
-  const posts = createPostService({ db, ai, brands, assets, workspace, sources });
+  const posts = createPostService({ db, ai, brands, assets, workspace, sources, settings });
   let promptsRef = null; // Prompt Studio aşağıda kurulur; toplu Reels işleri ona buradan ulaşır
   const queue = createGenQueue({ db, brands, posts, ideas, getPrompts: () => promptsRef, autostart: queueAutostart });
   const elements = createElementService(db, path.join(dataDir, 'uploads', 'elements'));
@@ -174,6 +176,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const strategy = createStrategyService({ db });
   const insights = createInsightService({ db, brands, settings, strategy, setup: brandSetup });
   const linkedin = createLinkedinService({ db, ai, brands, posts, prompts, workspace, ideas });
+  const linkedinStudio = createLinkedinStudioService({ db, ai, brands, posts, prompts, workspace, siteReader, ideas });
+  const linkedinIntel = createLinkedinIntelService({ db, brands, siteReader, ai });
   const remote = createRemoteAccess(Object.assign({ settings, available: remoteAccess }, remoteSpawn ? { spawnImpl: remoteSpawn } : {}, remoteBins ? { binPaths: remoteBins } : {}));
   const app = express();
   app.disable('x-powered-by');
@@ -259,7 +263,17 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     reviewKinds: review.kinds,
     prompts: { kinds: prompts.kinds, actions: prompts.actions, aspects: prompts.aspects, statuses: prompts.statuses },
     feedbackReasons: feedback.reasons,
-    linkedin: { voices: linkedin.voices, limits: linkedin.limits }
+    linkedin: { voices: linkedin.voices, limits: linkedin.limits },
+    linkedinIntel: {
+      sourceTypes: linkedinIntel.sourceTypes,
+      scanFrequencies: linkedinIntel.scanFrequencies,
+      articleStatuses: linkedinIntel.articleStatuses,
+      angleTypes: linkedinIntel.angleTypes,
+      accountTypes: linkedinIntel.accountTypes,
+      opportunityStatuses: linkedinIntel.opportunityStatuses,
+      formatOptions: linkedinIntel.formatOptions,
+      publishStages: linkedinIntel.publishStages
+    }
   }));
 
   // --- Ayarlar (AI anahtarı yalnızca yazılır, hiçbir zaman geri okunmaz) ---
@@ -329,6 +343,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     res.json(aiOverview());
   });
   api.get('/ai/usage', (req, res) => res.json(ai.usage(req.query.month ? String(req.query.month) : null)));
+  api.get('/ai/recent', (req, res) => res.json({ items: ai.recentUsage({ brandId: req.query.brandId ? String(req.query.brandId) : null, limit: req.query.limit }) }));
   // 8.2 model listesi sağlığı, 8.3 bağlantı denemesi (her atanmış işe çok kısa gerçek istek)
   api.post('/ai/check-models', route(async (req, res) => res.json(await ai.checkModels())));
   api.post('/ai/smoke', route(async (req, res) => res.json(await ai.smokeTest())));
@@ -761,6 +776,24 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
 
   // --- Post stüdyosu ---
   api.get('/brands/:brandId/posts', (req, res) => res.json({ posts: posts.list(req.brand.id) }));
+  // Post Stüdyosu Görsel Kütüphanesi (arka planlar, cisimler ve varsayılan seçimler)
+  api.get('/brands/:brandId/posts/visual-library', (req, res) => {
+    const all = assets.list(req.brand.id);
+    const backgrounds = all.filter(a => a.category === 'background');
+    const objects = all.filter(a => ['sticker', 'illustration', 'product', 'brand_image'].includes(a.category));
+    const defaults = parseJson(settings.get(`post.defaults.${req.brand.id}`) || '{}', {});
+    res.json({ backgrounds, objects, defaults: { bgAssetId: defaults.bgAssetId || '', objectAssetId: defaults.objectAssetId || '' } });
+  });
+  api.put('/brands/:brandId/posts/visual-library/defaults', (req, res) => {
+    const b = req.body || {};
+    const cur = parseJson(settings.get(`post.defaults.${req.brand.id}`) || '{}', {});
+    const next = {
+      bgAssetId: b.bgAssetId !== undefined ? String(b.bgAssetId || '') : (cur.bgAssetId || ''),
+      objectAssetId: b.objectAssetId !== undefined ? String(b.objectAssetId || '') : (cur.objectAssetId || '')
+    };
+    settings.set(`post.defaults.${req.brand.id}`, JSON.stringify(next));
+    res.json({ defaults: next });
+  });
   api.put('/brands/:brandId/posts/:id/archive', (req, res) => res.json({ post: posts.setArchived(req.brand.id, req.params.id, (req.body || {}).archived !== false) }));
   api.post('/brands/:brandId/posts', route(async (req, res) => {
     const b = req.body || {};
@@ -807,7 +840,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.delete('/brands/:brandId/post-templates/:tid', (req, res) => { posts.removeTemplate(req.brand.id, req.params.tid); res.status(204).end(); });
   api.post('/brands/:brandId/posts/ai-edit', route(async (req, res) => { const b = req.body || {}; res.json(await posts.aiEdit(req.brand.id, { command: b.command, instruction: b.instruction, texts: b.texts, topic: b.topic, kind: b.kind, modelRef: mr(b) })); }));
   api.post('/brands/:brandId/posts/:id/rewrite', route(async (req, res) => res.json({ post: await posts.rewrite(req.brand.id, req.params.id, { modelRef: mr(req.body), enrich: Boolean(req.body && req.body.enrich) }) })));
-  api.post('/brands/:brandId/posts/:id/split', (req, res) => res.json(posts.split(req.brand.id, req.params.id)));
+  api.post('/brands/:brandId/posts/:id/split', (req, res) => res.status(201).json(posts.split(req.brand.id, req.params.id)));
   api.post('/brands/:brandId/posts/:id/schedule', (req, res) => res.status(201).json({ content: posts.schedule(req.brand.id, req.params.id, { scheduledAt: (req.body && req.body.scheduledAt) || null }) }));
 
   // --- AI içerik denetçisi ---
@@ -871,6 +904,53 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   // LinkedIn: yazı üretimi / uyarlama (kaydetmez) ve takvime kaydetme
   api.post('/brands/:brandId/linkedin/write', route(async (req, res) => { const b = req.body || {}; res.json(await linkedin.write(req.brand.id, { brief: b.brief, voice: b.voice || 'sirket', person: b.person, source: b.source && typeof b.source === 'object' ? b.source : null, modelRef: mr(b) })); }));
   api.post('/brands/:brandId/linkedin/save', (req, res) => res.status(201).json(linkedin.save(req.brand.id, req.body || {})));
+  // LinkedIn İçerik Stüdyosu (kaynak → 3 açı → adım adım metin, format ve strateji)
+  api.get('/brands/:brandId/linkedin/studio', (req, res) => res.json(linkedinStudio.list(req.brand.id)));
+  api.post('/brands/:brandId/linkedin/sources', route(async (req, res) => res.status(201).json(await linkedinStudio.addSource(req.brand.id, req.body || {}))));
+  api.delete('/brands/:brandId/linkedin/sources/:sid', (req, res) => { linkedinStudio.removeSource(req.brand.id, req.params.sid); res.status(204).end(); });
+  api.post('/brands/:brandId/linkedin/sources/:sid/analyze', route(async (req, res) => res.json(await linkedinStudio.analyzeSource(req.brand.id, req.params.sid, { modelRef: mr(req.body || {}) }))));
+  api.post('/brands/:brandId/linkedin/items/:iid/draft', route(async (req, res) => { const b = req.body || {}; res.json(await linkedinStudio.generateDraft(req.brand.id, req.params.iid, { voice: b.voice || 'sirket', person: b.person || '', instruction: b.instruction || '', modelRef: mr(b) })); }));
+  api.put('/brands/:brandId/linkedin/items/:iid', route(async (req, res) => { const b = req.body || {}; res.json(await linkedinStudio.reviseDraft(req.brand.id, req.params.iid, { instruction: b.instruction || '', draftTitle: b.draftTitle, draftText: b.draftText, hashtags: b.hashtags, modelRef: mr(b) })); }));
+  api.post('/brands/:brandId/linkedin/items/:iid/format', (req, res) => res.json(linkedinStudio.selectFormat(req.brand.id, req.params.iid, req.body || {})));
+  api.post('/brands/:brandId/linkedin/items/:iid/complete', (req, res) => res.json(linkedinStudio.complete(req.brand.id, req.params.iid, req.body || {})));
+  api.post('/brands/:brandId/linkedin/items/:iid/to-pool', (req, res) => res.status(201).json(linkedinStudio.saveToPool(req.brand.id, req.params.iid)));
+  // LinkedIn İçerik İstihbaratı (Faz 1: kaynak yönetimi, güvenli tarama, makale keşfi)
+  api.get('/brands/:brandId/linkedin-intel/sources', (req, res) => res.json({ sources: linkedinIntel.listSources(req.brand.id) }));
+  api.post('/brands/:brandId/linkedin-intel/sources', (req, res) => res.status(201).json({ source: linkedinIntel.addSource(req.brand.id, req.body || {}) }));
+  api.patch('/brands/:brandId/linkedin-intel/sources/:sid', (req, res) => res.json({ source: linkedinIntel.updateSource(req.brand.id, req.params.sid, req.body || {}) }));
+  api.delete('/brands/:brandId/linkedin-intel/sources/:sid', (req, res) => { linkedinIntel.removeSource(req.brand.id, req.params.sid); res.status(204).end(); });
+  api.post('/brands/:brandId/linkedin-intel/sources/:sid/scan', route(async (req, res) => res.json(await linkedinIntel.scanSource(req.brand.id, req.params.sid))));
+  api.post('/brands/:brandId/linkedin-intel/scan-all', route(async (req, res) => res.json(await linkedinIntel.scanAll(req.brand.id))));
+  api.get('/brands/:brandId/linkedin-intel/scans', (req, res) => res.json({ scans: linkedinIntel.listScans(req.brand.id, req.query.sourceId || null) }));
+  api.get('/brands/:brandId/linkedin-intel/articles', (req, res) => res.json({ articles: linkedinIntel.listArticles(req.brand.id, req.query || {}) }));
+  api.get('/brands/:brandId/linkedin-intel/articles/:aid', (req, res) => res.json({ article: linkedinIntel.getArticle(req.brand.id, req.params.aid) }));
+  api.post('/brands/:brandId/linkedin-intel/articles/manual', route(async (req, res) => res.status(201).json({ article: await linkedinIntel.addManualArticle(req.brand.id, req.body || {}) })));
+  api.patch('/brands/:brandId/linkedin-intel/articles/:aid', (req, res) => res.json({ article: linkedinIntel.updateArticleStatus(req.brand.id, req.params.aid, (req.body || {}).status) }));
+  // LinkedIn İçerik İstihbaratı (Faz 2: Gemini makale analizi ve çoklu içerik fırsatları)
+  api.post('/brands/:brandId/linkedin-intel/articles/:aid/analyze', route(async (req, res) => res.json(await linkedinIntel.analyzeArticle(req.brand.id, req.params.aid, { modelRef: mr(req.body || {}) }))));
+  api.get('/brands/:brandId/linkedin-intel/articles/:aid/analysis', (req, res) => res.json(linkedinIntel.getArticleAnalysis(req.brand.id, req.params.aid)));
+  api.get('/brands/:brandId/linkedin-intel/opportunities', (req, res) => res.json({ opportunities: linkedinIntel.listOpportunities(req.brand.id, req.query || {}) }));
+  api.patch('/brands/:brandId/linkedin-intel/opportunities/:oid', (req, res) => res.json({ opportunity: linkedinIntel.updateOpportunityStatus(req.brand.id, req.params.oid, (req.body || {}).status) }));
+  api.post('/brands/:brandId/linkedin-intel/launch-plan', route(async (req, res) => res.json(await linkedinIntel.generateLaunchPlan(req.brand.id, { modelRef: mr(req.body || {}) }))));
+  // LinkedIn İçerik İstihbaratı (Faz 3: OpenAI post yazımı, revizyon ve kalite kontrolü)
+  api.get('/brands/:brandId/linkedin-intel/opportunities/:oid/draft', (req, res) => res.json(linkedinIntel.getOpportunityDraft(req.brand.id, req.params.oid)));
+  api.post('/brands/:brandId/linkedin-intel/opportunities/:oid/draft', route(async (req, res) => {
+    const b = req.body || {};
+    res.json(await linkedinIntel.draftFromOpportunity(req.brand.id, req.params.oid, { voice: b.voice, person: b.person, styleExamples: b.styleExamples, instruction: b.instruction, modelRef: mr(b) }));
+  }));
+  api.put('/brands/:brandId/linkedin-intel/opportunities/:oid/draft', route(async (req, res) => {
+    const b = req.body || {};
+    res.json(await linkedinIntel.reviseOpportunityDraft(req.brand.id, req.params.oid, { instruction: b.instruction, mode: b.mode || 'revise', draftTitle: b.draftTitle, draftText: b.draftText, hashtags: b.hashtags, modelRef: mr(b) }));
+  }));
+  // LinkedIn İçerik İstihbaratı (Faz 4: Fikir Havuzu, Prompt Studio, Post Studio entegrasyonu)
+  api.post('/brands/:brandId/linkedin-intel/opportunities/:oid/to-pool', (req, res) => res.status(201).json(linkedinIntel.transferToIdeaPool(req.brand.id, req.params.oid)));
+  api.post('/brands/:brandId/linkedin-intel/opportunities/:oid/to-studio', (req, res) => res.json(linkedinIntel.sendToStudio(req.brand.id, req.params.oid, (req.body || {}).target || 'post')));
+  // LinkedIn İçerik İstihbaratı (Faz 5: Yayın Planı, Performans Takibi ve Onaylı Öğrenme)
+  api.get('/brands/:brandId/linkedin-intel/plan', (req, res) => res.json(linkedinIntel.listPublishPlan(req.brand.id)));
+  api.post('/brands/:brandId/linkedin-intel/opportunities/:oid/plan', (req, res) => res.status(201).json(linkedinIntel.addToPublishPlan(req.brand.id, req.params.oid, req.body || {})));
+  api.patch('/brands/:brandId/linkedin-intel/opportunities/:oid/stage', (req, res) => res.json(linkedinIntel.updatePublishStage(req.brand.id, req.params.oid, req.body || {})));
+  api.post('/brands/:brandId/linkedin-intel/opportunities/:oid/performance', (req, res) => res.status(201).json(linkedinIntel.recordPerformance(req.brand.id, req.params.oid, req.body || {})));
+  api.post('/brands/:brandId/linkedin-intel/learn', (req, res) => res.status(201).json(linkedinIntel.suggestMemoryLearning(req.brand.id)));
   api.post('/brands/:brandId/onboard/site', route(async (req, res) => res.json(await onboard.fromSite(req.brand.id, { url: (req.body || {}).url, modelRef: mr(req.body || {}) }))));
   api.post('/brands/:brandId/onboard/absorb', route(async (req, res) => res.json(await onboard.absorb(req.brand.id, Object.assign({}, req.body || {}, { modelRef: mr(req.body || {}) })))));
   api.put('/brands/:brandId/onboard/answer/:key', (req, res) => res.json(onboard.answer(req.brand.id, req.params.key, req.body || {})));

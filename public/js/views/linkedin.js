@@ -5,6 +5,8 @@ import { api } from '../api.js';
 import { esc, icon, toast, pageHead } from '../ui.js';
 import { aiModels, modelSelect, busyTimer, aiNote } from '../aiPicker.js';
 import { state } from '../app.js';
+import { mountLinkedinStudio } from './linkedinStudio.js';
+import { mountLinkedinIntel } from './linkedinIntel.js';
 
 const SOURCES = [['konu', 'Konu yaz'], ['idea', 'Fikir havuzundan'], ['post', 'Post tasarımından'], ['prompt', 'Reels senaryosundan'], ['content', 'Takvim içeriğinden']];
 
@@ -54,12 +56,22 @@ export async function renderLinkedin(view, brand, sub = null) {
   let draft = { contentId: null, title: '', text: '', tags: [], voice: 'sirket', scheduledAt: nextWorkdayMorning(), type: 'linkedin' };
 
   const showList = sub === 'yazilar';
+  const showQuick = sub === 'hizli' || Boolean(pre);
+  const showIntel = sub === 'istihbarat';
+  const showStudio = !showList && !showQuick && !showIntel;
   view.innerHTML = `
-    ${pageHead({ title: 'LinkedIn', desc: `${esc(brand.name)} için LinkedIn'e özgü yazı: kanca, kısa paragraflar, tartışma açan soru ve 3-5 hashtag. Hazır bir fikri, tasarımı, Reels'i ya da takvim içeriğini LinkedIn diline uyarlar; marka hafızasına ve web sitesindeki bilgilere sadık kalır.`,
+    ${pageHead({ title: 'LinkedIn', desc: `${esc(brand.name)} için LinkedIn çalışma alanı: İçerik İstihbaratı, İçerik Stüdyosu, hızlı yazı ve yayın takibi.`,
       actions: `<a class="btn" href="#/m/${esc(brand.id)}/post" title="Post stüdyosunda Yeni → LinkedIn belgesi: sayfalar LinkedIn diliyle yazılır, PDF olarak indirilir">${icon('palette')}LinkedIn belgesi (PDF)</a>` })}
     <section class="card mb-4">
-      <div class="tabs mb-3" role="tablist" aria-label="LinkedIn"><button type="button" role="tab" class="${showList ? '' : 'active'}" aria-selected="${!showList}" data-li-tab="yeni">Yeni yazı</button><button type="button" role="tab" class="${showList ? 'active' : ''}" aria-selected="${showList}" data-li-tab="yazilar">Yazılarım (${mine.length})</button></div>
-      <div id="li-pane-yeni" ${showList ? 'hidden' : ''}>
+      <div class="tabs mb-3" role="tablist" aria-label="LinkedIn">
+        <button type="button" role="tab" class="${showStudio ? 'active' : ''}" aria-selected="${showStudio}" data-li-tab="studyo">İçerik Stüdyosu</button>
+        <button type="button" role="tab" class="${showIntel ? 'active' : ''}" aria-selected="${showIntel}" data-li-tab="istihbarat">İçerik İstihbaratı</button>
+        <button type="button" role="tab" class="${showQuick ? 'active' : ''}" aria-selected="${showQuick}" data-li-tab="yeni">Hızlı yazı</button>
+        <button type="button" role="tab" class="${showList ? 'active' : ''}" aria-selected="${showList}" data-li-tab="yazilar">Yazılarım (${mine.length})</button>
+      </div>
+      <div id="li-pane-studyo" ${showStudio ? '' : 'hidden'}></div>
+      <div id="li-pane-istihbarat" ${showIntel ? '' : 'hidden'}></div>
+      <div id="li-pane-yeni" ${showQuick ? '' : 'hidden'}>
         <div class="ps-step">Neyden yazalım?</div>
         <div class="chips mb-3" role="radiogroup" aria-label="Kaynak">${SOURCES.map(([k, v]) => `<button type="button" role="radio" class="chip ${k === source ? 'active' : ''}" aria-checked="${k === source}" data-src="${k}">${v}</button>`).join('')}</div>
         <div class="ps-compose">
@@ -90,7 +102,7 @@ export async function renderLinkedin(view, brand, sub = null) {
         <div>
           <div class="li-preview" aria-label="LinkedIn önizleme"><div class="li-pv-head"><span class="li-av">${esc((brand.name || '?').charAt(0).toLocaleUpperCase('tr-TR'))}</span><div><b>${esc(brand.name)}</b><span class="xsmall muted">LinkedIn önizleme</span></div></div><div class="li-pv-body" id="li-pv"></div></div>
           <div class="field mt-3"><label for="li-when">Yayın zamanı</label><input class="input" id="li-when" type="datetime-local"><span class="hint">LinkedIn'de hafta içi sabahları (08-10) daha çok görülür.</span></div>
-          <div class="row mt-3 wrap"><button type="button" class="btn" id="li-copy">${icon('copy')}Kopyala</button><button type="button" class="btn btn-primary" id="li-save">${icon('calendar')}Takvime kaydet</button><button type="button" class="btn btn-ghost" id="li-draft">Taslak olarak kaydet</button><button type="button" class="btn btn-ghost" id="li-new" hidden>Yeni yazı</button></div>
+          <div class="row mt-3 wrap"><button type="button" class="btn" id="li-copy">${icon('copy')}Kopyala</button><button type="button" class="btn" id="li-simplify" title="Teknik terimleri sade, herkesin anlayacağı dile çevir">${icon('sparkle')}Herkesin anlayacağı dile çevir</button><button type="button" class="btn btn-primary" id="li-save">${icon('calendar')}Takvime kaydet</button><button type="button" class="btn btn-ghost" id="li-draft">Taslak olarak kaydet</button><button type="button" class="btn btn-ghost" id="li-new" hidden>Yeni yazı</button></div>
         </div>
       </div>
     </section>`;
@@ -125,6 +137,13 @@ export async function renderLinkedin(view, brand, sub = null) {
     render();
   };
   load({ scheduledAt: nextWorkdayMorning() });
+  mountLinkedinStudio($('#li-pane-studyo'), brand, models, {
+    posts: (postsR.posts || []).filter(p => !p.archived),
+    prompts: (promptsR.prompts || []).filter(p => p.plan),
+    contents: (contentsR.contents || []).filter(c => !/^linkedin/.test(c.type)).slice(0, 200),
+    ideas: (ideasR.ideas || []).filter(i => !i.archived)
+  });
+  mountLinkedinIntel($('#li-pane-istihbarat'), brand, models);
 
   view.oninput = e => { if (['li-text', 'li-tags'].includes(e.target.id)) render(); };
   view.onchange = e => { if (e.target.id === 'li-voice') { draft.voice = e.target.value; $('#li-person').hidden = draft.voice !== 'kisisel'; } };
@@ -139,7 +158,7 @@ export async function renderLinkedin(view, brand, sub = null) {
       fillPick(); return;
     }
     const tab = e.target.closest('[data-li-tab]');
-    if (tab) { const t = tab.dataset.liTab; view.querySelectorAll('[data-li-tab]').forEach(b => { b.classList.toggle('active', b === tab); b.setAttribute('aria-selected', String(b === tab)); }); $('#li-pane-yeni').hidden = t !== 'yeni'; $('#li-pane-yazilar').hidden = t !== 'yazilar'; return; }
+    if (tab) { const t = tab.dataset.liTab; view.querySelectorAll('[data-li-tab]').forEach(b => { b.classList.toggle('active', b === tab); b.setAttribute('aria-selected', String(b === tab)); }); $('#li-pane-studyo').hidden = t !== 'studyo'; $('#li-pane-istihbarat').hidden = t !== 'istihbarat'; $('#li-pane-yeni').hidden = t !== 'yeni'; $('#li-pane-yazilar').hidden = t !== 'yazilar'; if (t !== 'yeni') $('#li-editor').hidden = true; return; }
     if (e.target.closest('#li-manual')) { load({ contentId: null, show: true, title: $('#li-brief').value.trim().slice(0, 80), text: '', tags: [], type: 'linkedin', scheduledAt: nextWorkdayMorning() }); $('#li-text').focus(); return; }
     if (e.target.closest('[data-more]')) { const r = $('.li-rest'); if (r) { r.hidden = false; e.target.closest('.li-pv-text').hidden = true; } return; }
     const op = e.target.closest('[data-open]');
@@ -161,6 +180,21 @@ export async function renderLinkedin(view, brand, sub = null) {
         $('#li-ai').textContent = aiNote(r.ai);
         toast(r.issues.length ? 'Yazı hazır; altta önerilere bak.' : 'Yazı hazır. Kontrol edip kopyala ya da takvime kaydet.', 'success');
       } catch (err) { toast(err.message, 'error', 8000); }
+      return;
+    }
+    if (btn.id === 'li-simplify') {
+      const t = $('#li-text').value.trim();
+      if (!t) return toast('Önce sadeleştirilecek bir metin yaz ya da ürettir.', 'error');
+      try {
+        const r = await busyTimer(btn, () => api.linkedinWrite(brand.id, {
+          brief: `Aşağıdaki LinkedIn metnindeki teknik, hukuki veya ağır terimleri alan dışından herkesin ilk okuyuşta anlayacağı sade, akıcı günlük Türkçeye dönüştür. Somut sayıları, tarihleri ve gerçek bilgileri AYNEN koru:\n\n${t}`,
+          voice: draft.voice,
+          person: $('#li-person').value,
+          model: ($('#li-model') || {}).value || null
+        }), 'Sadeleştiriyor');
+        load({ contentId: draft.contentId, title: $('#li-title').value || r.title, text: r.text, tags: r.hashtags.length ? r.hashtags : tagsOf($('#li-tags').value), type: draft.type || 'linkedin', scheduledAt: $('#li-when').value || nextWorkdayMorning() });
+        toast('Metin herkesin anlayacağı sade dile dönüştürüldü.', 'success');
+      } catch (err) { toast(err.message, 'error'); }
       return;
     }
     if (btn.id === 'li-copy') {
