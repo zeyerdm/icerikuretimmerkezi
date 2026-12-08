@@ -4,6 +4,8 @@
 // Ortam değişkenleri:
 //   PORT            dinlenecek port (varsayılan 3000)
 //   HOSTED_DIR      bütün hesap verilerinin klasörü (kalıcı disk olmalı; varsayılan ./data-hosted)
+//   ACCESS_CODES    kodla giriş: "zeynep=UzunGizliKod1;ayse=BaskaKod2". Ayarlıysa e-posta/şifre
+//                   kaydı kapanır, yalnız bu kodlarla girilir (her etiket ayrı hesap)
 //   PUBLIC_URL      uygulamanın dışarıdan adresi, ör. https://app.zanvas.com (şifre sıfırlama bağlantısı için)
 //   RESEND_API_KEY  şifre sıfırlama e-postaları için Resend anahtarı
 //   MAIL_FROM       gönderen, ör. "Zanvas <hesap@zanvas.com>" (alan adı Resend'de doğrulanmış olmalı)
@@ -20,7 +22,8 @@ const gw = createGateway();
 const port = Number(process.env.PORT) || 3000;
 const server = gw.app.listen(port, '0.0.0.0', () => {
   console.log(`\n  Zanvas (çevrimiçi) çalışıyor: port ${port} · ${gw.accounts.count()} hesap`);
-  if (!process.env.PUBLIC_URL) console.log('  UYARI: PUBLIC_URL ayarlanmadı; şifre sıfırlama e-postası gönderilmez.');
+  if (gw.codeMode) console.log(`  Giriş: kodla (${gw.codeCount} kod tanımlı). Kayıt ve e-posta adımları kapalı.`);
+  else if (!process.env.PUBLIC_URL) console.log('  UYARI: PUBLIC_URL ayarlanmadı; şifre sıfırlama e-postası gönderilmez.');
   else if (!gw.mailReady) console.log('  UYARI: RESEND_API_KEY / MAIL_FROM ayarlanmadı; şifre sıfırlama e-postası gönderilmez.');
 });
 

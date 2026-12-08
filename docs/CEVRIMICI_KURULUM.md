@@ -8,6 +8,25 @@ Uygulamanın iki çalışma biçimi var:
 | Giriş | yok | e-posta + şifre |
 | Veri | `data/` | `HOSTED_DIR/hesaplar/<hesap>/` (her hesap ayrı) |
 
+## Giriş biçimi: kodla (beta için önerilen)
+
+`ACCESS_CODES` ayarlanırsa e-posta, şifre, kayıt ve şifre sıfırlama tamamen kapanır. Giriş
+sayfasında yalnız **Giriş kodu** kutusu olur; kodu sen verirsin.
+
+```
+ACCESS_CODES=zeynep=Uzun-Gizli-Kod-1;ayse=Baska-Gizli-Kod-2
+```
+
+- Her satır `etiket=kod`, satırlar `;` ile ayrılır. Etiket: küçük harf, rakam, tire.
+- Kod en az 10 karakter olmalı; tahmin edilemeyecek uzunlukta seç.
+- Her etiket ayrı bir hesaptır, verileri birbirinden ayrıdır.
+- Birinin kodunu değiştirmek: etiketi aynı bırakıp kodu değiştir; verileri korunur.
+- Birinin erişimini kapatmak: satırını sil; açık oturumu da hemen kapanır.
+- Ayar değişince sunucu yeniden başlatılmalı (barındırma servisleri bunu kendisi yapar).
+- Yanlış kodda IP başına 15 dakikada 10 deneme sınırı vardır.
+
+`ACCESS_CODES` boşsa e-posta + şifre ile açık kayıt çalışır (aşağıdaki Resend ayarı gerekir).
+
 ## Nasıl çalışır
 
 - Hesaplar `HOSTED_DIR/accounts.db` dosyasındadır: e-posta, şifre özeti (scrypt), oturumlar.
@@ -38,9 +57,10 @@ Tanıtım sitesindeki düğmeler için `site/site-config.js`:
 |---|---|---|
 | `PORT` | hayır | varsayılan 3000 |
 | `HOSTED_DIR` | evet | hesap verilerinin klasörü; **kalıcı disk** olmalı (Dockerfile'da `/data`) |
-| `PUBLIC_URL` | evet | uygulamanın adresi, ör. `https://app.zanvas.com` (sıfırlama bağlantısı bununla kurulur) |
-| `RESEND_API_KEY` | evet | şifre sıfırlama e-postası için Resend anahtarı |
-| `MAIL_FROM` | evet | ör. `Zanvas <hesap@zanvas.com>`; alan adı Resend'de doğrulanmış olmalı |
+| `ACCESS_CODES` | kod modu için | yukarıya bak |
+| `PUBLIC_URL` | e-posta modunda | uygulamanın adresi, ör. `https://app.zanvas.com` (sıfırlama bağlantısı bununla kurulur) |
+| `RESEND_API_KEY` | e-posta modunda | şifre sıfırlama e-postası için Resend anahtarı |
+| `MAIL_FROM` | e-posta modunda | ör. `Zanvas <hesap@zanvas.com>`; alan adı Resend'de doğrulanmış olmalı |
 | `TRUST_PROXY` | barındırmaya göre | Railway/Render/Nginx arkasında `1` (Dockerfile'da açık) |
 | `COOKIE_SECURE` | hayır | yalnız https'siz yerel denemede `0` |
 

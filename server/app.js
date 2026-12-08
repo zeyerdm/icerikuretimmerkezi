@@ -255,7 +255,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     });
     api.get('/system', (req, res) => {
       const v = readVersion(root);
-      res.json({ hosted: true, version: readConfig(root).version, sha: v.sha, updatedAt: v.updatedAt, account: req.zvAccount ? { email: req.zvAccount.email } : null });
+      res.json({ hosted: true, version: readConfig(root).version, sha: v.sha, updatedAt: v.updatedAt, account: req.zvAccount ? { email: req.zvAccount.email, code: Boolean(req.zvAccount.code) } : null });
     });
   }
 

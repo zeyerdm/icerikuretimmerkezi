@@ -46,7 +46,20 @@ export const loginPage = ({ email, error, notice, next } = {}) => layout({
   <p class="zv-links"><a href="/hesap/sifremi-unuttum">Şifremi unuttum</a> · <a href="/hesap/kayit">Hesap oluştur</a></p>`
 });
 
-export const registerPage = ({ email, error } = {}) => layout({
+// Kodla giriş (ACCESS_CODES ayarlıysa): e-posta ve şifre yok, yalnız verilen kod
+export const codeLoginPage = ({ error, notice, next } = {}) => layout({
+  title: 'Giriş yap',
+  lead: 'Sana verilen giriş kodunu yaz.',
+  error, notice,
+  body: `<form method="post" action="/hesap/giris" class="zv-form">
+    <label>Giriş kodu<input type="password" name="code" required maxlength="200" autocomplete="current-password" autofocus></label>
+    <input type="hidden" name="next" value="${esc(next || '')}">
+    <button type="submit">Giriş yap</button>
+  </form>
+  <p class="zv-links">Kodun yok mu? <a href="https://zanvas.com.tr/iletisim/">Bize yaz</a></p>`
+});
+
+export const registerPage =({ email, error } = {}) => layout({
   title: 'Hesap oluştur',
   lead: 'Beta ücretsiz. Yapay zekâ özelliklerini kendi API anahtarınla kullanırsın; anahtarı giriş yaptıktan sonra Ayarlar\'dan eklersin.',
   error,
