@@ -336,5 +336,29 @@
     vio.observe($('#moduller'));
   }
 
+  /* Modül örneklerindeki küçük sekmeler: aynı canvas içindeki [data-zpane] bölümlerini değiştirir */
+  $$('[data-zseg]').forEach(b => b.addEventListener('click', () => {
+    const box = b.closest('.mod-canvas');
+    if (!box) return;
+    $$('[data-zseg]', box).forEach(x => x.classList.toggle('is-on', x === b));
+    $$('[data-zpane]', box).forEach(p => { p.hidden = p.dataset.zpane !== b.dataset.zseg; });
+  }));
+
+  /* Neden bölümü: ufukta merkezden dağılan ağ */
+  const bbSvg = $('#backboneSvg');
+  if (bbSvg) {
+    const cx = 600, cy = 320, count = 42;
+    let markup = '';
+    for (let i = 0; i < count; i++) {
+      const a = Math.PI * (0.08 + (0.84 * i) / (count - 1));
+      const r = 165 + ((i * 53) % 105);
+      const x = (cx + Math.cos(a) * r * 1.9).toFixed(1);
+      const y = (cy - Math.sin(a) * r).toFixed(1);
+      const hi = i % 5 === 0;
+      markup += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" class="bb-ray${hi ? ' bb-ray-gold' : ''}"/><circle cx="${x}" cy="${y}" r="${hi ? 2.6 : 2}" class="bb-dot${hi ? ' bb-dot-gold' : ''}"/>`;
+    }
+    bbSvg.innerHTML = markup;
+  }
+
   if ($('#year')) $('#year').textContent = new Date().getFullYear();
 })();
