@@ -1,0 +1,56 @@
+/* KREATİFHANE — Lexonomi tasarım sistemi üzerine küçük eklemeler */
+
+.brand-logo.kh-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+.brand-word {
+  background: linear-gradient(90deg, #5B55E6, #8B5CF6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.site-header.on-hero:not(:has(.mobile-menu:not([hidden]))) .brand-word {
+  background: none;
+  -webkit-text-fill-color: #fff;
+}
+
+/* Modül videoları */
+.mod-canvas.kh-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #0B1020;
+}
+
+.kh-video-note {
+  margin-top: 1.2rem;
+  font-size: .78rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Paketler: yakında olan kartlar sönük */
+.plan .price small {
+  margin-left: .35rem;
+}
+
+.plan .clean-list {
+  align-content: start;
+  flex: 1;
+}
+
+.plan:not(.plan-featured) {
+  opacity: .82;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mod-canvas.kh-video video {
+    animation: none;
+  }
+}

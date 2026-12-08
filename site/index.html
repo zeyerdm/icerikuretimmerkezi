@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="tr">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Kreatifhane — Markanın İçerik Atölyesi</title>
+  <meta name="description"
+    content="Fikirden paylaşıma tek atölye: marka hafızası, post ve carousel stüdyosu, Reels sahne planı, yayın paketi ve içerik takvimi. Yapay zekâ anahtarınız sizde kalır." />
+  <meta name="theme-color" content="#F7F7FB" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0B1020" media="(prefers-color-scheme: dark)" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Kreatifhane — Markanın içerik atölyesi." />
+  <meta property="og:description"
+    content="Post, carousel ve Reels'i markanızın diliyle üretin; açıklamasıyla, hashtag'iyle, takvimiyle." />
+  <meta property="og:image" content="assets/hero-poster.jpg" />
+  <link rel="icon" href="assets/icon.svg" sizes="any" type="image/svg+xml" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="kreatifhane.css" />
+  <noscript>
+    <style>
+      .reveal {
+        opacity: 1 !important;
+        transform: none !important
+      }
+    </style>
+  </noscript>
+</head>
+
+<body>
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a href="#top" class="brand" aria-label="Kreatifhane">
+        <img class="brand-logo kh-logo" src="assets/icon.svg" alt="" width="26" height="26" />
+        <span class="brand-word">KREATİFHANE</span>
+      </a>
+
+      <nav class="nav" aria-label="Ana menü">
+        <a href="#katmanlar">Nasıl Çalışır</a>
+        <a href="#moduller">Modüller</a>
+        <a href="#guvenlik">Anahtarınız Sizde</a>
+        <a href="#fiyatlar">Paketler</a>
+        <a href="#sss">SSS</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="#beta" class="nav-login hide-sm" data-app-link="giris">Giriş Yap</a>
+        <a href="#beta" class="btn btn-primary btn-sm hide-sm" data-app-link="kayit">Betaya katıl</a>
+        <button class="menu-btn" id="menuBtn" aria-label="Menü" aria-expanded="false" aria-controls="mobileMenu">
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-menu" id="mobileMenu" hidden>
+      <nav>
+        <a href="#katmanlar">Nasıl Çalışır</a>
+        <a href="#moduller">Modüller</a>
+        <a href="#guvenlik">Anahtarınız Sizde</a>
+        <a href="#fiyatlar">Paketler</a>
+        <a href="#sss">SSS</a>
+      </nav>
+      <div class="mobile-cta">
+        <a href="#beta" class="btn btn-ghost btn-block" data-app-link="giris">Giriş Yap</a>
+        <a href="#beta" class="btn btn-primary btn-block" data-app-link="kayit">Betaya katıl</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- 1. SİNEMATİK VİDEO GİRİŞ — videolar uygulamanın gerçek ekranlarından kurgulandı -->
+    <section class="hero-cine" id="ust" aria-label="Kreatifhane açılış">
+      <div class="hero-cine-sticky">
+        <div class="hero-cine-media">
+          <video id="heroVideo" class="hero-video" autoplay muted loop playsinline preload="auto"
+            poster="assets/hero-poster.jpg"></video>
+          <div class="hero-calm" aria-hidden="true"></div>
+          <div class="hero-scrim" aria-hidden="true"></div>
+        </div>
+
+        <div class="hero-cine-copy">
+          <h1 id="heroSlogan" class="hero-title">Markanın içerik atölyesi.</h1>
+          <p class="hero-sub">Fikirden paylaşıma: post, carousel ve Reels'i markanızın diliyle üretin; açıklaması,
+            hashtag'i ve takvimiyle birlikte.</p>
+          <div class="hero-cta">
+            <a href="#beta" class="hero-pill" data-app-link="kayit">Ücretsiz betaya katılın <span
+                aria-hidden="true">→</span></a>
+            <a href="#katmanlar" class="hero-link">Nasıl çalıştığını görün</a>
+          </div>
+        </div>
+
+        <p class="hero-cine-second" aria-hidden="true">Her içerik, markanızın<br><em>kendi hafızasından doğar.</em></p>
+
+        <div class="hero-cine-foot">
+          <span class="scroll-cue" aria-hidden="true"><i></i>Kaydırın</span>
+          <span class="hero-sample-note" id="heroSampleNote"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. KAPSAM — yalnızca uygulamada bugün var olan özellikler -->
+    <section class="section" id="kapsam">
+      <div class="container editorial-metrics reveal">
+        <div class="em-intro">
+          <p class="eyebrow">Tek Atölye</p>
+          <p class="em-statement">Marka bilgisi, fikir havuzu, tasarım, senaryo ve takvim aynı masada. Bir kez
+            anlatırsınız; her yeni içerik markanızı hatırlayarak başlar.</p>
+        </div>
+
+        <div class="em-list">
+          <div class="em-row">
+            <strong>3</strong>
+            <div class="em-detail"><b>Katmanlı Marka Hafızası</b>
+              <p>Kimlik, ses ve öğrenilenler; her üretim bu hafızayı okuyarak başlar.</p>
+            </div>
+          </div>
+          <div class="em-row">
+            <strong>44+</strong>
+            <div class="em-detail"><b>Hazır Tasarım Şablonu</b>
+              <p>Tek post, carousel, seri ve ızgara; renkleriniz ve logonuzla açılır.</p>
+            </div>
+          </div>
+          <div class="em-row">
+            <strong>1200+</strong>
+            <div class="em-detail"><b>Karakterlik Reels Açıklaması</b>
+              <p>Her Reels için 1200-1800 karakter açıklama ve tam 5 alakalı hashtag.</p>
+            </div>
+          </div>
+          <div class="em-row">
+            <strong>0</strong>
+            <div class="em-detail"><b>Paylaşılan Anahtar</b>
+              <p>Yapay zekâ anahtarınızı kendiniz alırsınız; kimseyle ortak kullanılmaz.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. KAYDIRDIKÇA ÜST ÜSTE OTURAN KATMANLAR -->
+    <section class="stack-sec" id="katmanlar" aria-label="Nasıl çalışır">
+      <div class="stack-sticky">
+        <header class="stack-head">
+          <p class="eyebrow">Nasıl Çalışır</p>
+          <h2>Markadan takvime, <span class="tone">katman katman.</span></h2>
+        </header>
+
+        <div class="stack-progress" aria-hidden="true">
+          <span class="stack-progress-bar"></span>
+          <ol>
+            <li data-step="0">Marka</li>
+            <li data-step="1">Fikir</li>
+            <li data-step="2">Üretim</li>
+            <li data-step="3">Yayın</li>
+          </ol>
+        </div>
+
+        <div class="stack-scene" aria-hidden="true">
+          <div class="stack-world">
+            <div class="plate" data-plate="0"><b>Marka Hafızası</b><small>Kimlik · ses · öğrenilenler</small></div>
+            <div class="plate" data-plate="1"><b>Fikir Havuzu</b><small>Hedef ve içerik sütunları</small></div>
+            <div class="plate" data-plate="2"><b>Stüdyolar</b><small>Post · carousel · Reels</small></div>
+            <div class="plate plate-top" data-plate="3">
+              <div class="plate-tiles">
+                <i>Post Stüdyosu</i><i>Carousel</i><i>Reels Planı</i>
+                <i>Yayın Paketi</i><i>Takvim</i><i>Sürümler</i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack-captions" aria-live="polite">
+          <article class="stack-cap is-active" data-cap="0">
+            <span>01 · Marka</span>
+            <p><b>Markanızı bir kez anlatın.</b> Renkler, logo, maskot, ses tonu ve yasaklı kelimeler marka
+              hafızasına kaydedilir; beğendiğiniz içeriklerden de öğrenir.</p>
+          </article>
+          <article class="stack-cap" data-cap="1">
+            <span>02 · Fikir</span>
+            <p><b>Fikir havuzu.</b> Hedeflerinize ve içerik sütunlarınıza göre fikir toplayın; bir fikirden üretim
+              başlattığınızda havuzdan düşürmeyi önerir.</p>
+          </article>
+          <article class="stack-cap" data-cap="2">
+            <span>03 · Üretim</span>
+            <p><b>Post, carousel ve Reels.</b> Tasarım şablonlarıyla görsel üretin, editörde düzeltin; Reels için
+              sahne sahne senaryo planı ve video prompt'ları alın.</p>
+          </article>
+          <article class="stack-cap" data-cap="3">
+            <span>04 · Yayın</span>
+            <p><b>Yayın paketi ve takvim.</b> Açıklama ve hashtag hazır; içerik takvime oturur, paylaşımı siz kendi
+              hesabınızdan yaparsınız.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. FARK — data-sample="1" satırları ÖRNEK değerdir; ölçüm gelince güncelleyin -->
+    <section class="section" id="fark" aria-label="Kreatifhane ile fark">
+      <div class="container">
+        <header class="sec-head reveal">
+          <p class="eyebrow">Fark</p>
+          <h2>Aynı içerik, <span class="tone">çok daha kısa sürede.</span></h2>
+        </header>
+
+        <div class="fark-list">
+          <div class="fark-row" data-fark data-from="90" data-to="10" data-unit="dk" data-sample="1">
+            <div class="fark-num"><span class="fark-val">90</span><small class="fark-unit">dk</small></div>
+            <div class="fark-copy">
+              <span class="fark-state"><i class="off">Kreatifhane olmadan</i><i class="on">Kreatifhane ile</i></span>
+              <p>Bir carousel'i fikirden tasarıma getirme süresi</p>
+            </div>
+          </div>
+          <div class="fark-row" data-fark data-from="0" data-to="5" data-unit="hashtag">
+            <div class="fark-num"><span class="fark-val">0</span><small class="fark-unit">hashtag</small></div>
+            <div class="fark-copy">
+              <span class="fark-state"><i class="off">Kreatifhane olmadan</i><i class="on">Kreatifhane ile</i></span>
+              <p>Her Reels açıklamasıyla birlikte hazır gelen alakalı hashtag</p>
+            </div>
+          </div>
+          <div class="fark-row" data-fark data-from="6" data-to="1" data-unit="araç" data-sample="1">
+            <div class="fark-num"><span class="fark-val">6</span><small class="fark-unit">araç</small></div>
+            <div class="fark-copy">
+              <span class="fark-state"><i class="off">Kreatifhane olmadan</i><i class="on">Kreatifhane ile</i></span>
+              <p>Fikir notu, tasarım, senaryo, açıklama, takvim ve arşiv için açık tutulan uygulama</p>
+            </div>
+          </div>
+        </div>
+        <p class="fark-note" id="farkNote">* Örnek değerdir; beta kullanıcılarının ölçümleriyle güncellenecektir.</p>
+      </div>
+    </section>
+
+    <!-- 5. MODÜLLER — her sekmede uygulamadan kurgulanmış kısa video -->
+    <section class="section section-soft" id="moduller">
+      <div class="container">
+        <header class="sec-head reveal">
+          <p class="eyebrow">Dört Stüdyo, Tek Atölye</p>
+          <h2>Her içerik türü, <span class="tone">kendi masasında.</span></h2>
+          <div class="mod-tabs" role="tablist" aria-label="Modüller">
+            <button type="button" role="tab" aria-selected="true" class="is-on" data-mod="post">Post Stüdyosu</button>
+            <button type="button" role="tab" aria-selected="false" data-mod="reels">Reels Planı</button>
+            <button type="button" role="tab" aria-selected="false" data-mod="yayin">Yayın Paketi</button>
+            <button type="button" role="tab" aria-selected="false" data-mod="takvim">Takvim &amp; Fikirler</button>
+          </div>
+        </header>
+
+        <div class="mod-view" data-mod-pane="post">
+          <div class="mod-copy">
+            <h3>Post Stüdyosu</h3>
+            <p class="mod-lead">Konuyu bir cümleyle yazın; markanızın renkleri, logosu ve diliyle tek post ya da
+              carousel hazırlanır, editörde istediğiniz yeri düzeltirsiniz.</p>
+            <ul class="clean-list">
+              <li>Tek post, carousel, seri ve ızgara şablonları</li>
+              <li>"Ne değişsin?" kutusuyla tek cümlede düzeltme</li>
+              <li>Sürümler arasında geri / ileri</li>
+              <li>PNG olarak indirme</li>
+            </ul>
+          </div>
+          <div class="mod-canvas kh-video">
+            <div class="canvas-bar"><span>Post stüdyosu · konu → carousel → editör</span></div>
+            <video src="assets/modul-post.mp4" muted loop playsinline preload="metadata"
+              poster="assets/hero-poster.jpg" aria-label="Post stüdyosu ekran kaydı"></video>
+          </div>
+        </div>
+
+        <div class="mod-view" data-mod-pane="reels" hidden>
+          <div class="mod-copy">
+            <h3>Reels Planı</h3>
+            <p class="mod-lead">Fikri yazın; kanca, sahneler ve kapanış cümlesiyle bir senaryo planı çıkar. Onayladığınız
+              plan, sahne sahne video üretim prompt'larına dönüşür.</p>
+            <ul class="clean-list">
+              <li>Sahne başına aksiyon ve replik</li>
+              <li>Karakter ve mekân sabitliği için ilk kare prompt'u</li>
+              <li>Araya sahne ekleme, toplu plan üretimi</li>
+              <li>Beğendiğiniz Reels'ten öğrenme</li>
+            </ul>
+          </div>
+          <div class="mod-canvas kh-video">
+            <div class="canvas-bar"><span>Prompt Studio · brief → sahne planı → prompt'lar</span></div>
+            <video src="assets/modul-reels.mp4" muted loop playsinline preload="metadata"
+              aria-label="Reels planı ekran kaydı"></video>
+          </div>
+        </div>
+
+        <div class="mod-view" data-mod-pane="yayin" hidden>
+          <div class="mod-copy">
+            <h3>Yayın Paketi</h3>
+            <p class="mod-lead">Her Reels'in açıklaması hazır gelir: hikâyeyi anlatan 1200-1800 karakterlik metin ve tam
+              5 alakalı hashtag. Kopyalayıp kendi hesabınızdan paylaşırsınız.</p>
+            <ul class="clean-list">
+              <li>Karakter sayacı, tek tıkla yeniden yazma</li>
+              <li>Marka sesine ve yasaklı kelimelere uygun</li>
+              <li>Elle düzenleyebilirsiniz; düzenlemeniz korunur</li>
+            </ul>
+          </div>
+          <div class="mod-canvas kh-video">
+            <div class="canvas-bar"><span>Yayın paketi · açıklama ve hashtag</span></div>
+            <video src="assets/modul-yayin.mp4" muted loop playsinline preload="metadata"
+              aria-label="Yayın paketi ekran kaydı"></video>
+          </div>
+        </div>
+
+        <div class="mod-view" data-mod-pane="takvim" hidden>
+          <div class="mod-copy">
+            <h3>Takvim &amp; Fikirler</h3>
+            <p class="mod-lead">Ürettiğiniz her içerik takvimde bir proje olarak durur; fikir havuzu hedeflerinize ve
+              içerik sütunlarınıza göre dolar.</p>
+            <ul class="clean-list">
+              <li>Haftalık plan ve içerik türü dağılımı</li>
+              <li>Kural tabanlı hatırlatmalar (yapay zekâ harcamadan)</li>
+              <li>Aylık rapordan yeni Reels planına geçiş</li>
+            </ul>
+          </div>
+          <div class="mod-canvas kh-video">
+            <div class="canvas-bar"><span>Takvim ve fikir havuzu</span></div>
+            <video src="assets/modul-takvim.mp4" muted loop playsinline preload="metadata"
+              aria-label="Takvim ekran kaydı"></video>
+          </div>
+        </div>
+        <p class="kh-video-note">Videolar uygulamanın gerçek ekranlarından kaydedildi; örnek markada yapay zekâ
+          yanıtları temsilîdir.</p>
+      </div>
+    </section>
+
+    <!-- 6. NEDEN -->
+    <section class="section section-backbone" id="neden">
+      <div class="container">
+        <header class="sec-head reveal">
+          <p class="eyebrow">Neden Kreatifhane?</p>
+          <h2>İçerik üretiminin <span class="tone">omurgası.</span></h2>
+        </header>
+
+        <div class="backbone-strip reveal">
+          <div class="bb-cell">
+            <strong>Marka Hafızası</strong>
+            <p>her üretim markanızın kimliğini, sesini ve öğrendiklerini okur</p>
+          </div>
+          <div class="bb-cell">
+            <strong>4 Stüdyo</strong>
+            <p>post, Reels planı, yayın paketi ve takvim aynı yerde</p>
+          </div>
+          <div class="bb-cell">
+            <strong>Sizin Kontrolünüz</strong>
+            <p>paylaşım sizin hesabınızdan; müzik ve son dokunuş sizde</p>
+          </div>
+          <div class="bb-cell">
+            <strong>Kendi Anahtarınız</strong>
+            <p>yapay zekâ maliyeti doğrudan sizin hesabınızda, aracısız</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. GÜVEN — kendi anahtarınız -->
+    <section class="section section-soft" id="guvenlik">
+      <div class="container">
+        <header class="sec-head reveal">
+          <p class="eyebrow">Anahtarınız Sizde</p>
+          <h2>Yapay zekâyı <span class="tone">kendi hesabınızla kullanırsınız.</span></h2>
+        </header>
+
+        <div class="trust-grid reveal">
+          <article>
+            <h3>Kendi API anahtarınız</h3>
+            <p>Gemini gibi bir sağlayıcıdan anahtarınızı kendiniz alırsınız; kurulumda adım adım rehber vardır.</p>
+          </article>
+          <article>
+            <h3>Ortak anahtar yok</h3>
+            <p>Anahtarınız başka bir kullanıcıyla paylaşılmaz ve tarayıcıya gönderilmez; yalnız sunucuda kullanılır.</p>
+          </article>
+          <article>
+            <h3>Ücretli işlem onayı</h3>
+            <p>Maliyeti olan yapay zekâ işlemleri sizin onayınızla çalışır; ne harcadığınızı görürsünüz.</p>
+          </article>
+          <article>
+            <h3>Verileriniz ayrı</h3>
+            <p>Her hesap kendi alanında çalışır; markalarınız ve içerikleriniz başka hesaplarla karışmaz.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. PAKETLER — beta ücretsiz; ücretli paketler henüz belirlenmedi -->
+    <section class="section" id="fiyatlar">
+      <div class="container">
+        <header class="sec-head reveal">
+          <p class="eyebrow">Paketler</p>
+          <h2>Önce ücretsiz beta, <span class="tone">sonra size uygun paket.</span></h2>
+        </header>
+
+        <div class="plans reveal">
+          <article class="plan plan-uzman plan-featured" data-tier="uzman">
+            <span class="tier-badge">Şimdi</span>
+            <h3>Beta</h3>
+            <p class="plan-aud">Geliştirme sürecinde bizimle birlikte olanlar</p>
+            <p class="price"><span>0</span> ₺<small>/ beta boyunca</small></p>
+            <p class="plan-yearly">Yapay zekâ kullanımı kendi anahtarınızla, sağlayıcının fiyatıyla</p>
+            <ul class="clean-list">
+              <li>Tüm stüdyolar açık</li>
+              <li>Geri bildiriminiz yol haritasına girer</li>
+              <li>Örnek markayla hızlı başlangıç</li>
+            </ul>
+            <a href="#beta" class="btn btn-tier btn-block" data-app-link="kayit">Betaya katıl</a>
+          </article>
+
+          <article class="plan plan-temel" data-tier="temel">
+            <span class="tier-badge">Yakında</span>
+            <h3>Bireysel</h3>
+            <p class="plan-aud">Tek markasını kendisi yöneten girişimci ve üretici</p>
+            <p class="price"><span>—</span><small>fiyat yakında</small></p>
+            <p class="plan-yearly">Beta sonrası açıklanacak</p>
+            <ul class="clean-list">
+              <li>Tek marka</li>
+              <li>Tüm stüdyolar</li>
+            </ul>
+          </article>
+
+          <article class="plan plan-pro" data-tier="pro">
+            <span class="tier-badge">Yakında</span>
+            <h3>Ajans</h3>
+            <p class="plan-aud">Birden çok markayı yöneten ajans ve sosyal medya uzmanı</p>
+            <p class="price"><span>—</span><small>fiyat yakında</small></p>
+            <p class="plan-yearly">Beta sonrası açıklanacak</p>
+            <ul class="clean-list">
+              <li>Çoklu marka</li>
+              <li>Tüm stüdyolar</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 9. SSS -->
+    <section class="section section-soft" id="sss">
+      <div class="container">
+        <header class="sec-head reveal">
+          <p class="eyebrow">Sık Sorulanlar</p>
+          <h2>Merak <span class="tone">edilenler.</span></h2>
+        </header>
+        <div class="faq reveal">
+          <details open>
+            <summary>Neden kendi yapay zekâ anahtarımı almam gerekiyor?</summary>
+            <p>Böylece yapay zekâ maliyeti aracısız, doğrudan sizin hesabınızda olur ve paket fiyatı düşük kalır.
+              Anahtarınız başka kimseyle paylaşılmaz. Gemini anahtarının nasıl alınacağı kurulumda adım adım
+              anlatılır.</p>
+          </details>
+          <details>
+            <summary>Kreatifhane içerikleri benim yerime paylaşıyor mu?</summary>
+            <p>Hayır. İçerik, açıklama ve hashtag hazır gelir; paylaşımı siz kendi hesabınızdan yaparsınız. Böylece
+              Instagram'ın müzik kitaplığını kullanabilir, son dokunuşu kendiniz verebilirsiniz.</p>
+          </details>
+          <details>
+            <summary>Reels videosunu da üretiyor mu?</summary>
+            <p>Kreatifhane Reels için sahne sahne senaryo planı ve video üretim prompt'ları hazırlar. Videoyu bu
+              prompt'larla tercih ettiğiniz video aracında üretirsiniz.</p>
+          </details>
+          <details>
+            <summary>Beta ne kadar sürecek, sonra ne olacak?</summary>
+            <p>Beta, geliştirme sürecidir; bu dönemde kullanım ücretsizdir. Ücretli paketler açıklandığında önceden
+              haber verilir.</p>
+          </details>
+          <details>
+            <summary>Boş bir hesapla mı başlıyorum?</summary>
+            <p>Evet; her hesap kendi verisiyle başlar. İsterseniz örnek bir markayla sistemi deneyebilir, sonra kendi
+              markanızı ekleyebilirsiniz.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10. KAPANIŞ — BETA -->
+    <section class="closing" id="beta" aria-label="Betaya katılın">
+      <div class="container closing-inner reveal">
+        <h2>İçerik atölyenizi <span class="tone">bu hafta açın.</span></h2>
+        <p>Beta davetleri bu hafta açılıyor. Ücretsiz; yapay zekâ kullanımı kendi anahtarınızla.</p>
+        <div class="closing-cta">
+          <a href="#beta" class="btn btn-primary" data-app-link="kayit">Betaya katıl</a>
+          <a href="#moduller" class="btn btn-ghost">Stüdyoları inceleyin</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="iletisim">
+    <div class="container footer-grid">
+      <div>
+        <a href="#top" class="brand"><span class="brand-word">KREATİFHANE</span></a>
+        <p class="muted">Markanın içerik atölyesi</p>
+        <p class="muted">© <span id="year"></span> Kreatifhane</p>
+      </div>
+      <address class="footer-contact">
+        <div class="footer-social">
+          <a href="#" target="_blank" rel="noopener noreferrer" data-social="instagram">Instagram</a>
+          <a href="#" target="_blank" rel="noopener noreferrer" data-social="linkedin">LinkedIn</a>
+          <a href="#" target="_blank" rel="noopener noreferrer" data-social="youtube">YouTube</a>
+        </div>
+      </address>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="site-config.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+
+</html>
