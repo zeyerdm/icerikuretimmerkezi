@@ -18,7 +18,7 @@ window.KH_HERO_MEDIA = {
  * Boş bırakılan bağlantı sayfadaki "Beta" bölümüne gider.
  */
 window.KH_LINKS = {
-  giris: '',
+  giris: 'https://app.zanvas.com.tr/',
   kayit: ''
 };
 
