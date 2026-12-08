@@ -56,6 +56,14 @@ export async function renderSettings(view) {
         <div class="seg" role="radiogroup" aria-label="Tema">${Object.entries(THEMES).map(([k, v]) => `<button type="button" role="radio" data-theme-set="${k}" class="${themePref() === k ? 'active' : ''}" aria-checked="${themePref() === k}">${k === 'acik' ? '☀️ ' : k === 'koyu' ? '🌙 ' : '💻 '}${v}</button>`).join('')}</div>
         <p class="hint mt-2">"Sistem" seçilirse bilgisayarın açık/koyu ayarı izlenir. Üst çubuktaki 🌙 düğmesiyle de hızlıca geçebilirsin.</p>
       </section>
+      ${system.hosted ? `<section class="card" id="account-card">
+        <div class="card-head"><h3>Hesap</h3><span class="pill pill-ok"><span class="dot"></span>Giriş yapıldı</span></div>
+        <dl class="kv"><dt>E-posta</dt><dd>${esc(system.account ? system.account.email : '')}</dd></dl>
+        <form method="post" action="/hesap/cikis" class="card-actions">
+          <a class="btn" href="/hesap/sifre-degistir">Şifre değiştir</a>
+          <button type="submit" class="btn btn-ghost">Çıkış yap</button>
+        </form>
+      </section>` : ''}
       <section class="card" id="profile-card">
         <div class="card-head"><h3>Profil</h3></div>
         <form id="profile-form" class="stack-sm">
@@ -86,7 +94,7 @@ export async function renderSettings(view) {
         ${ai.configured ? `<dl class="kv"><dt>Fikir ve asistan</dt><dd>${esc(ai.model)} <span class="muted xsmall">(${esc(ai.providerLabel)})</span></dd><dt>Bu ay</dt><dd>${ai.budget.spent.toFixed(2).replace('.', ',')} $${ai.budget.monthlyUsd ? ` / ${ai.budget.monthlyUsd} $` : ''}</dd></dl>` : '<p class="card-text">Claude, OpenAI, OpenRouter ya da Gemini anahtarı ekleyerek asistanı çalıştırabilirsin.</p>'}
         <div class="card-actions"><a class="btn btn-primary" href="#/ai/modeller">Sağlayıcılar ve modeller</a><a class="btn" href="#/ai">Modelleri karşılaştır</a><a class="btn btn-ghost" href="#/ai/harcama">Harcama</a></div>
       </section>
-      <section class="card" id="update-card">
+      <section class="card" id="update-card" ${system.hosted ? 'hidden' : ''}>
         <div class="card-head"><h3>Güncelleme</h3>${system.supervised ? '<span class="pill pill-ok"><span class="dot"></span>Otomatik güncelleme açık</span>' : '<span class="pill pill-warn"><span class="dot"></span>Baslat dosyasıyla açılmadı</span>'}</div>
         <dl class="kv">
           <dt>Sürüm</dt><dd>${esc(system.version)} · <code>${esc(shortSha)}</code></dd>
@@ -148,7 +156,7 @@ export async function renderSettings(view) {
       </section>
       <section class="card" id="backup-card">
         <div class="card-head"><h3>Yedekler</h3><span class="pill pill-ok"><span class="dot"></span>Her gün otomatik</span></div>
-        <p class="card-text">Markalar, dosyalar, fikirler, takvim, görevler ve notlar her gün kendiliğinden yedeklenir (son ${backupData.keep} gün saklanır). Yedekler bu bilgisayarda <code>data/backups</code> klasöründedir; API anahtarların yedeğe girmez.</p>
+        <p class="card-text">Markalar, dosyalar, fikirler, takvim, görevler ve notlar her gün kendiliğinden yedeklenir (son ${backupData.keep} gün saklanır). ${system.hosted ? 'Yedekler hesabına özel klasörde saklanır; istediğin yedeği indirebilirsin.' : 'Yedekler bu bilgisayarda <code>data/backups</code> klasöründedir;'} API anahtarların yedeğe girmez.</p>
         <div class="card-actions">
           <button class="btn btn-primary" type="button" data-action="create-backup">Şimdi yedek al</button>
           <label class="btn" for="backup-file">Yedek dosyasından geri yükle</label>
@@ -156,7 +164,7 @@ export async function renderSettings(view) {
         </div>
         <div id="backup-result" class="mt-3"></div>
         <div id="backup-list" class="mt-3">${backupRows(backupData.backups)}</div>
-        <details class="disclosure" ${backupData.copyDir ? 'open' : ''}>
+        <details class="disclosure" ${backupData.copyDir ? 'open' : ''} ${system.hosted ? 'hidden' : ''}>
           <summary>Yedeklerin bir kopyası başka bir klasöre de gitsin (ör. Google Drive)</summary>
           <form id="copy-form" class="stack-sm mt-3">
             <div class="field">

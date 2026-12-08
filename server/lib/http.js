@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 // Ortak HTTP yardımcıları: tutarlı hata yanıtı, doğrulama, kimlik ve zaman
 import { randomUUID } from 'node:crypto';
 import { streamCtx } from './streamCtx.js';
@@ -87,9 +88,12 @@ export function parseJson(value, fallback) {
 }
 
 // 8.19: beklenmeyen hatalar hata günlüğüne de yazılır (app.js bağlar)
+// Barındırılan sürümde her hesabın kendi uygulaması vardır: istek, hangi hesabın günlüğüne
+// yazılacağını errorSinkCtx ile taşır (genel errorSink yalnız tek kişilik kullanımda kurulur)
 let errorSink = null;
+export const errorSinkCtx = new AsyncLocalStorage();
 export const setErrorSink = fn => { errorSink = fn; };
-export function reportError(err, source) { try { if (errorSink) errorSink(err, source); } catch { /* günlük yazılamazsa uygulama durmaz */ } }
+export function reportError(err, source) { try { const sink = errorSinkCtx.getStore() || errorSink; if (sink) sink(err, source); } catch { /* günlük yazılamazsa uygulama durmaz */ } }
 
 export function errorHandler(err, req, res, _next) {
   if (err instanceof HttpError) {

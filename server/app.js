@@ -35,7 +35,7 @@ import { createVideoGenService } from './services/videoGen.js';
 import { createCaptionSetService } from './services/captionSets.js';
 import { createPlanWizardService } from './services/planWizard.js';
 import { createErrorLogService } from './services/errorLog.js';
-import { setErrorSink } from './lib/http.js';
+import { setErrorSink, errorSinkCtx } from './lib/http.js';
 import { createDesignRefService } from './services/designRef.js';
 import { createAssetTagService } from './services/assetTags.js';
 import { createThumbnailService } from './services/thumbnails.js';
@@ -116,7 +116,10 @@ function securityHeaders(req, res, next) {
 
 const TOKEN_SETTING = 'update.githubToken';
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'data'), root = ROOT, aiProvider, aiProviders, fetchImpl, updateFetch, driveFetch, stockFetch, aiRetryDelays, videoPollMs, onboardReadMs, siteFetch, siteAllowPrivate = false, remoteSpawn, remoteBins, remoteAccess = process.env.REMOTE_ACCESS === '1', queueAutostart = true, restart = code => process.exit(code) } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'data'), root = ROOT, aiProvider, aiProviders, fetchImpl, updateFetch, driveFetch, stockFetch, aiRetryDelays, videoPollMs, onboardReadMs, siteFetch, siteAllowPrivate = false, remoteSpawn, remoteBins, remoteAccess = process.env.REMOTE_ACCESS === '1', queueAutostart = true, restart = code => process.exit(code), hosted = false } = {}) {
+  // hosted: çok hesaplı sunucuda bir hesabın uygulaması (server/hosted). Sunucuyu ilgilendiren
+  // işlemler (güncelleme, yeniden başlatma, telefon tüneli, sunucu klasörüne yedek kopyası) kapalıdır.
+  if (hosted) remoteAccess = false;
   fs.mkdirSync(dataDir, { recursive: true });
   const db = openDb(path.join(dataDir, 'app.db'));
   const ownerId = ensureOwner(db);
@@ -154,7 +157,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const igImport = createIgImportService({ db, brands, workspace });
   const captionSets = createCaptionSetService({ db, brands });
   const errorLog = createErrorLogService({ db, settings, ai });
-  setErrorSink((err, source) => errorLog.server(err, source));
+  const errorSinkFn = (err, source) => errorLog.server(err, source);
+  if (!hosted) setErrorSink(errorSinkFn);
   const planWizard = createPlanWizardService({ db, brands, workspace });
   const videoGen = createVideoGenService({ db, ai, brands, reels, uploadDir: path.join(dataDir, 'uploads'), pollMs: videoPollMs });
   const voiceover = createVoiceoverService({ db, ai, brands, uploadDir: path.join(dataDir, 'uploads') });
@@ -183,6 +187,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', false);
+  app.use((req, res, next) => errorSinkCtx.run(errorSinkFn, next));
   app.use((req, res, next) => remote.middleware(req, res, next), securityHeaders);
 
   // --- Telefondan / her yerden erişim: giriş (yalnız uzak adreste anlamlı) ---
@@ -235,6 +240,24 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   });
 
   api.get('/health', (req, res) => res.json({ ok: true }));
+
+  // Barındırılan sürüm: sunucunun kendisine dokunan uç noktalar hesaplara kapalı
+  if (hosted) {
+    const SERVER_ONLY = [
+      ['POST', /^\/system\//], ['PUT', /^\/settings\/update-token$/], ['DELETE', /^\/settings\/update-token$/],
+      ['PUT', /^\/remote$/], ['POST', /^\/remote\//], ['PUT', /^\/settings\/backup$/]
+    ];
+    api.use((req, res, next) => {
+      if (SERVER_ONLY.some(([m, re]) => req.method === m && re.test(req.path))) {
+        return res.status(403).json({ error: { code: 'HOSTED_DISABLED', message: 'Bu işlem çevrimiçi sürümde kullanılmıyor.' } });
+      }
+      next();
+    });
+    api.get('/system', (req, res) => {
+      const v = readVersion(root);
+      res.json({ hosted: true, version: readConfig(root).version, sha: v.sha, updatedAt: v.updatedAt, account: req.zvAccount ? { email: req.zvAccount.email } : null });
+    });
+  }
 
   // Uzaktan erişim ayarları (değiştirmek yalnız bilgisayardan; telefondan yalnız durum ve çıkış)
   api.get('/remote', (req, res) => res.json(Object.assign(remote.status(), { remoteClient: Boolean(req.remote) })));
