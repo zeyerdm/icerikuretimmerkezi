@@ -764,7 +764,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       db.prepare('DELETE FROM prompt_rules WHERE id = ?').run(r0.id);
     },
 
-    // 7.8 sahne işlemleri: add (devamını üret), extend (sahneyi uzat), rewrite (beğenilmeyen sahneyi talimatla değiştir)
+    // 7.8 sahne işlemleri: add (devamını üret), insert (verilen bilgiyle araya sahne), extend (sahneyi uzat), rewrite (beğenilmeyen sahneyi talimatla değiştir)
     async sceneAction(brandId, id, { action, index = null, instruction = '', modelRef = null } = {}) {
       const b = brands.get(brandId);
       const r = row(b.id, id);
@@ -777,6 +777,14 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       if (action === 'add') {
         if (scenes.length >= MAX_SCENES) throw badRequest(`En fazla ${MAX_SCENES} sahne olabilir.`);
         ask = `Son sahnenin bittiği yerden devam eden YENİ bir sahne yaz (sahne ${scenes.length + 1}). Karakter, mekân ve stil aynı kalsın.`; note = 'Bir sahne daha eklendi';
+      } else if (action === 'insert') {
+        // Araya sahne: kullanıcının verdiği bilgiyle yalnız yeni sahne yazılır; diğer sahneler kelimesi kelimesine kalır
+        if (scenes.length >= MAX_SCENES) throw badRequest(`En fazla ${MAX_SCENES} sahne olabilir.`);
+        if (!Number.isInteger(i) || i < 0 || i > scenes.length) throw badRequest('Geçersiz konum.');
+        const how = text(instruction, { field: 'Sahne bilgisi', max: 1000, required: true });
+        const where = i === 0 ? 'en başa (sahne 1 olarak, mevcut ilk sahneden ÖNCE)' : i === scenes.length ? `en sona (sahne ${i} bittikten sonra)` : `sahne ${i} ile sahne ${i + 1} ARASINA`;
+        ask = `${where} girecek YENİ bir sahne yaz. Bu sahnede olacaklar: ${how}. ${i > 0 ? `Sahne ${i}'in bittiği yerden başlasın` : 'Videonun açılışı olsun'}${i < scenes.length ? `, sonraki sahnenin (şu anki sahne ${i + 1}) başlangıcına doğal bağlansın` : ''}. Karakter, mekân, ışık ve stil aynı kalsın. Mevcut sahneleri yeniden yazma; yalnız bu yeni sahneyi döndür.`;
+        note = `Sahne ${i + 1} araya eklendi`;
       } else if (action === 'extend' || action === 'rewrite') {
         if (!Number.isInteger(i) || !scenes[i]) throw badRequest('Geçersiz sahne.');
         const how = text(instruction, { field: 'Talimat', max: 500 });
@@ -789,7 +797,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       // Planlı Reels: sahne işlemi planı da günceller (süre, saniye saniye aksiyon, replik); kapak yazısı yalnız ilk sahnede kalır
       const plan = r.plan ? parseJson(r.plan, null) : null;
       const at = action === 'add' ? scenes.length : i;
-      if (plan && action === 'add') {
+      if (plan && (action === 'add' || action === 'insert')) {
         if (scenes.length >= REELS_LIMITS.maxScenes) throw badRequest(`Reels en fazla ${REELS_LIMITS.maxScenes} sahne olabilir.`);
         if (totalSeconds(plan) + REELS_LIMITS.minScene > REELS_LIMITS.maxTotal) throw badRequest(`Video ${totalSeconds(plan)} saniye; yeni sahne ${REELS_LIMITS.maxTotal} saniye üst sınırını aşar.`);
       }
@@ -806,7 +814,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       const sc = sc0 && ruS ? Object.assign({}, sc0, { text: restoreFixed(sc0.text, ruS.body) }) : sc0;
       if (!sc) throw badRequest('Model sahne döndürmedi; tekrar dene.');
       let next = scenes.slice();
-      if (action === 'add') next.push(sc); else next[i] = Object.assign({}, sc, { title: sc.title || scenes[i].title });
+      if (action === 'add') next.push(sc); else if (action === 'insert') next.splice(i, 0, sc); else next[i] = Object.assign({}, sc, { title: sc.title || scenes[i].title });
       const ru = ruleOf(r.brand_id, r.rule_id);
       if (plan && ru) next = coverOnlyFirst(next, ru.body);
       let planJson = r.plan || '';
@@ -816,9 +824,11 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
         const one = ps && typeof ps === 'object' ? normalizeScenario({ title: plan.title || 'Reels', scenes: [ps] }) : null;
         if (one && one.scenes[0]) {
           const scenesNext = plan.scenes.slice();
-          if (action === 'add') scenesNext.push(one.scenes[0]); else scenesNext[i] = one.scenes[0];
+          if (action === 'add') scenesNext.push(one.scenes[0]); else if (action === 'insert') scenesNext.splice(i, 0, one.scenes[0]); else scenesNext[i] = one.scenes[0];
           planJson = JSON.stringify(Object.assign({}, plan, { scenes: scenesNext }));
         }
+        // Araya eklenen sahnenin plan karşılığı yoksa sonraki sahnelerin süre ve replikleri kayar: kaydedilmez
+        else if (action === 'insert') throw badRequest('Model yeni sahnenin planını (süre, aksiyon, replik) döndürmedi; tekrar dene.');
       }
       db.prepare("UPDATE prompts SET scenes = ?, text = ?, model = ?, plan = ?, scenes_en = '', updated_at = ? WHERE id = ?").run(JSON.stringify(next), joinScenes(next, lg), out.servedRef || out.ref, planJson, now(), r.id);
       const u = row(b.id, r.id);
@@ -888,6 +898,11 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
         newBrief = text(brief, { field: 'Yeni istek', max: 2000, required: true });
         ask = `Kullanıcı isteği değiştirdi. Yeni isteğe göre prompt'u baştan yaz.\nYENİ İSTEK:\n${newBrief}`;
         note = 'Giriş değiştirildi';
+      } else if (action === 'talimat') {
+        // Serbest istek: prompt baştan yazılmaz; istenen değişiklik yapılır, istenmeyen kısımlar aynı kalır
+        const how = text(instruction, { field: 'İstek', max: 1000, required: true });
+        ask = `Prompt'u şu isteğe göre düzenle. İsteğin gerektirmediği bölümleri kelimesi kelimesine aynı bırak; yalnız gereken yerleri değiştir ya da ekle:\n${how}`;
+        note = `İstek: ${how.slice(0, 60)}`;
       } else if (action === 'secili') {
         const sel = String(selection || '').trim();
         if (!sel) throw badRequest('Önce prompt içinde değiştirmek istediğin bölümü seç.');

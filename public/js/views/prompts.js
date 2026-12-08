@@ -26,7 +26,7 @@ async function copy(text, msg) {
 }
 
 export async function renderPrompts(view, brand, sub) {
-  view.onclick = view.oninput = view.onchange = null;
+  view.onclick = view.oninput = view.onchange = view.onmouseup = view.onkeyup = null;
   const models = await aiModels();
   if (sub) return renderDetail(view, brand, sub, models);
   const aiReady = models.ov.providers.some(p => p.configured);
@@ -445,12 +445,13 @@ async function renderDetail(view, brand, id, models) {
   let p = (await api.prompt(brand.id, id)).prompt;
   let lastAi = null;
   let panel = p.kind === 'reels' ? 'yayin' : 'gelistir';
+  let ver = null; // ← → ile bakılan eski sürüm ({ v, idx }); null: şu anki hâl
 
   function draw() {
     const panelBox = (k, title, inner) => `<div class="ed-pane" data-pane="${k}" ${panel === k ? '' : 'hidden'}><h3 class="ed-panel-title">${title}</h3>${inner}</div>`;
     const toolMap = (meta.kinds[p.kind] || {}).tools || {};
     const hasTools = Object.keys(toolMap).length > 0;
-    const rails = [...(p.kind === 'reels' ? [['yayin', 'Yayın', 'film']] : []), ['onizleme', 'Önizleme', 'eye'], ['gelistir', 'Geliştir', 'sparkle'], ...(hasTools ? [['arac', 'Hedef araç', 'wand']] : []), ...(IMAGE_KINDS[p.kind] ? [['gorsel', 'Görsel üret', 'image']] : []), ['surumler', 'Sürümler', 'refresh']];
+    const rails = [...(p.kind === 'reels' ? [['yayin', 'Yayın', 'film']] : []), ['onizleme', 'Önizleme', 'eye'], ['gelistir', 'Geliştir', 'sparkle'], ...(hasTools ? [['arac', 'Hedef araç', 'wand']] : []), ...(IMAGE_KINDS[p.kind] ? [['gorsel', 'Görsel üret', 'image']] : [])];
     const renderPreviewPane = () => {
       if (p.plan && Array.isArray(p.plan.scenes) && p.plan.scenes.length) {
         const totalSec = p.plan.scenes.reduce((s, x) => s + (Number(x.duration) || 0), 0);
@@ -478,6 +479,12 @@ async function renderDetail(view, brand, id, models) {
       }
       return `<div class="xsmall muted mb-2">${p.text.length} karakter</div><pre class="small" style="white-space:pre-wrap;font-family:inherit;line-height:1.55;">${esc(p.text || '')}</pre>`;
     };
+    // Sahneler arası: "+ Buraya sahne ekle" → kullanıcının bilgisiyle yalnız yeni sahne yazılır, diğerleri aynen kalır
+    const insertSlot = at => {
+      const n = (p.scenes || []).length;
+      const label = at === 0 ? 'Başa sahne ekle' : at === n ? 'Sona kendi bilginle sahne ekle' : `${at}. ile ${at + 1}. sahne arasına ekle`;
+      return `<div class="scene-insert" data-ins-slot="${at}"><button type="button" data-ins-open="${at}">${icon('plus')} ${label}</button></div>`;
+    };
     const to = p.toolOutput;
     const outBox = (label, key, value, rows) => `<div class="field mt-2"><div class="row"><span class="field-label grow">${label}</span><button type="button" class="btn btn-sm btn-ghost" data-copy-tool="${key}">Kopyala</button></div><textarea class="textarea" rows="${rows}" readonly data-tool-out="${key}">${esc(value)}</textarea></div>`;
     const toolPane = hasTools ? panelBox('arac', 'Hedef araç', `<p class="small muted mb-3">Aynı prompt seçtiğin araca göre biçimlenir: oran yazımı, negatif prompt alanı ve uzunluk. Araç seçiliyken yapılan geliştirmeler de bu araca göre yazılır.</p>
@@ -501,6 +508,7 @@ async function renderDetail(view, brand, id, models) {
             </div></div>
           <span class="spacer"></span>
           <h1 class="ed-title" title="${esc(p.title)}">${esc(p.title)}</h1>
+          ${p.versions.length > 1 ? (() => { const n = p.versions.length; const at = ver ? ver.idx : 0; return `<span class="pp-ver" role="group" aria-label="Sürümler"><button type="button" class="ed-top-btn" data-ver-step="1" ${at >= n - 1 ? 'disabled' : ''} title="Önceki sürüm" aria-label="Önceki sürüm">←</button><button type="button" class="ed-top-btn pp-ver-label" data-rail="surumler" title="Bütün sürümler">Sürüm ${n - at}/${n}</button><button type="button" class="ed-top-btn" data-ver-step="-1" ${at <= 0 ? 'disabled' : ''} title="Sonraki sürüm" aria-label="Sonraki sürüm">→</button></span>`; })() : ''}
           <button type="button" class="ed-top-btn" data-rail="onizleme">${icon('eye')}<span>Önizle</span></button>
           <button type="button" class="ed-top-btn ed-save" data-save>Kaydet</button>
           <button type="button" class="ed-share" data-copy="text">Prompt'u kopyala</button>
@@ -509,16 +517,14 @@ async function renderDetail(view, brand, id, models) {
           <nav class="ed-rail" aria-label="Araçlar">${rails.map(([k, label, ic]) => `<button type="button" class="${panel === k ? 'active' : ''}" data-rail="${k}" aria-pressed="${panel === k}">${icon(ic)}<span>${label}</span></button>`).join('')}</nav>
           <aside class="ed-panel" ${panel ? '' : 'hidden'}>
             ${panelBox('gelistir', 'Geliştir', aiReady ? `<div class="field">${modelSelect(models, 'yazim', { id: 'pp-model' })}</div>
-              <p class="small muted mt-2 mb-2">Her işlem yeni bir sürüm oluşturur; beğenmezsen Sürümler'den önceki sürüme dönebilirsin.</p>
-              <div class="chips">${Object.entries(meta.actions).map(([k, v]) => `<button type="button" class="chip" data-improve="${k}">${esc(v)}</button>`).join('')}</div>
-              <hr class="sep">
-              <div class="field"><label for="pp-instr">Seçili bölümü yeniden yaz</label>
-                <input class="input" id="pp-instr" maxlength="500" placeholder="Nasıl değişsin? Ör. gece sahnesi olsun">
-                <button class="btn btn-sm mt-2" data-selected>Seçili bölümü yaz</button>
-                <div class="xsmall muted mt-1">Önce ortadaki prompt kutusunda değiştirmek istediğin kısmı fareyle seç.</div></div>
-              <div class="field mt-3"><label for="pp-brief">Girişi değiştir</label>
-                <textarea class="textarea" id="pp-brief" rows="3" maxlength="2000" placeholder="Yeni isteği yaz; prompt baştan yazılır">${esc(p.brief)}</textarea>
-                <button class="btn btn-sm mt-2" data-rebrief>Yeni girişe göre yeniden yaz</button></div>`
+              ${p.scenes && p.scenes.length ? `<p class="small muted mt-2">Bu prompt sahneli: değişiklikler sahne kartlarından yapılır. Her kartta <b>Uzat</b> ve <b>Değiştir</b> var; sahnelerin arasındaki <b>+ Buraya sahne ekle</b> ile istediğin yere yeni sahne eklersin, diğer sahneler aynen kalır.</p>`
+    : `<div class="field mt-2"><label for="pp-ask">Ne değişsin?</label>
+                <textarea class="textarea" id="pp-ask" rows="3" maxlength="1000" placeholder="Ör. gece sahnesi olsun, kamera alttan baksın"></textarea>
+                <div class="pp-ask-mode" id="pp-ask-mode"><span class="tag">Bütün prompt</span><span class="xsmall muted">Metinde bir yer seçersen yalnız orası değişir.</span></div>
+                <button class="btn btn-sm btn-primary mt-2 w-full" data-ask>Uygula</button></div>
+              <div class="field-label mt-3">Hazır işlemler</div>
+              <div class="pp-acts">${Object.entries(meta.actions).map(([k, v]) => `<button type="button" class="btn btn-sm" data-improve="${k}">${esc(v)}</button>`).join('')}</div>
+              <p class="xsmall muted mt-2">Her işlem yeni bir sürüm olur; beğenmezsen üstteki ← okuyla önceki hâline dönersin.</p>`}`
       : '<div class="notice"><div><strong>AI bağlı değil.</strong> Geliştirme işlemleri için bir sağlayıcı bağla. Elle düzenleyip kaydedebilirsin.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>')}
             ${toolPane}
             ${p.kind === 'reels' ? panelBox('yayin', 'Yayın paketi', `<div class="field"><label for="pp-status">Durum</label><select class="select" id="pp-status">${Object.entries(meta.statuses || {}).map(([k, v]) => `<option value="${k}" ${p.status === k ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
@@ -550,16 +556,19 @@ async function renderDetail(view, brand, id, models) {
             <button type="button" class="ed-collapse" data-rail-close aria-label="Paneli kapat">${icon('chevronLeft')}</button>
           </aside>
           <main class="ed-doc">
-            <div class="ed-doc-inner">
+            <div class="ed-doc-inner ${ver ? 'is-ver' : ''}">
+              ${ver ? `<section class="card pp-ver-card"><div class="notice pp-ver-note"><div><b>Sürüm ${p.versions.length - ver.idx}/${p.versions.length}</b> · ${esc(ver.v.note)} · ${esc(when(ver.v.createdAt))}<div class="xsmall muted">Eski bir hâline bakıyorsun; değiştirmek için önce bu sürüme dön.</div></div>
+                <div class="row"><button type="button" class="btn btn-sm btn-primary" data-restore="${esc(ver.v.id)}">Bu sürüme dön</button><button type="button" class="btn btn-sm" data-ver-now>Şu ankine git</button></div></div>
+                ${ver.v.brief ? `<p class="small muted mb-2">İstek: ${esc(ver.v.brief)}</p>` : ''}<pre class="cmp-text" style="white-space:pre-wrap;">${esc(ver.v.text)}</pre></section>` : ''}
               <section class="card">
                 <div class="field"><label for="pp-title">Başlık</label><input class="input" id="pp-title" maxlength="80" value="${esc(p.title)}"></div>
                 ${p.english && p.lang === 'tr' ? `<div class="notice mt-3"><div><strong>Prompt Türkçe.</strong> Oku, gerekirse düzelt; hazır olunca üretim aracı için İngilizceye çevir (Türkçesi aşağıda saklanır).</div><button class="btn btn-sm btn-primary" type="button" data-translate>İngilizceye çevir</button></div>` : ''}
                 <div class="field mt-3"><label for="pp-text">${p.english ? (p.lang === 'tr' ? 'Prompt (Türkçe)' : 'Prompt (İngilizce, üretim aracına bu verilir)') : 'Prompt'}</label>
-                  ${p.scenes && p.scenes.length ? `<div class="scene-list" id="pp-scenes">${p.scenes.map((s, i) => `<article class="scene-card" data-scene="${i}">
+                  ${p.scenes && p.scenes.length ? `<div class="scene-list" id="pp-scenes">${p.scenes.map((s, i) => `${insertSlot(i)}<article class="scene-card" data-scene="${i}">
                       <div class="row"><b>Sahne ${i + 1}</b><input class="input input-sm" data-scene-title="${i}" maxlength="80" value="${esc(s.title)}" aria-label="Sahne ${i + 1} adı">${p.quality && p.quality.scenes && p.quality.scenes[i] ? `<span class="q-badge ${p.quality.scenes[i].ok ? 'ok' : 'bad'}" title="${esc(p.quality.scenes[i].missing.join(', '))}">%${p.quality.scenes[i].score}</span>` : ''}</div>
                       <textarea class="textarea" data-scene-text="${i}" rows="5" maxlength="12000" aria-label="Sahne ${i + 1} metni">${esc(s.text)}</textarea>
                       <div class="row"><button type="button" class="btn btn-sm" data-scene-act="extend" data-i="${i}">Uzat</button><input class="input input-sm" data-scene-how="${i}" maxlength="500" placeholder="Beğenmediğin kısmı nasıl değiştireyim?" aria-label="Sahne ${i + 1} için talimat"><button type="button" class="btn btn-sm" data-scene-act="rewrite" data-i="${i}">Değiştir</button></div>
-                    </article>`).join('')}
+                    </article>`).join('')}${insertSlot(p.scenes.length)}
                     <div class="row"><button type="button" class="btn btn-sm btn-primary" data-scene-act="add">${icon('plus')}Bir sahne daha üret (devamı)</button><span class="xsmall muted">Sahneleri elle de düzenleyebilirsin; Kaydet'e bas.</span></div></div>
                   ${(() => {
           const speechLines = p.scenes.map((s, i) => {
@@ -608,10 +617,26 @@ async function renderDetail(view, brand, id, models) {
       const res = await busyTimer(btn, () => api.improvePrompt(brand.id, p.id, Object.assign({ model: val('#pp-model') || null }, body)));
       p = res.prompt;
       lastAi = p.ai;
+      lastSel = '';
       draw();
       toast(aiNote(p.ai), 'success', 5000);
     } catch (err) { toast(err.message, 'error'); }
   }
+
+  // Prompt kutusunda seçili metin: "Ne değişsin?" seçim varsa yalnız orayı, yoksa bütün prompt'u değiştirir
+  let lastSel = '';
+  const selText = () => { const ta = view.querySelector('#pp-text'); if (ta && ta.selectionEnd > ta.selectionStart) lastSel = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim(); return lastSel; };
+  const showMode = () => {
+    const box = view.querySelector('#pp-ask-mode');
+    if (!box) return;
+    const sel = lastSel;
+    box.classList.toggle('is-sel', Boolean(sel));
+    box.innerHTML = sel ? `<span class="tag">Seçili bölüm</span><span class="xsmall muted truncate">"${esc(sel.slice(0, 60))}${sel.length > 60 ? '…' : ''}" değişir, gerisi aynı kalır. <button type="button" class="link-btn" data-sel-clear>Seçimi bırak</button></span>`
+      : '<span class="tag">Bütün prompt</span><span class="xsmall muted">Metinde bir yer seçersen yalnız orası değişir.</span>';
+  };
+  const trackSel = e => { if (!e.target.matches || !e.target.matches('#pp-text')) return; const ta = e.target; lastSel = ta.selectionEnd > ta.selectionStart ? ta.value.slice(ta.selectionStart, ta.selectionEnd).trim() : ''; showMode(); };
+  view.onmouseup = trackSel;
+  view.onkeyup = trackSel;
 
   // 7.10: araç ya da oran değişince kaydedilir, çıktı yeniden hazırlanır
   view.onchange = async e => {
@@ -674,6 +699,31 @@ async function renderDetail(view, brand, id, models) {
     if (c) return copy(c.dataset.copy === 'tr' ? val('#pp-tr') : val('#pp-text'), 'Kopyalandı.');
     const imp = t.closest('[data-improve]');
     if (imp) return improve(imp, { action: imp.dataset.improve });
+    const io = t.closest('[data-ins-open]');
+    if (io) {
+      const at = Number(io.dataset.insOpen);
+      view.querySelectorAll('.scene-insert-box').forEach(x => x.remove());
+      const n = p.scenes.length;
+      io.closest('.scene-insert').insertAdjacentHTML('afterend', `<div class="scene-insert-box" data-ins-box="${at}"><label class="small strong" for="pp-ins">${at === 0 ? 'Başa gelecek sahne' : at === n ? 'Sona gelecek sahne' : `${at}. ile ${at + 1}. sahne arasına gelecek sahne`}: ne olsun?</label>
+        <textarea class="textarea" id="pp-ins" rows="3" maxlength="1000" placeholder="Ör. DEO eski daktilonun tuşuna basar, kâğıtta şirket logosu belirir; kısa bir şaşkınlık"></textarea>
+        <span class="xsmall muted">Yalnız bu sahne yazılır; öncesi ve sonrasıyla uyumlu olur, diğer sahnelere dokunulmaz.</span>
+        <div class="row"><button type="button" class="btn btn-sm btn-primary" data-ins-go="${at}">Sahneyi yaz</button><button type="button" class="btn btn-sm btn-ghost" data-ins-cancel>Vazgeç</button></div></div>`);
+      view.querySelector('#pp-ins').focus();
+      return;
+    }
+    if (t.closest('[data-ins-cancel]')) { t.closest('.scene-insert-box').remove(); return; }
+    const ig = t.closest('[data-ins-go]');
+    if (ig) {
+      const instruction = val('#pp-ins').trim();
+      if (!instruction) return toast('Bu sahnede ne olacağını yaz.', 'error');
+      try {
+        if (dirty()) await save();
+        const res = await busyTimer(ig, () => api.promptScene(brand.id, p.id, { action: 'insert', index: Number(ig.dataset.insGo), instruction, model: val('#pp-model') || null }), 'Yazıyor');
+        p = res.prompt; lastAi = p.ai; draw();
+        toast(`Yeni sahne ${Number(ig.dataset.insGo) + 1}. sıraya eklendi; diğer sahneler aynen kaldı. ${aiNote(p.ai)}`, 'success', 5000);
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
     const sa = t.closest('[data-scene-act]');
     if (sa) {
       const i = sa.dataset.i != null ? Number(sa.dataset.i) : null;
@@ -698,18 +748,13 @@ async function renderDetail(view, brand, id, models) {
       } catch (err) { toast(err.message, 'error'); }
       return;
     }
-    const selBtn = t.closest('[data-selected]');
-    if (selBtn) {
-      const ta = view.querySelector('#pp-text');
-      const selection = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim();
-      if (!selection) return toast('Önce prompt kutusunda değiştirmek istediğin bölümü seç.', 'error');
-      return improve(selBtn, { action: 'secili', selection, instruction: val('#pp-instr') });
-    }
-    const rb = t.closest('[data-rebrief]');
-    if (rb) {
-      const brief = val('#pp-brief').trim();
-      if (!brief) return toast('Yeni isteği yaz.', 'error');
-      return improve(rb, { action: 'girdi', brief });
+    if (t.closest('[data-sel-clear]')) { lastSel = ''; const ta = view.querySelector('#pp-text'); if (ta) ta.setSelectionRange(0, 0); return showMode(); }
+    const ask = t.closest('[data-ask]');
+    if (ask) {
+      const how = val('#pp-ask').trim();
+      if (!how) return toast('Ne değişsin? kutusuna isteğini yaz.', 'error');
+      const sel = selText();
+      return improve(ask, sel ? { action: 'secili', selection: sel, instruction: how } : { action: 'talimat', instruction: how });
     }
     if (t.closest('[data-recipe-save]')) {
       try { await api.promptToRecipe(brand.id, p.id); toast('Tariflere kaydedildi. Başka bir markanın Prompt Studio\'sunda "Tariflerden ekle" ile kullanabilirsin.', 'success', 5000); } catch (err) { toast(err.message, 'error'); }
@@ -726,6 +771,14 @@ async function renderDetail(view, brand, id, models) {
       try { p = (await api.savePrompt(brand.id, p.id, { favorite: !p.favorite })).prompt; draw(); } catch (err) { toast(err.message, 'error'); }
       return;
     }
+    const vs = t.closest('[data-ver-step]');
+    if (vs) {
+      const idx = Math.max(0, Math.min(p.versions.length - 1, (ver ? ver.idx : 0) + Number(vs.dataset.verStep)));
+      if (idx === 0) { ver = null; return draw(); }
+      try { if (!ver && dirty()) await save(); const { version: v } = await api.promptVersion(brand.id, p.id, p.versions[idx].id); ver = { v, idx }; draw(); } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    if (t.closest('[data-ver-now]')) { ver = null; return draw(); }
     const show = t.closest('[data-show]');
     if (show) {
       try {
@@ -741,7 +794,7 @@ async function renderDetail(view, brand, id, models) {
     const rs = t.closest('[data-restore]');
     if (rs) {
       if (!confirm('Bu sürüme dönülsün mü? Şu anki hâl de geçmişte kalır, istersen ona da dönebilirsin.')) return;
-      try { p = (await api.restorePrompt(brand.id, p.id, rs.dataset.restore)).prompt; lastAi = null; draw(); toast('Önceki sürüme dönüldü.', 'success'); } catch (err) { toast(err.message, 'error'); }
+      try { p = (await api.restorePrompt(brand.id, p.id, rs.dataset.restore)).prompt; lastAi = null; ver = null; draw(); toast('Önceki sürüme dönüldü.', 'success'); } catch (err) { toast(err.message, 'error'); }
       return;
     }
     if (t.closest('[data-delete]')) {

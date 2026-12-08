@@ -2114,7 +2114,7 @@ body.editor-mode .radial-fab { display: none; }
 .stock-find-grid label:has(input:checked) { outline: 3px solid var(--primary, #4f46e5); outline-offset: -3px; }
 #stage.drop-on { outline: 3px dashed var(--primary, #4f46e5); outline-offset: 4px; }
 .ed-asset[draggable="true"] { cursor: grab; }
-.ed-panel .chips.chips-wrap: wrap; overflow: visible; gap: 6px; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
+.ed-panel .chips.chips-wrap { flex-wrap: wrap; overflow: visible; gap: 6px; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
 .ed-panel .chips.chips-wrap .chip { height: 26px; min-height: 0; padding: 0 8px; font-size: 12px; }
 .ed-panel .seg.seg-fill { display: flex; width: 100%; }
 .ed-panel .seg.seg-fill button { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 12px; height: 30px; }
@@ -2753,3 +2753,24 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 .fi-draft small { color: var(--muted); font-size: 11px; }
 .fi-draft:hover { border-color: var(--brand); }
 .fi-draft.on { border: 2px solid var(--brand); }
+
+/* Prompt düzenleyicisi · Geliştir: hazır işlemler kaydırmasız ızgara; tek "Ne değişsin?" kutusu */
+.pp-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pp-acts .btn { justify-content: center; white-space: normal; line-height: 1.2; min-height: 34px; height: auto; padding: 6px 8px; font-size: 13px; }
+.pp-ask-mode { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.pp-ask-mode .tag { font-size: 11px; }
+.pp-ask-mode.is-sel .tag { background: color-mix(in srgb, var(--brand) 14%, #fff); color: var(--brand); }
+/* Sürüm okları */
+.pp-ver { display: inline-flex; align-items: center; gap: 2px; }
+.pp-ver .ed-top-btn { padding: 0 8px; }
+.pp-ver .ed-top-btn[disabled] { opacity: .45; cursor: default; }
+.pp-ver-label { font-size: 13px; font-weight: 600; white-space: nowrap; padding: 0 4px; }
+.pp-ver-note { margin-bottom: 10px; }
+/* Sahneler arası ekleme */
+.scene-insert { display: flex; justify-content: center; margin: -2px 0; }
+.scene-insert > button { border: 1px dashed var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 2px 12px; font: inherit; font-size: 12px; cursor: pointer; }
+.scene-insert > button:hover { color: var(--brand); border-color: var(--brand); }
+.scene-insert-box { border: 1px dashed var(--brand); border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
+.ed-doc-inner.is-ver > :not(.pp-ver-card) { display: none; }
+.scene-insert > button { display: inline-flex; align-items: center; gap: 4px; }
+.scene-insert > button svg { width: 14px; height: 14px; flex: 0 0 14px; }
