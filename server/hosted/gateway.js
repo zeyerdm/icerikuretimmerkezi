@@ -3,13 +3,14 @@
 // anahtarları, kendi dosyaları). Oturum çerezi doğrulanınca istek o hesabın uygulamasına geçer;
 // hesaplar birbirinin verisine hiçbir yoldan ulaşamaz.
 import express from 'express';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../app.js';
 import { createAccountStore, AccountError } from './accounts.js';
 import { createMailer } from './mailer.js';
-import { loginPage, registerPage, forgotPage, resetPage, changePage, STYLE } from './pages.js';
+import { loginPage, codeLoginPage, registerPage, forgotPage, resetPage, changePage, STYLE } from './pages.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LOGO = fs.readFileSync(path.join(HERE, 'logo.svg'));
@@ -50,6 +51,26 @@ function pageHeaders(res) {
   res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 }
 
+// ACCESS_CODES="zeynep=UzunGizliKod1;ayse=BaskaKod2": her satır bir kişi (etiket = hesap).
+// Kod değişse de etiket aynı kaldıkça veriler korunur; satır silinince o kişi giremez.
+export const MIN_CODE = 10;
+export function parseAccessCodes(raw, warn = () => {}) {
+  const out = [];
+  const seen = new Set();
+  for (const part of String(raw || '').split(/[;\n,]+/)) {
+    const i = part.indexOf('=');
+    if (i < 0) { if (part.trim()) warn('  ACCESS_CODES: "etiket=kod" biçiminde olmayan satır atlandı.'); continue; }
+    const label = part.slice(0, i).trim().toLowerCase();
+    const code = part.slice(i + 1).trim();
+    if (!/^[a-z0-9-]{1,40}$/.test(label)) { warn(`  ACCESS_CODES: geçersiz etiket atlandı (yalnız küçük harf, rakam, tire).`); continue; }
+    if (code.length < MIN_CODE) { warn(`  ACCESS_CODES: "${label}" kodu ${MIN_CODE} karakterden kısa, atlandı.`); continue; }
+    if (seen.has(label)) { warn(`  ACCESS_CODES: "${label}" iki kez yazılmış, ikincisi atlandı.`); continue; }
+    seen.add(label);
+    out.push({ label, digest: crypto.createHash('sha256').update(code).digest() });
+  }
+  return out;
+}
+
 export function createGateway({
   dir = process.env.HOSTED_DIR || path.join(process.cwd(), 'data-hosted'),
   publicUrl = process.env.PUBLIC_URL || '',
@@ -57,8 +78,19 @@ export function createGateway({
   mailer = createMailer(),
   clock = () => Date.now(),
   appOptions = {},
-  log = (...a) => console.log(...a)
+  log = (...a) => console.log(...a),
+  accessCodes = process.env.ACCESS_CODES
 } = {}) {
+  // Kod modu: ACCESS_CODES ayarlıysa e-posta/şifre kapanır, yalnız verilen kodlarla girilir
+  const codes = accessCodes ? parseAccessCodes(accessCodes, log) : null;
+  const codeMode = Boolean(codes);
+  const findCode = code => {
+    const d = crypto.createHash('sha256').update(String(code || '').trim()).digest();
+    let hit = null;
+    for (const c of codes) if (crypto.timingSafeEqual(c.digest, d)) hit = c; // hepsi karşılaştırılır (süre sabit)
+    return hit;
+  };
+  const labelOf = acc => acc && acc.email.endsWith('@kod.zanvas') ? acc.email.slice(0, -'@kod.zanvas'.length) : null;
   fs.mkdirSync(path.join(dir, 'hesaplar'), { recursive: true });
   const accounts = createAccountStore(path.join(dir, 'accounts.db'), { clock });
   const base = publicUrl.replace(/\/+$/, '');
@@ -106,15 +138,38 @@ export function createGateway({
   app.get('/hesap/logo.svg', (req, res) => { res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('image/svg+xml').send(LOGO); });
 
   const form = express.urlencoded({ extended: false, limit: '8kb' });
-  const current = req => accounts.fromSession(cookies(req)[COOKIE]);
+  const current = req => {
+    const acc = accounts.fromSession(cookies(req)[COOKIE]);
+    if (!acc || !codeMode) return acc;
+    // Kod modunda yalnız hâlâ listede olan kodların hesapları açık kalır
+    const label = labelOf(acc);
+    return label && codes.some(c => c.label === label) ? Object.assign({}, acc, { email: label, code: true }) : null;
+  };
+
+  // Kod modunda e-posta adımları yok
+  if (codeMode) {
+    app.use(['/hesap/kayit', '/hesap/sifremi-unuttum', '/hesap/sifre-yenile', '/hesap/sifre-degistir'], (req, res) => res.redirect(303, '/hesap/giris'));
+  }
 
   app.get('/hesap/giris', (req, res) => {
     if (current(req)) return res.redirect(303, safeNext(req.query.next));
     const notice = req.query.durum === 'cikis' ? 'Çıkış yaptın.' : req.query.durum === 'yenilendi' ? 'Şifren değişti; yeni şifrenle giriş yapabilirsin.' : '';
-    html(res, loginPage({ notice, next: safeNext(req.query.next) }));
+    html(res, codeMode ? codeLoginPage({ notice: req.query.durum === 'cikis' ? notice : '', next: safeNext(req.query.next) }) : loginPage({ notice, next: safeNext(req.query.next) }));
   });
   app.post('/hesap/giris', form, (req, res) => {
     const b = req.body || {};
+    if (codeMode) {
+      const key = `kod|${ip(req)}`;
+      if (!loginLimit.hit(key)) return html(res, codeLoginPage({ error: 'Çok fazla yanlış deneme. 15 dakika sonra tekrar dene.' }), 429);
+      const hit = findCode(b.code);
+      if (!hit) return html(res, codeLoginPage({ error: 'Kod yanlış.', next: safeNext(b.next) }), 401);
+      loginLimit.reset(key);
+      const r = accounts.loginLabel(hit.label);
+      tenant(r.account.id);
+      setSession(res, r.session);
+      if (!r.account.lastLoginAt) log(`  Yeni kod hesabı: ${hit.label}`);
+      return res.redirect(303, safeNext(b.next));
+    }
     const key = `${ip(req)}|${String(b.email || '').trim().toLowerCase()}`;
     if (!loginLimit.hit(key)) return html(res, loginPage({ email: b.email, error: 'Çok fazla yanlış deneme. 15 dakika sonra tekrar dene.' }), 429);
     try {
@@ -230,7 +285,7 @@ export function createGateway({
   timer.unref();
 
   return {
-    app, accounts, mailReady,
+    app, accounts, mailReady, codeMode, codeCount: codes ? codes.length : 0,
     close() { clearInterval(timer); for (const t of tenants.values()) { try { t.close(); } catch { /* kapanıyor */ } } tenants.clear(); accounts.close(); }
   };
 }

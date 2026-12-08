@@ -100,6 +100,7 @@ export function createAccountStore(file, { clock = () => Date.now() } = {}) {
     register(email, password) {
       const e = normalizeEmail(email);
       const p = checkPassword(password);
+      if (e.endsWith('@kod.zanvas')) throw new AccountError('EMAIL', 'Geçerli bir e-posta adresi yaz.');
       if (db.prepare('SELECT 1 FROM accounts WHERE email = ?').get(e)) throw new AccountError('EXISTS', 'Bu e-postayla bir hesap zaten var. Giriş yapmayı dene.');
       const id = crypto.randomUUID();
       db.prepare('INSERT INTO accounts (id, email, pass, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)').run(id, e, hashPassword(p), now(), now());
@@ -112,6 +113,21 @@ export function createAccountStore(file, { clock = () => Date.now() } = {}) {
       const row = e ? db.prepare('SELECT * FROM accounts WHERE email = ?').get(e) : null;
       const ok = verifyPassword(password, row ? row.pass : DUMMY) && row && !row.disabled;
       if (!ok) throw new AccountError('LOGIN', 'E-posta ya da şifre yanlış.');
+      db.prepare('UPDATE accounts SET last_login_at = ? WHERE id = ?').run(now(), row.id);
+      return { account: pub(row), session: newSession(row.id) };
+    },
+
+    // Kodla giriş: her kodun etiketi (ör. "zeynep") bir hesaptır; ilk girişte hesap açılır.
+    // Kodun kendisi burada değil, sunucunun ACCESS_CODES ayarındadır (gateway doğrular).
+    loginLabel(label) {
+      const email = `${label}@kod.zanvas`;
+      let row = db.prepare('SELECT * FROM accounts WHERE email = ?').get(email);
+      if (!row) {
+        const id = crypto.randomUUID();
+        db.prepare('INSERT INTO accounts (id, email, pass, created_at) VALUES (?, ?, ?, ?)').run(id, email, 'kod', now());
+        row = db.prepare('SELECT * FROM accounts WHERE id = ?').get(id);
+      }
+      if (row.disabled) throw new AccountError('LOGIN', 'Bu kod kapatıldı.');
       db.prepare('UPDATE accounts SET last_login_at = ? WHERE id = ?').run(now(), row.id);
       return { account: pub(row), session: newSession(row.id) };
     },

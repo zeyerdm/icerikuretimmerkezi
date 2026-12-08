@@ -58,9 +58,9 @@ export async function renderSettings(view) {
       </section>
       ${system.hosted ? `<section class="card" id="account-card">
         <div class="card-head"><h3>Hesap</h3><span class="pill pill-ok"><span class="dot"></span>Giriş yapıldı</span></div>
-        <dl class="kv"><dt>E-posta</dt><dd>${esc(system.account ? system.account.email : '')}</dd></dl>
+        <dl class="kv"><dt>${system.account && system.account.code ? 'Hesap' : 'E-posta'}</dt><dd>${esc(system.account ? system.account.email : '')}</dd></dl>
         <form method="post" action="/hesap/cikis" class="card-actions">
-          <a class="btn" href="/hesap/sifre-degistir">Şifre değiştir</a>
+          ${system.account && system.account.code ? '' : '<a class="btn" href="/hesap/sifre-degistir">Şifre değiştir</a>'}
           <button type="submit" class="btn btn-ghost">Çıkış yap</button>
         </form>
       </section>` : ''}

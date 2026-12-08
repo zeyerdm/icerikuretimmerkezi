@@ -205,3 +205,68 @@ test('e-posta servisi: Resend isteği doğru kurulur, anahtar yoksa gönderilmez
   assert.equal(off.configured, false);
   await assert.rejects(() => off.sendReset('a@ornek.com', 'x'));
 });
+
+test('kodla giriş: e-posta adımı yok, her kod ayrı hesap, listeden çıkan kod kapanır', async () => {
+  const { parseAccessCodes } = await import('../server/hosted/gateway.js');
+  const warns = [];
+  const parsed = parseAccessCodes('zeynep=Kod-Zeynep-123;Ayse = Kod-Ayse-4567\nkisa=123;bozuk satır;zeynep=Kod-Iki-Kez-99', w => warns.push(w));
+  assert.deepEqual(parsed.map(c => c.label), ['zeynep', 'ayse']);
+  assert.equal(warns.length, 3);
+
+  const kdir = fs.mkdtempSync(path.join(os.tmpdir(), 'zv-kod-'));
+  const mk = codes => createGateway({ dir: kdir, secureCookie: false, mailer, log: () => {}, accessCodes: codes, appOptions: { queueAutostart: false } });
+  let g = mk('zeynep=Kod-Zeynep-123;ayse=Kod-Ayse-4567');
+  let s = await new Promise(r => { const x = g.app.listen(0, '127.0.0.1', () => r(x)); });
+  let kb = `http://localhost:${s.address().port}`;
+  const kreq = async (method, url, { form, json, cookie } = {}) => {
+    const init = { method, redirect: 'manual', headers: {} };
+    if (cookie) init.headers.Cookie = `${COOKIE}=${cookie}`;
+    if (form) { init.body = new URLSearchParams(form).toString(); init.headers['Content-Type'] = 'application/x-www-form-urlencoded'; }
+    if (json) { init.body = JSON.stringify(json); init.headers['Content-Type'] = 'application/json'; }
+    const res = await fetch(kb + url, init);
+    const type = res.headers.get('content-type') || '';
+    return { status: res.status, body: type.includes('json') ? await res.json() : await res.text(), location: res.headers.get('location'), cookie: cookieOf(res) };
+  };
+  try {
+    const page = await kreq('GET', '/hesap/giris');
+    assert.match(page.body, /Giriş kodu/);
+    assert.doesNotMatch(page.body, /name="email"/);
+    assert.equal((await kreq('GET', '/hesap/kayit')).location, '/hesap/giris');
+    assert.equal((await kreq('POST', '/hesap/kayit', { form: { email: 'a@b.com', password: 'gizli-sifre-1', password2: 'gizli-sifre-1' } })).location, '/hesap/giris');
+    assert.equal((await kreq('GET', '/hesap/sifremi-unuttum')).location, '/hesap/giris');
+
+    const bad = await kreq('POST', '/hesap/giris', { form: { code: 'yanlis-kod-000' } });
+    assert.equal(bad.status, 401);
+    const z = await kreq('POST', '/hesap/giris', { form: { code: ' Kod-Zeynep-123 ' } });
+    assert.equal(z.status, 303);
+    assert.ok(z.cookie);
+    const sys = await kreq('GET', '/api/system', { cookie: z.cookie });
+    assert.deepEqual(sys.body.account, { email: 'zeynep', code: true });
+    const brand = await kreq('POST', '/api/brands', { cookie: z.cookie, json: { name: 'Zeynep Marka' } });
+    assert.equal(brand.status, 201);
+
+    const a = await kreq('POST', '/hesap/giris', { form: { code: 'Kod-Ayse-4567' } });
+    assert.equal((await kreq('GET', '/api/brands', { cookie: a.cookie })).body.brands.length, 0, 'kod hesapları ayrı değil');
+
+    const z2 = await kreq('POST', '/hesap/giris', { form: { code: 'Kod-Zeynep-123' } });
+    assert.equal((await kreq('GET', '/api/brands', { cookie: z2.cookie })).body.brands.length, 1, 'aynı kodla aynı hesaba girilmedi');
+  } finally {
+    await new Promise(r => { s.close(r); s.closeAllConnections(); });
+    g.close();
+  }
+
+  // Ayşe listeden çıkarıldı, Zeynep'in kodu değişti: Ayşe'nin oturumu kapanır, Zeynep verisini korur
+  g = mk('zeynep=Yeni-Zeynep-Kodu-1');
+  s = await new Promise(r => { const x = g.app.listen(0, '127.0.0.1', () => r(x)); });
+  kb = `http://localhost:${s.address().port}`;
+  try {
+    assert.equal((await kreq('POST', '/hesap/giris', { form: { code: 'Kod-Ayse-4567' } })).status, 401);
+    assert.equal((await kreq('POST', '/hesap/giris', { form: { code: 'Kod-Zeynep-123' } })).status, 401, 'eski kod çalıştı');
+    const z = await kreq('POST', '/hesap/giris', { form: { code: 'Yeni-Zeynep-Kodu-1' } });
+    assert.equal((await kreq('GET', '/api/brands', { cookie: z.cookie })).body.brands[0].name, 'Zeynep Marka');
+  } finally {
+    await new Promise(r => { s.close(r); s.closeAllConnections(); });
+    g.close();
+    fs.rmSync(kdir, { recursive: true, force: true });
+  }
+});
