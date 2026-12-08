@@ -233,6 +233,20 @@ export async function renderPrompts(view, brand, sub) {
   view.oninput = e => {
     if (e.target.id === 'ps-q') { clearTimeout(timer); timer = setTimeout(() => { q = e.target.value.trim(); loadList(); }, 250); }
   };
+  const showPicked = idea => {
+    const note = view.querySelector('#ps-picked');
+    note.hidden = false;
+    picked = idea;
+    if (!idea) { view.querySelector('#ps-pick-btn').hidden = false; note.innerHTML = `Bu türde kullanılmamış fikir kalmadı. <a class="link" href="#/m/${esc(brand.id)}/fikirler">İçerik fikirlerine</a> fikir ekle.`; return; }
+    pickedSeen.push(idea.id);
+    view.querySelector('#ps-brief').value = idea.title + (idea.description ? `\n${idea.description}` : '');
+    view.querySelector('#ps-pick-btn').hidden = true;
+    note.innerHTML = `${icon('idea')}<span class="grow">Havuzdan gelen <b>${esc(idea.formatLabel)}</b> fikri</span>
+      <button type="button" class="btn btn-sm btn-ghost" data-pick-similar title="Bu fikre benzeyen yeni fikirler üretip havuza ekle">${icon('sparkle')}Benzerini üret</button>
+      <button type="button" class="btn btn-sm btn-ghost danger-text" data-pick-del title="Fikri havuzdan sil (çöp kutusundan geri alınabilir) ve yenisini getir">${icon('trash')}Sil</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-pick-idea>Başka fikir</button>
+      <button type="button" class="btn btn-sm btn-ghost" data-pick-clear title="Fikri bırak; metin elle yazılmış sayılır">Bırak</button>`;
+  };
   view.onclick = async e => {
     const pst = e.target.closest('[data-ps-tab]');
     if (pst) { const hz = pst.dataset.psTab === 'hizli'; view.querySelectorAll('[data-ps-tab]').forEach(b => { b.classList.toggle('active', b === pst); b.setAttribute('aria-selected', String(b === pst)); }); view.querySelector('#ps-pane-hizli').hidden = !hz; view.querySelector('#ps-pane-yeni').hidden = hz; return; }
@@ -322,20 +336,6 @@ export async function renderPrompts(view, brand, sub) {
       return;
     }
     // 10.7: içerik havuzundan rastgele (kullanılmamış) fikir; üretim olunca fikir "kullanıldı" olur
-    const showPicked = idea => {
-      const note = view.querySelector('#ps-picked');
-      note.hidden = false;
-      picked = idea;
-      if (!idea) { view.querySelector('#ps-pick-btn').hidden = false; note.innerHTML = `Bu türde kullanılmamış fikir kalmadı. <a class="link" href="#/m/${esc(brand.id)}/fikirler">İçerik fikirlerine</a> fikir ekle.`; return; }
-      pickedSeen.push(idea.id);
-      view.querySelector('#ps-brief').value = idea.title + (idea.description ? `\n${idea.description}` : '');
-      view.querySelector('#ps-pick-btn').hidden = true;
-      note.innerHTML = `${icon('idea')}<span class="grow">Havuzdan gelen <b>${esc(idea.formatLabel)}</b> fikri</span>
-        <button type="button" class="btn btn-sm btn-ghost" data-pick-similar title="Bu fikre benzeyen yeni fikirler üretip havuza ekle">${icon('sparkle')}Benzerini üret</button>
-        <button type="button" class="btn btn-sm btn-ghost danger-text" data-pick-del title="Fikri havuzdan sil (çöp kutusundan geri alınabilir) ve yenisini getir">${icon('trash')}Sil</button>
-        <button type="button" class="btn btn-sm btn-ghost" data-pick-idea>Başka fikir</button>
-        <button type="button" class="btn btn-sm btn-ghost" data-pick-clear title="Fikri bırak; metin elle yazılmış sayılır">Bırak</button>`;
-    };
     const pick = e.target.closest('[data-pick-idea]');
     if (pick) {
       try {
@@ -369,6 +369,7 @@ export async function renderPrompts(view, brand, sub) {
         await busy(pickDel, () => api.deleteIdea(brand.id, picked.id));
         toast(`"${picked.title}" havuzdan silindi (çöp kutusundan geri alınabilir).`, 'success');
         const { idea } = await api.randomIdea(brand.id, { format: POOL_OF[kind] || 'genel', exclude: pickedSeen });
+        if (!idea) view.querySelector('#ps-brief').value = ''; // silinen fikrin metni kutuda kalmasın
         showPicked(idea);
       } catch (err) { toast(err.message, 'error'); }
       return;
@@ -424,6 +425,18 @@ export async function renderPrompts(view, brand, sub) {
       });
     }
   };
+  // İçerik fikirlerinden "Prompt üret": fikir seçili gelir, tür fikrin türünden (Reels fikri → Reels senaryosu)
+  const hand = state.ideaHandoff;
+  if (hand && hand.to === 'prompt' && hand.brandId === brand.id) {
+    state.ideaHandoff = null;
+    if (aiReady) {
+      const want = { reels: 'reels', post: 'post', story: 'gorsel', linkedin: 'metin' }[hand.idea.format];
+      const chip = want && view.querySelector(`[data-kind="${want}"]`);
+      if (chip) chip.click();
+      showPicked(hand.idea);
+      view.querySelector('#ps-brief').focus();
+    }
+  }
 }
 
 async function renderDetail(view, brand, id, models) {

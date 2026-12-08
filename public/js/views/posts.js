@@ -570,14 +570,20 @@ export async function renderPosts(view, brand, sub) {
       return wireKind(m);
     }
   };
+  // İçerik fikirlerinden "Post üret": havuzdan fikir penceresi o fikir seçili açılır
+  const hand = state.ideaHandoff;
+  if (hand && hand.to === 'post' && hand.brandId === brand.id) { state.ideaHandoff = null; fromIdeaFlow(brand, models, templates, posts, { idea: hand.idea }); }
 }
 
 // ------------------------------------------------------------ 10.8 Fikir havuzundan tasarım
 // Kullanılmamış bir fikir rastgele seçilir (tür seçilebilir, varsayılan Post); "Başka fikir" yenisini çeker. Tasarım, fikre
 // eşleşen şablonla (ya da seçilen şablonla, yoksa marka yerleşimiyle) hazırlanır; fikir "kullanıldı" olur.
-async function fromIdeaFlow(brand, models, templates, designs = []) {
+async function fromIdeaFlow(brand, models, templates, designs = [], { idea: firstIdea = null } = {}) {
   const seen = [];
   let idea = null;
+  // Markanın kendi tasarımları da şablon gibi seçilebilir: önce takvime girmemiş taslaklar, sonra en yeniler (seri panosu hariç)
+  const drafts = designs.filter(p => p.kind !== 'seri' && p.data && Array.isArray(p.data.slides) && p.data.slides.length)
+    .sort((a, b) => Number(Boolean(a.content)) - Number(Boolean(b.content)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
   const m = openModal({
     title: 'Havuzdan fikir çek', submitLabel: 'Tasarımı üret',
     body: `<div class="fi-wrap">
@@ -594,7 +600,10 @@ async function fromIdeaFlow(brand, models, templates, designs = []) {
             return [...sorted.map(t => opt(`t:${t.id}`, `${t.match.isDefault ? '★ ' : ''}${t.name}`, `${t.kindLabel}${t.pack ? ` · ${t.pack}` : ""}`, t.id === pick)),
               opt('', 'Yeni tasarım (fikre uyan)', 'şablonlarını kullanmaz; fikre göre yeni yerleşim kurar', !pick)
               ].join(''); })()}
-        </div></section>
+        </div>
+        ${drafts.length ? `<button type="button" class="btn btn-sm btn-ghost mt-2" data-fi-drafts aria-expanded="false">${icon('image')}Taslaklardaki tasarımlardan seç</button>
+        <div class="fi-drafts" id="fi-drafts" hidden><p class="xsmall muted mb-2">Seçtiğin tasarımın yerleşimi, renkleri ve görselleri aynen kalır; yapay zekâ yalnız metni fikre göre yazar. Tasarımın kendisi değişmez, yeni bir post oluşur.</p>
+          <div class="fi-draft-grid">${drafts.map(p => `<button type="button" class="fi-draft" data-fi-draft="${esc(p.id)}" title="${esc(p.title)}"><canvas data-fi-dthumb="${esc(p.id)}" aria-hidden="true"></canvas><span class="truncate">${esc(p.title)}</span><small>${esc(p.kindLabel || '')}${p.content ? ' · takvimde' : ' · taslak'}</small></button>`).join('')}</div></div>` : ''}</section>
       <section class="fi-step"><div class="fi-step-head"><span class="fi-n">3</span><b>Kaç sayfa?</b><span class="xsmall muted">Kapak kanca, ortada gelişme, sonda kapanış</span></div>
         <div class="fi-count" role="radiogroup" aria-label="Sayfa sayısı">${[['1', 'Tek görsel'], ['3', '3 sayfa'], ['5', '5 sayfa'], ['7', '7 sayfa']].map(([v, l]) => `<label class="fi-design ${v === '5' ? 'on' : ''}"><input type="radio" name="count" value="${v}" ${v === '5' ? 'checked' : ''}><span><b>${l}</b></span></label>`).join('')}</div></section>
       <details class="fi-more"><summary>Kendi maddelerin (isteğe bağlı)</summary>
@@ -632,9 +641,11 @@ async function fromIdeaFlow(brand, models, templates, designs = []) {
     }
   });
   const box = m.form.querySelector('#fi-idea');
+  let given = firstIdea; // İçerik fikirlerinden "Post üret" ile gelen fikir: rastgele çekilmez, o fikir seçili gelir
   const pull = async () => {
     try {
-      const r = await api.randomIdea(brand.id, { format: m.form.querySelector('#fi-format').value, exclude: seen });
+      const r = given ? { idea: given } : await api.randomIdea(brand.id, { format: m.form.querySelector('#fi-format').value, exclude: seen });
+      given = null;
       idea = r.idea;
       if (!idea) { box.innerHTML = `<span class="small muted">Bu türde kullanılmamış fikir kalmadı. <a class="link" href="#/m/${esc(brand.id)}/fikirler">İçerik fikirlerine</a> fikir ekle.</span>`; return; }
       seen.push(idea.id);
@@ -647,6 +658,27 @@ async function fromIdeaFlow(brand, models, templates, designs = []) {
   m.form.addEventListener('change', e => { if (e.target.name === 'design' || e.target.name === 'count') m.form.querySelectorAll(`input[name="${e.target.name}"]`).forEach(x => x.closest('.fi-design').classList.toggle('on', x.checked)); });
   m.form.addEventListener('click', async e => {
     if (e.target.closest('[data-fi-again]')) return pull();
+    const dt = e.target.closest('[data-fi-drafts]');
+    if (dt) {
+      const panel = m.form.querySelector('#fi-drafts');
+      panel.hidden = !panel.hidden;
+      dt.setAttribute('aria-expanded', String(!panel.hidden));
+      if (!panel.hidden) panel.querySelectorAll('[data-fi-dthumb]').forEach(c => { const p = drafts.find(x => x.id === c.dataset.fiDthumb); if (p && !c.dataset.drawn) { c.dataset.drawn = '1'; drawThumb(c, p.data.slides[0], state.meta.posts.formats[p.data.format] || state.meta.posts.formats['4:5']); } });
+      return;
+    }
+    const pickD = e.target.closest('[data-fi-draft]');
+    if (pickD) {
+      const p = drafts.find(x => x.id === pickD.dataset.fiDraft);
+      const list = m.form.querySelector('.fi-designs');
+      list.querySelectorAll('[data-fi-own]').forEach(x => x.remove()); // tek bir "kendi tasarımın" seçeneği tutulur
+      list.insertAdjacentHTML('afterbegin', `<label class="fi-design" data-fi-own><input type="radio" name="design" value="p:${esc(p.id)}"><span><b>${esc(p.title)}</b><small>Taslaktaki tasarımın · ${esc(p.kindLabel || '')}</small></span></label>`);
+      const r = list.querySelector('[data-fi-own] input');
+      r.checked = true;
+      r.dispatchEvent(new Event('change', { bubbles: true }));
+      m.form.querySelectorAll('.fi-draft').forEach(x => x.classList.toggle('on', x === pickD));
+      list.scrollTop = 0;
+      return;
+    }
     const del = e.target.closest('[data-fi-del]');
     if (del && idea) {
       try { await busy(del, () => api.deleteIdea(brand.id, idea.id)); toast(`"${idea.title}" havuzdan silindi (çöp kutusundan geri alınabilir).`, 'success'); pull(); } catch (err) { toast(err.message, 'error'); }
@@ -661,6 +693,7 @@ async function fromIdeaFlow(brand, models, templates, designs = []) {
     }
   });
   m.form.querySelector('#fi-format').addEventListener('change', () => { seen.length = 0; pull(); });
+  if (firstIdea) { const fs = m.form.querySelector('#fi-format'); if ([...fs.options].some(o => o.value === firstIdea.format)) fs.value = firstIdea.format; }
   pull();
 }
 

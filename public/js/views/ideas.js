@@ -51,6 +51,7 @@ export async function renderIdeas(view, brand) {
         ${i.used ? `<p class="xsmall muted">Kullanıldığı yer: ${esc(i.usedInLabels.join(', '))}</p>` : ''}
         <div class="ic-foot"><span class="small muted">${esc(SOURCE[i.source] || i.source)} · ${timeAgo(i.createdAt)}</span>
           <span class="row">
+            ${i.archived || !aiReady ? '' : `<button class="btn btn-sm btn-soft" data-make="post:${esc(i.id)}" title="Post stüdyosunda bu fikir seçili açılır: tasarımı ve sayfa sayısını seçip üretirsin">${icon('image')}Post üret</button><button class="btn btn-sm btn-soft" data-make="prompt:${esc(i.id)}" title="Prompt Studio'da bu fikir seçili açılır${i.format === 'reels' ? ' (Reels senaryosu)' : ''}">${icon('wand')}Prompt üret</button>`}
             ${i.archived ? '' : `<button class="btn btn-sm" data-plan="${esc(i.id)}">${icon('calendar')}Takvime ekle</button>`}
             <button class="btn btn-sm btn-ghost icon-btn" data-del="${esc(i.id)}" aria-label="${esc(i.title)} fikrini sil" title="Sil (çöp kutusuna)">${icon('trash')}</button>
             <button class="btn btn-sm btn-ghost icon-btn" data-more="${esc(i.id)}" aria-label="Diğer işlemler" aria-haspopup="menu" title="Diğer işlemler">⋯</button>
@@ -235,6 +236,12 @@ export async function renderIdeas(view, brand) {
       return;
     }
     if (!e.target.closest('.idea-menu')) closeMenus();
+    const mk = e.target.closest('[data-make]');
+    if (mk) { // fikirden doğrudan üretim: ilgili stüdyo bu fikir seçili açılır (fikir üretim olunca "kullanıldı" olur)
+      const [to, id] = mk.dataset.make.split(':');
+      state.ideaHandoff = { to, brandId: brand.id, idea: find(id) };
+      return go(`#/m/${encodeURIComponent(brand.id)}/${to}`);
+    }
     const fav = e.target.closest('[data-fav]');
     if (fav) { const i = find(fav.dataset.fav); return patch(i.id, { favorite: !i.favorite }); }
     const sim = e.target.closest('[data-similar]');
