@@ -86,6 +86,17 @@ Ayrıntılı rapor: [analiz/ASAMA_01.md](analiz/ASAMA_01.md)
 5. Akıllı içerik arşivi (arşiv, arama, uyarlama var; doğal dille arama ve benzerlik yok)
 6. Görsel otomasyon oluşturucu
 
+## 09 · SlideBase karşılaştırmasından çıkan eksikler (8 Aralık 2026)
+
+SlideBase (slidebase.net) tek uygulamanın linkinden TikTok/Instagram fotoğraf slaytı üretip kendisi paylaşan dar bir araç. Bizde olmayan ama işe yarar parçalar:
+
+1. ⏳ **Doğrudan paylaşım:** Instagram (Business/Creator), TikTok ve LinkedIn'e resmî API ile tek tıkla paylaş ve saatine planla (OAuth, şifre istemeden). *Ürün kararı ve API başvuruları gerekir.*
+2. ⏳ **Günlük otomatik pilot:** her gün fikir havuzundan 1 post hazırla, onaya bırak; onaylanınca takvimdeki saatte paylaşılsın (1. madde olmadan "hazırla + hatırlat" olarak çalışır). *Ücretli AI işi; onay gerekir.*
+3. ⏳ **Açılış cümlesi (hook) seçenekleri:** post üretirken 3 farklı kanca önerilsin, kullanıcı birini seçsin.
+4. ⏳ **Akıllı format uyarlama:** aynı tasarımı kırpmadan 4:5 ↔ 9:16 ↔ 1:1'e yeniden yerleştir (yazı ve görseller yeni oranda düzenlenir).
+5. ⏳ **Linkten hızlı başlangıç:** web sitesi / App Store / Google Play linkiyle marka kurulumunu ilk adımda doldur (site okuma var; mağaza sayfası yok).
+6. ⏳ **Zaman kazancı göstergesi:** ana sayfada "bu ay elle yapsaydın ~N saat" özeti (üretim geçmişinden).
+
 ## Verilen kararlar (26 Kasım 2026)
 
 - O1 üç katmanlı hafıza: evet (yapıldı) · O3 hedefler ve sütunlar: evet

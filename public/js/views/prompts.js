@@ -233,6 +233,24 @@ export async function renderPrompts(view, brand, sub) {
   view.oninput = e => {
     if (e.target.id === 'ps-q') { clearTimeout(timer); timer = setTimeout(() => { q = e.target.value.trim(); loadList(); }, 250); }
   };
+  // Fikirden prompt üretilince: tekrara düşmemek için fikri havuzdan silme önerisi (Post stüdyosundaki gibi)
+  const offerIdeaDelete = (b, idea) => {
+    const host = document.getElementById('toasts');
+    if (!host) return;
+    const el = document.createElement('div');
+    el.className = 'toast toast-info idea-del-toast';
+    el.setAttribute('role', 'status');
+    el.innerHTML = `<span>Bu prompt <b>"${esc(idea.title)}"</b> fikrinden üretildi. Tekrara düşmemek için fikri havuzdan silelim mi?</span>
+      <span class="row"><button type="button" class="btn btn-sm btn-primary" data-yes>Havuzdan sil</button><button type="button" class="btn btn-sm" data-no>Kalsın</button></span>`;
+    host.appendChild(el);
+    const timer = setTimeout(() => el.remove(), 20000);
+    el.querySelector('[data-no]').addEventListener('click', () => { clearTimeout(timer); el.remove(); });
+    el.querySelector('[data-yes]').addEventListener('click', async () => {
+      clearTimeout(timer);
+      try { await api.deleteIdea(b.id, idea.id); toast('Fikir havuzdan silindi (çöp kutusundan geri alınabilir).', 'success'); } catch (err) { toast(/bulunamad/i.test(err.message) ? 'Fikir zaten havuzda yok.' : err.message, 'info'); }
+      el.remove();
+    });
+  };
   const showPicked = idea => {
     const note = view.querySelector('#ps-picked');
     note.hidden = false;
@@ -391,7 +409,7 @@ export async function renderPrompts(view, brand, sub) {
       try {
         const { prompt } = await streamBusy(create, st => api.createPrompt(brand.id, { kind, brief, model: view.querySelector('#ps-model').value || null, scenes: Number((view.querySelector('#ps-scenes') || {}).value || 0), tool: (view.querySelector('#ps-tool') || {}).value || '', ruleId: (view.querySelector('#ps-rule') || {}).value || 'none' }, st));
         toast(aiNote(prompt.ai), 'success', 5000);
-        if (picked) { try { const u = await api.useIdea(brand.id, picked.id, 'prompt'); if (u && u.warning) toast(u.warning, 'info', 6000); } catch { /* fikir silinmiş olabilir */ } picked = null; }
+        if (picked) { const used = picked; try { const u = await api.useIdea(brand.id, used.id, 'prompt'); if (u && u.warning) toast(u.warning, 'info', 6000); offerIdeaDelete(brand, used); } catch { /* fikir silinmiş olabilir */ } picked = null; }
         go(base(brand) + '/' + prompt.id);
       } catch (err) { toast(err.message, 'error'); }
       return;
@@ -403,7 +421,7 @@ export async function renderPrompts(view, brand, sub) {
       try {
         const { prompt } = await streamBusy(ok, st => api.createPrompt(brand.id, { kind, brief: view.querySelector('#ps-brief').value.trim() || plan.title, plan, model: view.querySelector('#ps-model').value || null, ruleId: (view.querySelector('#ps-rule') || {}).value || 'none' }, st));
         toast(aiNote(prompt.ai), 'success', 5000);
-        if (picked) { try { const u = await api.useIdea(brand.id, picked.id, 'prompt'); if (u && u.warning) toast(u.warning, 'info', 6000); } catch { /* fikir silinmiş olabilir */ } picked = null; }
+        if (picked) { const used = picked; try { const u = await api.useIdea(brand.id, used.id, 'prompt'); if (u && u.warning) toast(u.warning, 'info', 6000); offerIdeaDelete(brand, used); } catch { /* fikir silinmiş olabilir */ } picked = null; }
         plan = null;
         go(base(brand) + '/' + prompt.id);
       } catch (err) { toast(err.message, 'error'); }

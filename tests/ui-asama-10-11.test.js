@@ -572,3 +572,30 @@ test('Reels Yayın paketi: planı olmayan Reels\'te de açıklama ve hashtag yaz
     assert.deepEqual(problems, []);
   } finally { await browser.close(); await srv.stop(); }
 });
+
+test('Prompt Studio: havuzdan çekilen fikir "Sil" ile havuzdan gider; fikirden prompt üretilince "Havuzdan silelim mi?" önerisi', { skip }, async () => {
+  const { fakeProvider } = await import('./helpers.js');
+  const provider = fakeProvider([() => ({ title: 'Latte kartı', prompt: 'Ahşap masada latte, yumuşak sabah ışığı, yakın plan' })]);
+  const srv = await startServer({ aiProvider: provider });
+  const b = (await srv.request('POST', '/api/brands', { name: 'Kafe' })).data.brand;
+  for (const t of ['Latte sanatı nasıl yapılır', 'Espresso mu filtre mi']) await srv.request('POST', `/api/brands/${b.id}/ideas`, { title: t, format: 'post', category: 'egitici' });
+  const titles = async () => (await srv.request('GET', `/api/brands/${b.id}/ideas`)).data.ideas.map(i => i.title);
+  const { browser, page, problems } = await open(srv);
+  try {
+    await page.goto(`${srv.base}/#/m/${b.id}/prompt`);
+    await page.locator('[data-kind="post"]').click();
+    await page.locator('#ps-pick-btn').click();
+    await page.locator('[data-pick-del]').click();
+    await page.getByText('havuzdan silindi').waitFor();
+    assert.equal((await titles()).length, 1, 'silinen fikir havuzdan gider');
+    const left = (await titles())[0];
+    assert.ok((await page.locator('#ps-brief').inputValue()).startsWith(left), 'kalan fikir getirilir');
+    await page.locator('[data-create]').click();
+    await page.locator('.idea-del-toast').waitFor();
+    assert.match(await page.locator('.idea-del-toast').innerText(), new RegExp(left));
+    await page.locator('.idea-del-toast [data-yes]').click();
+    await page.getByText('Fikir havuzdan silindi').waitFor();
+    assert.deepEqual(await titles(), []);
+    assert.deepEqual(problems, []);
+  } finally { await browser.close(); await srv.stop(); }
+});
