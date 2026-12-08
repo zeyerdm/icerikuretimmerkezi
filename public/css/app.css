@@ -1908,7 +1908,10 @@ body.editor-mode .radial-fab { display: none; }
 .ob-links { justify-content: flex-start; }
 
 /* 11.6 Hazır seçenek çipleri */
+/* Kutu odaktayken açılır; sayfayı itmeyen açılır kutu: kapanınca alttaki düğmeler kaymaz (yazıp hemen "Kaydet"e basınca tıklama boşa gitmez) */
 .suggest { display: none; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.field > .suggest { margin-top: 0; position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; padding: 8px; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px rgba(20, 20, 40, .14); }
+.field:has(> .suggest) { position: relative; }
 .field:focus-within .suggest, .suggest:focus-within { display: flex; }
 .chip.chip-sm { height: 26px; padding: 0 10px; font-size: var(--t-xs); }
 .suggest .chip.is-on { background: var(--brand-soft); color: var(--brand-ink); border-color: transparent; }
@@ -2114,7 +2117,7 @@ body.editor-mode .radial-fab { display: none; }
 .stock-find-grid label:has(input:checked) { outline: 3px solid var(--primary, #4f46e5); outline-offset: -3px; }
 #stage.drop-on { outline: 3px dashed var(--primary, #4f46e5); outline-offset: 4px; }
 .ed-asset[draggable="true"] { cursor: grab; }
-.ed-panel .chips.chips-wrap: wrap; overflow: visible; gap: 6px; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
+.ed-panel .chips.chips-wrap { flex-wrap: wrap; overflow: visible; gap: 6px; -webkit-mask-image: none; mask-image: none; padding-bottom: 0; }
 .ed-panel .chips.chips-wrap .chip { height: 26px; min-height: 0; padding: 0 8px; font-size: 12px; }
 .ed-panel .seg.seg-fill { display: flex; width: 100%; }
 .ed-panel .seg.seg-fill button { flex: 1 1 0; min-width: 0; padding: 0 4px; font-size: 12px; height: 30px; }
@@ -2267,7 +2270,7 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 .ps-topic-row .btn { height: 46px; }
 .ps-set > summary #qp-sum { font-weight: 400; }
 #sh-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-#sh-cats .chip small { opacity: .6; margin-left: 2px; }
+#sh-cats .chip small { font-weight: 500; margin-left: 2px; }
 .post-card[hidden] { display: none; }
 @media (max-width: 900px) { .ps-start { grid-template-columns: 1fr; } }
 .ps-pool { display: flex; align-items: center; gap: 14px; padding: 18px; text-align: left; cursor: pointer; border: 2px solid var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface, #fff)); font: inherit; color: inherit; }
@@ -2743,3 +2746,34 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 .tpl-help-box { min-width: 340px; max-width: 420px; padding: 12px 14px; line-height: 1.5; display: block; }
 .tpl-help-box ol { margin: 0 0 8px; padding-left: 18px; }
 .post-grid > [hidden] { display: none; }
+
+/* Havuzdan fikir: taslaklardaki tasarımlardan seç */
+.fi-drafts { margin-top: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 12px; }
+.fi-draft-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; padding: 2px; }
+.fi-draft { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface, #fff); cursor: pointer; text-align: left; font: inherit; min-width: 0; }
+.fi-draft canvas { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; border-radius: 6px; background: var(--bg-soft, #f4f4f2); }
+.fi-draft span { font-size: 12px; font-weight: 600; }
+.fi-draft small { color: var(--muted); font-size: 11px; }
+.fi-draft:hover { border-color: var(--brand); }
+.fi-draft.on { border: 2px solid var(--brand); }
+
+/* Prompt düzenleyicisi · Geliştir: hazır işlemler kaydırmasız ızgara; tek "Ne değişsin?" kutusu */
+.pp-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pp-acts .btn { justify-content: center; white-space: normal; line-height: 1.2; min-height: 34px; height: auto; padding: 6px 8px; font-size: 13px; }
+.pp-ask-mode { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.pp-ask-mode .tag { font-size: 11px; }
+.pp-ask-mode.is-sel .tag { background: color-mix(in srgb, var(--brand) 14%, #fff); color: var(--brand); }
+/* Sürüm okları */
+.pp-ver { display: inline-flex; align-items: center; gap: 2px; }
+.pp-ver .ed-top-btn { padding: 0 8px; }
+.pp-ver .ed-top-btn[disabled] { opacity: .45; cursor: default; }
+.pp-ver-label { font-size: 13px; font-weight: 600; white-space: nowrap; padding: 0 4px; }
+.pp-ver-note { margin-bottom: 10px; }
+/* Sahneler arası ekleme */
+.scene-insert { display: flex; justify-content: center; margin: -2px 0; }
+.scene-insert > button { border: 1px dashed var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 2px 12px; font: inherit; font-size: 12px; cursor: pointer; }
+.scene-insert > button:hover { color: var(--brand); border-color: var(--brand); }
+.scene-insert-box { border: 1px dashed var(--brand); border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
+.ed-doc-inner.is-ver > :not(.pp-ver-card) { display: none; }
+.scene-insert > button { display: inline-flex; align-items: center; gap: 4px; }
+.scene-insert > button svg { width: 14px; height: 14px; flex: 0 0 14px; }

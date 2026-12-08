@@ -953,6 +953,11 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_content_perf_brand ON content_performance(brand_id, recorded_at);
   CREATE INDEX idx_content_perf_opp ON content_performance(opportunity_id);
+  `,
+  // 59: Planı olmayan Reels prompt'larının da Instagram açıklaması ve hashtag'leri olur (planlılarda plan içinde kalır)
+  `
+  ALTER TABLE prompts ADD COLUMN caption TEXT NOT NULL DEFAULT '';
+  ALTER TABLE prompts ADD COLUMN hashtags TEXT NOT NULL DEFAULT '[]';
   `
 ];
 

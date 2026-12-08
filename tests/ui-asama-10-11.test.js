@@ -339,6 +339,59 @@ test('10.8 havuzdan post: hangi fikrin yazıldığı ve geçen süre görünür,
   } finally { await browser.close(); await srv.stop(); }
 });
 
+test('Havuzdan fikir: taslaklardaki tasarımlardan seç → seçilen tasarımın yerleşimiyle yazılır', { skip }, async () => {
+  const { fakeProvider } = await import('./helpers.js');
+  const provider = fakeProvider([{ title: 'Menü', caption: 'x', hashtags: [], slides: [{ title: 'Yeni menü geldi', body: 'Gövde', items: [], cta: '' }] }]);
+  const srv = await startServer({ aiProvider: provider });
+  const b = (await srv.request('POST', '/api/brands', { name: 'Taslak Seç' })).data.brand;
+  const P = `/api/brands/${b.id}/posts`;
+  const d = (await srv.request('POST', P, { blank: true, title: 'Mor duyuru', kind: 'post' })).data.post;
+  await srv.request('PUT', `${P}/${d.id}`, { data: { format: '4:5', slides: [{ bg: '#4b1d6b', layers: [{ id: 'baslik', type: 'text', role: 'title', text: 'Başlık buraya', x: 90, y: 200, w: 900, size: 80, color: '#ffffff', font: 'Inter', weight: 800, align: 'left' }] }] } });
+  await srv.request('POST', `/api/brands/${b.id}/ideas`, { title: 'Haftanın menüsü', category: 'bilgilendirici', format: 'post' });
+  const { browser, page, problems } = await open(srv);
+  try {
+    await page.goto(`${srv.base}/#/m/${b.id}/post`);
+    await page.locator('[data-from-idea]').click();
+    await page.locator('#fi-idea', { hasText: 'Haftanın menüsü' }).waitFor();
+    await page.getByRole('button', { name: 'Taslaklardaki tasarımlardan seç' }).click();
+    await page.locator(`[data-fi-draft="${d.id}"]`).click();
+    assert.equal(await page.locator('input[name="design"]:checked').inputValue(), `p:${d.id}`);
+    assert.equal(await page.locator('.fi-design.on').count(), 2, 'seçili tasarım + sayfa sayısı');
+    await page.locator('[name="count"][value="1"]').check();
+    await page.locator('.modal [type=submit]').click();
+    await page.getByRole('button', { name: 'Bütün tasarımı düzenle' }).waitFor();
+    const made = (await srv.request('GET', P)).data.posts.find(p => p.id !== d.id);
+    assert.equal(made.data.slides[0].bg, '#4b1d6b', 'taslağın zemini korunur');
+    assert.equal(made.data.slides[0].layers[0].id, 'baslik');
+    assert.match(made.data.slides[0].layers[0].text, /menü/i, 'metin fikre göre yazıldı');
+    assert.equal((await srv.request('GET', `${P}/${d.id}`)).data.post.data.slides[0].layers[0].text, 'Başlık buraya', 'taslağın kendisi değişmez');
+    assert.deepEqual(problems, []);
+  } finally { await browser.close(); await srv.stop(); }
+});
+
+test('İçerik fikirleri: kartta "Post üret" ve "Prompt üret" → ilgili stüdyo o fikir seçili açılır', { skip }, async () => {
+  const { fakeProvider } = await import('./helpers.js');
+  const srv = await startServer({ aiProvider: fakeProvider([]) });
+  const b = (await srv.request('POST', '/api/brands', { name: 'Fikirden Üret' })).data.brand;
+  const ids = [];
+  for (const t of ['Birinci fikir', 'İkinci fikir', 'Üçüncü fikir']) ids.push((await srv.request('POST', `/api/brands/${b.id}/ideas`, { title: t, category: 'egitici', format: 'post' })).data.idea.id);
+  const reels = (await srv.request('POST', `/api/brands/${b.id}/ideas`, { title: 'Kahve kuyruğu Reels', category: 'egitici', format: 'reels' })).data.idea;
+  const { browser, page, problems } = await open(srv);
+  try {
+    await page.goto(`${srv.base}/#/m/${b.id}/fikirler`);
+    await page.locator(`[data-make="post:${ids[1]}"]`).click();
+    await page.locator('#fi-idea', { hasText: 'İkinci fikir' }).waitFor(); // rastgele değil, seçilen fikir
+    assert.match(page.url(), /\/post$/);
+    await page.keyboard.press('Escape');
+    await page.goto(`${srv.base}/#/m/${b.id}/fikirler`);
+    await page.locator(`[data-make="prompt:${reels.id}"]`).click();
+    await page.locator('#ps-picked', { hasText: 'Reels' }).waitFor();
+    assert.match(await page.inputValue('#ps-brief'), /Kahve kuyruğu Reels/);
+    assert.equal(await page.locator('[data-kind="reels"]').getAttribute('aria-checked'), 'true');
+    assert.deepEqual(problems, []);
+  } finally { await browser.close(); await srv.stop(); }
+});
+
 test('Post stüdyosu hızlı üret: tek satır konu → kart düzeninde carousel; vurgulu kelimeler marka renginde çizilir', { skip }, async () => {
   const { fakeProvider } = await import('./helpers.js');
   const provider = fakeProvider([{ title: 'Kahve rehberi', caption: 'x', hashtags: [], slides: [{ title: 'Sınavda *kahve*', body: 'Kapak' }, { title: 'Önce *su* iç', body: 'Bir bardak' }, { title: 'Kaydet', body: 'Son' }] }]);
@@ -348,6 +401,7 @@ test('Post stüdyosu hızlı üret: tek satır konu → kart düzeninde carousel
   try {
     await page.goto(`${srv.base}/#/m/${b.id}/post`);
     await page.locator('#quick-post [name="topic"]').fill('Sınav haftasında kahve');
+    await page.locator('#quick-post .ps-set > summary').click();
     await page.locator('#quick-post [name="slides"]').selectOption('4');
     await page.locator('#quick-post [type=submit]').click();
     await page.getByRole('button', { name: 'Bütün tasarımı düzenle' }).click(); // üretim sonrası önizleme penceresi
@@ -487,5 +541,34 @@ test('Durdur: yapay zekâ işi (benzer fikir) ve asistan sohbeti yarıda durduru
     assert.equal(aborted, 2);
     assert.equal((await srv.request('GET', `/api/brands/${b.id}/chat`)).data.messages.length, 0);
     assert.deepEqual(problems.filter(p => !/aborted|AbortError/i.test(p)), []);
+  } finally { await browser.close(); await srv.stop(); }
+});
+
+test('Reels Yayın paketi: planı olmayan Reels\'te de açıklama ve hashtag yazılır, karakter sayısı görünür', { skip }, async () => {
+  const { fakeProvider } = await import('./helpers.js');
+  const scene = n => ({ title: `Sahne ${n}`, prompt: `8 saniye; barista kafede sahne ${n}; yakın plan; sıcak ışık; ekranda yazı yok; barista dikkatle çalışıyor, fincanın kenarında köpük parlıyor, arka planda kahve makinesi ve ahşap raflar` });
+  const provider = fakeProvider([p => {
+    if (p.startsWith('PROMPT STUDIO · SAHNELİ')) return { title: 'Latte', scenes: [scene(1), scene(2)] };
+    if (p.startsWith('REELS İNSTAGRAM AÇIKLAMASI')) return { caption: 'Sabah kahvesi neden önemli?', hashtags: ['#kahve', '#latte', '#barista', '#sabah', '#kafe'] };
+    return { title: 'x', prompt: 'x' };
+  }]);
+  const srv = await startServer({ aiProvider: provider });
+  const b = (await srv.request('POST', '/api/brands', { name: 'Kafe' })).data.brand;
+  const p = (await srv.request('POST', `/api/brands/${b.id}/prompts`, { kind: 'reels', brief: 'Latte', scenes: 2 })).data.prompt;
+  const { browser, page, problems } = await open(srv);
+  try {
+    await page.goto(`${srv.base}/#/m/${b.id}/prompt/${p.id}`);
+    await page.locator('#pp-caption').waitFor();
+    assert.equal(await page.locator('#pp-cap-len').textContent(), '0 karakter');
+    await page.getByRole('button', { name: 'Açıklama ve hashtag yaz' }).click();
+    await page.locator('#pp-caption').filter({ hasText: 'Sabah kahvesi' }).waitFor();
+    assert.equal(await page.locator('#pp-tags').inputValue(), '#kahve #latte #barista #sabah #kafe');
+    assert.equal(await page.locator('#pp-cap-len').textContent(), '27 karakter');
+    await page.locator('#pp-caption').fill('Kısa');
+    assert.equal(await page.locator('#pp-cap-len').textContent(), '4 karakter');
+    await page.locator('[data-rl-cap-save]').click();
+    await page.getByText('Açıklama kaydedildi.').waitFor();
+    assert.equal((await srv.request('GET', `/api/brands/${b.id}/prompts/${p.id}`)).data.prompt.caption, 'Kısa');
+    assert.deepEqual(problems, []);
   } finally { await browser.close(); await srv.stop(); }
 });

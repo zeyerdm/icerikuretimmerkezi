@@ -203,6 +203,7 @@ test('Arayüz: Öğeler paneli, sürükle-bırak, favori, AI hızlı düzen ve �
     assert.ok(vec.some(l => l.elementId && l.elementId.startsWith('custom:') && l.color === '#e4572e' && l.x > 540), 'sürüklenen öğe bırakılan yerde, seçilen renkte');
     // AI paneli: hızlı düzen (AI'sız) ve önizlemeli komut
     await page.locator('[data-rail="ai"]').click();
+    await page.locator('#ai-more > summary').click(); // hızlı düzen "Diğer araçlar" altında
     await page.locator('[data-quick="dup"]').click();
     await page.waitForFunction(() => /2\s*\/\s*2/.test(document.body.textContent));
     await page.locator('[data-ai-scope="all"]').click();

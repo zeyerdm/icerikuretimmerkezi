@@ -374,7 +374,7 @@ test('Google Drive: ayarlardan bağlan, markaya klasör linki ekle, test et, kü
     const script = await page.locator('#drive-script').textContent();
     key = script.match(/const ANAHTAR = '([0-9a-f]+)'/)[1];
     await page.getByLabel('Web uygulaması adresi').fill(SCRIPT_URL);
-    await page.getByRole('button', { name: 'Bağlan', exact: true }).click();
+    await page.locator('#drive-form').getByRole('button', { name: 'Bağlan', exact: true }).click();
     await page.getByText('Google Drive bağlandı.').waitFor();
     assert.match(await page.locator('#drive-card').textContent(), /Bağlı/);
 
@@ -735,16 +735,23 @@ test('Prompt Studio: tür seç, üret, kopyala, geliştir, seçili bölümü yen
     await page.waitForFunction(() => document.querySelector('#pp-text') && document.querySelector('#pp-text').value.startsWith('Low angle'));
     assert.equal(await page.locator('.version-list li').count(), 3);
 
-    // Seçili bölümü yeniden yaz
+    // "Ne değişsin?": metinde seçim varsa yalnız seçili bölüm yeniden yazılır
+    await page.locator('#pp-ask-mode', { hasText: 'Bütün prompt' }).waitFor();
     await page.locator('#pp-text').evaluate(ta => { const i = ta.value.indexOf('at sunrise'); ta.focus(); ta.setSelectionRange(i, i + 'at sunrise'.length); });
-    await page.locator('#pp-instr').fill('gece olsun');
-    await page.getByRole('button', { name: 'Seçili bölümü yaz' }).click();
+    await page.locator('#pp-text').dispatchEvent('mouseup');
+    await page.locator('#pp-ask-mode', { hasText: 'Seçili bölüm' }).waitFor();
+    await page.locator('#pp-ask').fill('gece olsun');
+    await page.getByRole('button', { name: 'Uygula' }).click();
     await page.waitForFunction(() => document.querySelector('#pp-text') && document.querySelector('#pp-text').value.includes('neon'));
     assert.equal(await page.locator('.version-list li').count(), 4);
 
-    // İlk sürüme dön (Sürümler panelinden)
-    await page.locator('.ed-rail').getByRole('button', { name: 'Sürümler' }).click();
-    await page.locator('.version-list li').last().getByRole('button', { name: 'Geri dön' }).click();
+    // Sürüm okları: ← ile eski hâller gezilir (düzenlenmez), "Bu sürüme dön" ile o hâle dönülür
+    assert.equal(await page.locator('.pp-ver-label').textContent(), 'Sürüm 4/4');
+    for (let k = 0; k < 3; k++) await page.getByRole('button', { name: 'Önceki sürüm' }).click();
+    await page.locator('.pp-ver-label', { hasText: 'Sürüm 1/4' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Önceki sürüm' }).isDisabled(), true);
+    assert.match(await page.locator('.pp-ver-card').textContent(), /kampüste koşuyor/);
+    await page.getByRole('button', { name: 'Bu sürüme dön' }).click();
     // Seçili bölüm sonrası metin de "A cheerful" ile başlıyor: geri dönüşü sürüm sayısıyla ve "neon"un gitmesiyle bekle
     await page.waitForFunction(() => document.querySelectorAll('.version-list li').length === 5);
     // İlk sürüm Türkçeydi: metin ve dil birlikte döner

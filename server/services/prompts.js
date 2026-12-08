@@ -214,6 +214,8 @@ function toPrompt(row) {
     tool: row.tool || '', aspect: row.aspect || '', ruleId: row.rule_id || '',
     scenes: (() => { try { return sceneList(JSON.parse(row.scenes || '[]')); } catch { return []; } })(),
     plan: row.plan ? parseJson(row.plan, null) : null,
+    // Reels açıklaması: planlıda planın içinde, planı olmayanda kendi sütunlarında
+    ...(() => { const pl = row.plan ? parseJson(row.plan, null) : null; return pl ? { caption: String(pl.caption || ''), hashtags: Array.isArray(pl.hashtags) ? pl.hashtags : [] } : { caption: row.caption || '', hashtags: parseJson(row.hashtags || '[]', []) || [] }; })(),
     // Reels: istenince yapılan İngilizce (sahne sırasıyla); Türkçe sahneler değişince silinir
     scenesEn: row.scenes_en ? (parseJson(row.scenes_en, []) || []) : [],
     status: row.status || 'taslak', statusLabel: REELS_STATUSES[row.status || 'taslak'] || row.status,
@@ -552,12 +554,36 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       return Object.assign(detail(row(b.id, r.id)), { ai: meta(out) });
     },
 
+    // Reels açıklaması ve hashtag'ler: prompt'un sahnelerinden (varsa plandan) 1200-1800 karakter açıklama ve tam 5 hashtag
+    async writeCaption(brandId, id, { modelRef = null } = {}) {
+      const b = brands.get(brandId);
+      const r = row(b.id, id);
+      if (r.kind !== 'reels') throw badRequest('Açıklama Reels prompt\'ları için yazılır.');
+      const p = toPrompt(r);
+      const pl = p.plan;
+      const story = pl && Array.isArray(pl.scenes) && pl.scenes.length
+        ? pl.scenes.map((x, i) => `${i + 1}. ${[x.start, ...(x.beats || []).map(bt => bt.action), x.line ? `Replik: "${x.line}"` : ''].filter(Boolean).join(' / ')}`).join('\n')
+        : p.scenes.length ? p.scenes.map((x, i) => `${i + 1}. ${x.title ? x.title + ': ' : ''}${x.text}`).join('\n') : r.text_tr || r.text;
+      const prompt = ['REELS İNSTAGRAM AÇIKLAMASI', `Sen '${b.name}' markasının sosyal medya editörüsün.`, '', 'MARKA HAFIZASI:', brands.memory(b.id, { task: 'yazim' }), '',
+        `REELS: ${r.title}${r.brief ? `\nİstek: ${r.brief}` : ''}`, `SENARYO:\n${String(story).slice(0, 6000)}`, '',
+        "GÖREV: Bu Reels için Türkçe bir Instagram açıklaması yaz. 'caption': 1200-1800 karakter (2000'i aşma); ilk satır kaydırmayı durdursun, videodaki konuyu daha ayrıntılı ve örnekli anlatan 3-5 kısa paragraf, kaydet/paylaş çağrısı ve sonda yorum sorusu. Marka diline uy; videoda olmayan iddia ekleme. Hashtag'leri açıklamaya koyma.",
+        "'hashtags': konuyla doğrudan ilgili TAM 5 hashtag (#keşfet, #reels, #viral gibi genel etiketler yok).", '',
+        'Sadece şu JSON biçiminde yanıt ver:', JSON.stringify({ caption: 'Açıklama', hashtags: ['#etiket'] })].join('\n');
+      const out = await ai.run({ task: 'yazim', brandId: b.id, prompt, json: true, modelRef, temperature: 0.6 });
+      const caption = String((out.output && out.output.caption) || '').trim().slice(0, 2200);
+      if (!caption) throw badRequest('Model açıklama döndürmedi; tekrar dene.');
+      const fixed = fixPublishing({ caption, hashtags: Array.isArray(out.output.hashtags) ? out.output.hashtags : [] }, b.name);
+      if (pl) db.prepare('UPDATE prompts SET plan = ? WHERE id = ?').run(JSON.stringify(Object.assign({}, pl, { caption, hashtags: fixed.plan.hashtags })), r.id);
+      else db.prepare('UPDATE prompts SET caption = ?, hashtags = ? WHERE id = ?').run(caption, JSON.stringify(fixed.plan.hashtags), r.id);
+      return Object.assign(detail(row(b.id, r.id)), { ai: meta(out), notes: fixed.notes });
+    },
+
     // Takvime ekle: senaryolu Reels prompt'u takvimde içerik olur (açıklama ve hashtag'lerle)
     schedule(brandId, id, { scheduledAt = null } = {}) {
       const b = brands.get(brandId);
       const r = row(b.id, id);
       if (!workspace) throw badRequest('Takvim kullanılamıyor.');
-      const pl = parseJson(r.plan, {}) || {};
+      const pl = toPrompt(r);
       const content = workspace.createContent({ brandId: b.id, title: r.title, type: r.kind === 'reels' ? 'reels' : 'post', status: r.status === 'paylasildi' ? 'yayinlandi' : 'hazirlaniyor', scheduledAt, notes: 'Prompt Studio senaryosundan oluşturuldu.', caption: String(pl.caption || '').slice(0, 2200), hashtags: pl.hashtags || [] });
       db.prepare('UPDATE contents SET prompt_id = ? WHERE id = ?').run(r.id, content.id);
       return Object.assign(content, { promptId: r.id });
@@ -647,11 +673,15 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       // Reels: çekim durumu; açıklama ve hashtag'ler planın içinde saklanır
       const status = 'status' in body ? oneOf(body.status, Object.keys(REELS_STATUSES), 'Durum') : (r.status || 'taslak');
       let planJson = r.plan || '';
+      const tagList = v => (Array.isArray(v) ? v : String(v || '').split(/[\s,]+/)).map(h => polish(h).replace(/^#?/, '#')).filter(h => h.length > 1).slice(0, 30);
       if (planJson && ('caption' in body || 'hashtags' in body)) {
         const pl = parseJson(planJson, {}) || {};
         if ('caption' in body) pl.caption = (text(body.caption, { field: 'Açıklama', max: 2200 }) || '');
-        if ('hashtags' in body) pl.hashtags = (Array.isArray(body.hashtags) ? body.hashtags : String(body.hashtags || '').split(/[\s,]+/)).map(h => polish(h).replace(/^#?/, '#')).filter(h => h.length > 1).slice(0, 30);
+        if ('hashtags' in body) pl.hashtags = tagList(body.hashtags);
         planJson = JSON.stringify(pl);
+      } else if (!planJson && r.kind === 'reels') {
+        if ('caption' in body) db.prepare('UPDATE prompts SET caption = ? WHERE id = ?').run(text(body.caption, { field: 'Açıklama', max: 2200 }) || '', r.id);
+        if ('hashtags' in body) db.prepare('UPDATE prompts SET hashtags = ? WHERE id = ?').run(JSON.stringify(tagList(body.hashtags)), r.id);
       }
       db.prepare('UPDATE prompts SET status = ? WHERE id = ?').run(status, r.id);
       if (planJson !== (r.plan || '')) db.prepare('UPDATE prompts SET plan = ? WHERE id = ?').run(planJson, r.id);
@@ -764,7 +794,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       db.prepare('DELETE FROM prompt_rules WHERE id = ?').run(r0.id);
     },
 
-    // 7.8 sahne işlemleri: add (devamını üret), extend (sahneyi uzat), rewrite (beğenilmeyen sahneyi talimatla değiştir)
+    // 7.8 sahne işlemleri: add (devamını üret), insert (verilen bilgiyle araya sahne), extend (sahneyi uzat), rewrite (beğenilmeyen sahneyi talimatla değiştir)
     async sceneAction(brandId, id, { action, index = null, instruction = '', modelRef = null } = {}) {
       const b = brands.get(brandId);
       const r = row(b.id, id);
@@ -777,6 +807,14 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       if (action === 'add') {
         if (scenes.length >= MAX_SCENES) throw badRequest(`En fazla ${MAX_SCENES} sahne olabilir.`);
         ask = `Son sahnenin bittiği yerden devam eden YENİ bir sahne yaz (sahne ${scenes.length + 1}). Karakter, mekân ve stil aynı kalsın.`; note = 'Bir sahne daha eklendi';
+      } else if (action === 'insert') {
+        // Araya sahne: kullanıcının verdiği bilgiyle yalnız yeni sahne yazılır; diğer sahneler kelimesi kelimesine kalır
+        if (scenes.length >= MAX_SCENES) throw badRequest(`En fazla ${MAX_SCENES} sahne olabilir.`);
+        if (!Number.isInteger(i) || i < 0 || i > scenes.length) throw badRequest('Geçersiz konum.');
+        const how = text(instruction, { field: 'Sahne bilgisi', max: 1000, required: true });
+        const where = i === 0 ? 'en başa (sahne 1 olarak, mevcut ilk sahneden ÖNCE)' : i === scenes.length ? `en sona (sahne ${i} bittikten sonra)` : `sahne ${i} ile sahne ${i + 1} ARASINA`;
+        ask = `${where} girecek YENİ bir sahne yaz. Bu sahnede olacaklar: ${how}. ${i > 0 ? `Sahne ${i}'in bittiği yerden başlasın` : 'Videonun açılışı olsun'}${i < scenes.length ? `, sonraki sahnenin (şu anki sahne ${i + 1}) başlangıcına doğal bağlansın` : ''}. Karakter, mekân, ışık ve stil aynı kalsın. Mevcut sahneleri yeniden yazma; yalnız bu yeni sahneyi döndür.`;
+        note = `Sahne ${i + 1} araya eklendi`;
       } else if (action === 'extend' || action === 'rewrite') {
         if (!Number.isInteger(i) || !scenes[i]) throw badRequest('Geçersiz sahne.');
         const how = text(instruction, { field: 'Talimat', max: 500 });
@@ -789,7 +827,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       // Planlı Reels: sahne işlemi planı da günceller (süre, saniye saniye aksiyon, replik); kapak yazısı yalnız ilk sahnede kalır
       const plan = r.plan ? parseJson(r.plan, null) : null;
       const at = action === 'add' ? scenes.length : i;
-      if (plan && action === 'add') {
+      if (plan && (action === 'add' || action === 'insert')) {
         if (scenes.length >= REELS_LIMITS.maxScenes) throw badRequest(`Reels en fazla ${REELS_LIMITS.maxScenes} sahne olabilir.`);
         if (totalSeconds(plan) + REELS_LIMITS.minScene > REELS_LIMITS.maxTotal) throw badRequest(`Video ${totalSeconds(plan)} saniye; yeni sahne ${REELS_LIMITS.maxTotal} saniye üst sınırını aşar.`);
       }
@@ -806,7 +844,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       const sc = sc0 && ruS ? Object.assign({}, sc0, { text: restoreFixed(sc0.text, ruS.body) }) : sc0;
       if (!sc) throw badRequest('Model sahne döndürmedi; tekrar dene.');
       let next = scenes.slice();
-      if (action === 'add') next.push(sc); else next[i] = Object.assign({}, sc, { title: sc.title || scenes[i].title });
+      if (action === 'add') next.push(sc); else if (action === 'insert') next.splice(i, 0, sc); else next[i] = Object.assign({}, sc, { title: sc.title || scenes[i].title });
       const ru = ruleOf(r.brand_id, r.rule_id);
       if (plan && ru) next = coverOnlyFirst(next, ru.body);
       let planJson = r.plan || '';
@@ -816,9 +854,11 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
         const one = ps && typeof ps === 'object' ? normalizeScenario({ title: plan.title || 'Reels', scenes: [ps] }) : null;
         if (one && one.scenes[0]) {
           const scenesNext = plan.scenes.slice();
-          if (action === 'add') scenesNext.push(one.scenes[0]); else scenesNext[i] = one.scenes[0];
+          if (action === 'add') scenesNext.push(one.scenes[0]); else if (action === 'insert') scenesNext.splice(i, 0, one.scenes[0]); else scenesNext[i] = one.scenes[0];
           planJson = JSON.stringify(Object.assign({}, plan, { scenes: scenesNext }));
         }
+        // Araya eklenen sahnenin plan karşılığı yoksa sonraki sahnelerin süre ve replikleri kayar: kaydedilmez
+        else if (action === 'insert') throw badRequest('Model yeni sahnenin planını (süre, aksiyon, replik) döndürmedi; tekrar dene.');
       }
       db.prepare("UPDATE prompts SET scenes = ?, text = ?, model = ?, plan = ?, scenes_en = '', updated_at = ? WHERE id = ?").run(JSON.stringify(next), joinScenes(next, lg), out.servedRef || out.ref, planJson, now(), r.id);
       const u = row(b.id, r.id);
@@ -888,6 +928,11 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
         newBrief = text(brief, { field: 'Yeni istek', max: 2000, required: true });
         ask = `Kullanıcı isteği değiştirdi. Yeni isteğe göre prompt'u baştan yaz.\nYENİ İSTEK:\n${newBrief}`;
         note = 'Giriş değiştirildi';
+      } else if (action === 'talimat') {
+        // Serbest istek: prompt baştan yazılmaz; istenen değişiklik yapılır, istenmeyen kısımlar aynı kalır
+        const how = text(instruction, { field: 'İstek', max: 1000, required: true });
+        ask = `Prompt'u şu isteğe göre düzenle. İsteğin gerektirmediği bölümleri kelimesi kelimesine aynı bırak; yalnız gereken yerleri değiştir ya da ekle:\n${how}`;
+        note = `İstek: ${how.slice(0, 60)}`;
       } else if (action === 'secili') {
         const sel = String(selection || '').trim();
         if (!sel) throw badRequest('Önce prompt içinde değiştirmek istediğin bölümü seç.');
