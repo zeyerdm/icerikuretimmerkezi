@@ -91,3 +91,15 @@ COOKIE_SECURE=0 HOSTED_DIR=./data-hosted npm run start:hosted
 ```
 
 http://localhost:3000 → giriş sayfası açılır.
+
+## Bilgisayardaki verileri çevrimiçi hesaba taşıma
+
+1. Bilgisayardaki uygulamada **Ayarlar → Yedekler → Şimdi yedek al**, sonra yedeğin yanındaki **İndir**.
+   (Bilgisayardaki veriler silinmez; yedek yalnız kopyadır.)
+2. Çevrimiçi uygulamada kodla gir → **Ayarlar → Yedekler → Yedek dosyasından geri yükle** → indirdiğin `.zip`.
+3. Markalar, içerikler, fikirler, takvim, görevler, notlar ve yüklenen dosyalar gelir.
+   Yapay zekâ anahtarları güvenlik için yedeğe girmez: **Ayarlar → Yapay zekâ**'dan yeniden ekle.
+
+Yedek dosyası 100 MB'tan büyükse Cloudflare'in ücretsiz planı yüklemeyi keser: yükleme süresince
+Cloudflare DNS'te uygulama adresinin bulutunu gri (DNS only) yap ya da barındırma servisinin kendi
+adresini (ör. `*.up.railway.app`) kullan.
