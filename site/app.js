@@ -256,6 +256,43 @@
   }));
 
 
+  /* Kaynak akış şeması: kartlardan merkeze, merkezden modüllere çizgiler */
+  const flow = $('#flow');
+  if (flow) {
+    const svg = $('.flow-lines', flow);
+    const drawFlow = () => {
+      if (getComputedStyle(svg).display === 'none') return;
+      const box = flow.getBoundingClientRect();
+      const hub = $('[data-flow="hub"]', flow).getBoundingClientRect();
+      const hx1 = hub.left - box.left, hx2 = hub.right - box.left, hy = hub.top - box.top + hub.height / 2;
+      let paths = '';
+      const curve = (x1, y1, x2, y2, i) => {
+        const mx = (x1 + x2) / 2, d = `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`;
+        return `<path d="${d}"/><path class="flow-pulse" style="--d:${(i * 0.35).toFixed(2)}s" d="${d}"/>`;
+      };
+      $$('[data-flow="src"]', flow).forEach((c, i) => {
+        const r = c.getBoundingClientRect();
+        paths += curve(r.right - box.left, r.top - box.top + r.height / 2, hx1, hy, i);
+      });
+      $$('[data-flow="out"]', flow).forEach((c, i) => {
+        const r = c.getBoundingClientRect();
+        paths += curve(hx2, hy, r.left - box.left, r.top - box.top + r.height / 2, i + 4);
+      });
+      svg.setAttribute('viewBox', `0 0 ${box.width} ${box.height}`);
+      svg.innerHTML = paths;
+    };
+    drawFlow();
+    window.addEventListener('resize', drawFlow);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawFlow);
+    if ('IntersectionObserver' in window && !rm) {
+      const fio = new IntersectionObserver(es => es.forEach(e => {
+        if (e.isIntersecting) { flow.classList.add('is-live'); drawFlow(); fio.disconnect(); }
+      }), { threshold: 0.25 });
+      fio.observe(flow);
+    } else {
+      flow.classList.add('is-live');
+    }
+  }
   /* Fark sayıları: kaydırdıkça "olmadan" değerinden "ile" değerine dönüşür */
   const farkRows = $$('[data-fark]');
   if (farkRows.length) {

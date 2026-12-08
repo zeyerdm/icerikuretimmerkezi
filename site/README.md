@@ -7,7 +7,7 @@ Statik, tek sayfalık tanıtım sitesi. Tasarım Lexonomi sitesinin yapısından
 - `kreatifhane.css`: siteye özel küçük eklemeler (logo, modül videoları, paket kartları)
 - `app.js`: menü, kaydırma efektleri, modül sekmeleri, videolar
 - `site-config.js`: **yalnız bunu düzenleyin**: açılış videosu, slogan, "Giriş Yap / Betaya katıl" adresleri, sosyal medya hesapları
-- `assets/`: uygulamanın gerçek ekranlarından kurgulanmış videolar (açılış 18 sn, dört modül klibi)
+- `assets/`: uygulamanın gerçek ekranlarından kurgulanmış videolar (açılış 13 sn, dört modül klibi)
 
 Videolardaki yapay zekâ yanıtları örnek markada temsilîdir; ekranlar ve akışlar gerçektir.
 

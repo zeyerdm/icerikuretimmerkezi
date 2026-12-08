@@ -54,3 +54,61 @@
     animation: none;
   }
 }
+
+/* Akış merkezi: uygulama logosu */
+.flow-hub img {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+/* Bütün modüller: dört grup */
+.kh-modgroups {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.4rem;
+}
+
+.kh-modgroup h3 {
+  font-size: .78rem;
+  font-weight: 600;
+  letter-spacing: .16em;
+  font-family: Inter, system-ui, sans-serif;
+  text-transform: uppercase;
+  color: var(--teal);
+  margin: 0 0 .8rem;
+}
+
+.kh-modgroup article {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: .9rem 1rem;
+  margin-bottom: .7rem;
+}
+
+.kh-modgroup article b {
+  display: block;
+  font-size: .95rem;
+  color: var(--ink);
+  margin-bottom: .25rem;
+}
+
+.kh-modgroup article p {
+  margin: 0;
+  font-size: .84rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 980px) {
+  .kh-modgroups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .kh-modgroups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

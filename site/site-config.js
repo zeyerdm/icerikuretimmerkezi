@@ -3,11 +3,11 @@
  * Videoyu, sloganı ya da düğme adreslerini değiştirmek için yalnızca bu dosyayı düzenleyin.
  */
 window.KH_HERO_MEDIA = {
-  // Uygulamanın gerçek ekranlarından kurgulanmış 18 sn'lik açılış videosu (1080p).
+  // Uygulamanın gerçek ekranlarından kurgulanmış 13 sn'lik açılış videosu (1080p).
   videoMp4: 'assets/hero-video.mp4',
   videoWebm: '',
   poster: 'assets/hero-poster.jpg',
-  slogan: 'Markanın içerik atölyesi.',
+  slogan: 'Bir kez kur, yüzlerce kez üret.',
   // Ziyaretçiye "örnek video" notu göstermek için doldurun (boş = gizli)
   sampleLabel: ''
 };
