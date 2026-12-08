@@ -1908,7 +1908,10 @@ body.editor-mode .radial-fab { display: none; }
 .ob-links { justify-content: flex-start; }
 
 /* 11.6 Hazır seçenek çipleri */
+/* Kutu odaktayken açılır; sayfayı itmeyen açılır kutu: kapanınca alttaki düğmeler kaymaz (yazıp hemen "Kaydet"e basınca tıklama boşa gitmez) */
 .suggest { display: none; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.field > .suggest { margin-top: 0; position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; padding: 8px; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 28px rgba(20, 20, 40, .14); }
+.field:has(> .suggest) { position: relative; }
 .field:focus-within .suggest, .suggest:focus-within { display: flex; }
 .chip.chip-sm { height: 26px; padding: 0 10px; font-size: var(--t-xs); }
 .suggest .chip.is-on { background: var(--brand-soft); color: var(--brand-ink); border-color: transparent; }
@@ -2267,7 +2270,7 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 .ps-topic-row .btn { height: 46px; }
 .ps-set > summary #qp-sum { font-weight: 400; }
 #sh-cats { display: flex; flex-wrap: wrap; gap: 6px; }
-#sh-cats .chip small { opacity: .6; margin-left: 2px; }
+#sh-cats .chip small { font-weight: 500; margin-left: 2px; }
 .post-card[hidden] { display: none; }
 @media (max-width: 900px) { .ps-start { grid-template-columns: 1fr; } }
 .ps-pool { display: flex; align-items: center; gap: 14px; padding: 18px; text-align: left; cursor: pointer; border: 2px solid var(--brand); background: color-mix(in srgb, var(--brand) 8%, var(--surface, #fff)); font: inherit; color: inherit; }

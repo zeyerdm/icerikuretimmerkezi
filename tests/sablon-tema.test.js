@@ -94,6 +94,7 @@ test('Tema arayüzü: kutuya rol verilir (yükseklik otomatik), uzun yazı küç
     const box = await stage.boundingBox();
     const k = box.width / 1080;
     await page.mouse.click(box.x + 200 * k, box.y + 330 * k);
+    await page.locator('details.ed-tplset > summary').click();
     await page.locator('#lp-role').waitFor();
     await page.locator('#lp-role').selectOption('title');
     await page.waitForFunction(() => Number(document.querySelector('#lp-maxh').value) >= 216);
@@ -118,6 +119,7 @@ test('Tema arayüzü: kutuya rol verilir (yükseklik otomatik), uzun yazı küç
 
     await page.goto(`${s.base}/#/m/${b.id}/post`);
     await page.locator('.tpl-card [title*="Dolan alanlar: Ana başlık"]').waitFor();
+    await page.locator('#quick-post .ps-set > summary').click();
     await page.locator('#qp-tpl').selectOption(tpl.id);
     await page.locator('#quick-post [name="slides"]').selectOption('4');
     await page.locator('#quick-post [name="topic"]').fill('Kahve demleme');
@@ -132,7 +134,7 @@ test('Tema arayüzü: kutuya rol verilir (yükseklik otomatik), uzun yazı küç
     assert.equal(made.data.slides[2].layers[0].text, 'Başlık 3');
     // Seçilen tasarım hatırlanır
     await page.goto(`${s.base}/#/m/${b.id}/post`);
-    await page.locator('#qp-tpl').waitFor();
+    await page.locator('#qp-tpl').waitFor({ state: 'attached' });
     assert.equal(await page.locator('#qp-tpl').inputValue(), tpl.id);
     assert.deepEqual(problems, []);
   } finally { await browser.close(); await s.stop(); }
@@ -283,6 +285,7 @@ test('Arayüz: referanslar çoklu seçilir ve birlikte gönderilir; şablonun ad
     await page.locator('#stage').waitFor();
     if (!(await page.locator('[data-add="speech"]').isVisible())) await page.locator('[data-rail="metin"]').click();
     await page.locator('[data-add="speech"]').click();
+    await page.locator('details.ed-tplset > summary').click();
     await page.locator('#lp-role').waitFor();
     assert.equal(await page.locator('#lp-role').inputValue(), 'speech');
     assert.deepEqual(problems, []);

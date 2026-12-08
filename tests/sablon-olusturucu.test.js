@@ -185,6 +185,7 @@ test('Arayüz: şablon oluşturucuda kartlarla seçim, önizleme güncellenir, k
     await page.waitForFunction(() => !document.querySelector('#ps-rule').hidden);
     // Hazır tasarımı şablonlarına ekle
     await page.goto(`${s.base}/#/m/${b.id}/post`);
+    await page.locator('#sh-more').click(); // kütüphanede ilk 8 tasarım görünür; gerisi "Tümünü göster" ile
     await page.locator('[data-shared-tobrand="hazir-koyu-kart"]').click();
     await page.locator('.toast', { hasText: 'şablonlarına eklendi' }).waitFor();
     await page.locator('#qp-tpl option', { hasText: 'Koyu kart' }).waitFor({ state: 'attached' });

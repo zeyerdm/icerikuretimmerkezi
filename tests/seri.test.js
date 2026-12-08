@@ -106,7 +106,8 @@ test('Arayüz: Seri / ızgara adımları, pano düzenleyicisi, böl ve paylaş, 
     await page.locator('[data-wz-snext]').click();
     await page.getByRole('heading', { name: '1×3 seri: şablon seç' }).waitFor();
     // Yalnız bu boyuttaki seri şablonları
-    assert.equal(await page.locator('[data-wz-sshared]').count(), 1);
+    const sizes = await page.locator('[data-wz-sshared]').evaluateAll(els => els.map(e => e.dataset.wzSshared));
+    assert.ok(sizes.includes('hazir-seri-lansman') && !sizes.includes('hazir-seri-tek-hat') && !sizes.includes('hazir-seri-bordo-hukuk'), sizes.join());
     await page.fill('#wz-stitle', 'Lansman serisi');
     await page.locator('[data-wz-sshared="hazir-seri-lansman"]').click();
     await page.waitForURL(/\/post\/(?!yeni$)[A-Za-z0-9-]+$/); // "yeni" (sihirbaz) adresi de bu desene uyar

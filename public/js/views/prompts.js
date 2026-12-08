@@ -532,10 +532,10 @@ async function renderDetail(view, brand, id, models) {
                 <button type="button" class="btn btn-sm" data-rl-srt ${p.srt ? '' : 'disabled'}>${icon('download')}Altyazı indir (.srt)</button>
                 <button type="button" class="btn btn-sm" data-rl-png ${p.plan && p.plan.screenTitle ? '' : 'disabled'}>${icon('download')}Kapak yazısı PNG</button></div>
               <p class="xsmall muted mt-1">Altyazı plandaki konuşma saniyelerinden hazırlanır; CapCut'ta Metin → Altyazı içe aktar ile eklenir. Kapak yazısı Reels ayarlarındaki stille çizilir.</p>
-              ${p.plan ? `<hr class="sep">
-              <div class="field"><label for="pp-caption">Instagram açıklaması</label><textarea class="textarea" id="pp-caption" rows="8" maxlength="2200">${esc(p.plan.caption || '')}</textarea></div>
-              <div class="field mt-2"><label for="pp-tags">Hashtag'ler</label><input class="input" id="pp-tags" maxlength="400" value="${esc((p.plan.hashtags || []).join(' '))}"></div>
-              <div class="row mt-2"><button type="button" class="btn btn-sm" data-rl-cap-save>Kaydet</button><button type="button" class="btn btn-sm btn-ghost" data-rl-cap-copy>Kopyala</button><a class="btn btn-sm btn-ghost" href="#/m/${esc(brand.id)}/linkedin/prompt-${esc(p.id)}">${icon('send')}LinkedIn'e uyarla</a></div>` : ''}
+              <hr class="sep">
+              <div class="field"><div class="row"><label class="grow" for="pp-caption">Instagram açıklaması</label><span class="xsmall muted" id="pp-cap-len">${(p.caption || '').length} karakter</span></div><textarea class="textarea" id="pp-caption" rows="8" maxlength="2200" placeholder="${aiReady ? 'Boş. Aşağıdan yapay zekâya yazdırabilir ya da kendin yazabilirsin.' : 'Açıklamanı yaz.'}">${esc(p.caption || '')}</textarea></div>
+              <div class="field mt-2"><label for="pp-tags">Hashtag'ler</label><input class="input" id="pp-tags" maxlength="400" placeholder="#etiket (5 tane)" value="${esc((p.hashtags || []).join(' '))}"></div>
+              <div class="row mt-2 wrap">${aiReady ? `<button type="button" class="btn btn-sm" data-rl-cap-write title="Senaryodan 1200-1800 karakterlik açıklama ve konuyla ilgili 5 hashtag yazar">${icon('sparkle')}${p.caption ? 'Yeniden yaz' : 'Açıklama ve hashtag yaz'}</button>` : ''}<button type="button" class="btn btn-sm" data-rl-cap-save>Kaydet</button><button type="button" class="btn btn-sm btn-ghost" data-rl-cap-copy>Kopyala</button>${p.plan ? `<a class="btn btn-sm btn-ghost" href="#/m/${esc(brand.id)}/linkedin/prompt-${esc(p.id)}">${icon('send')}LinkedIn'e uyarla</a>` : ''}</div>
               ${p.plan ? `<hr class="sep">
               <div class="field-label">İlk kare görselleri (karakter ve mekân sabit)</div>
               ${p.plan.scenes.some(x => x.firstFrame) ? `<p class="xsmall muted mb-2">Her sahnenin ilk karesi için görsel prompt'u: stil, karakterin sabit görünüşü ve mekân her sahnede birebir aynı. Görseli üretip Flow'da "görselden video" ile sahneyi başlat.</p>
@@ -636,6 +636,7 @@ async function renderDetail(view, brand, id, models) {
   };
   const trackSel = e => { if (!e.target.matches || !e.target.matches('#pp-text')) return; const ta = e.target; lastSel = ta.selectionEnd > ta.selectionStart ? ta.value.slice(ta.selectionStart, ta.selectionEnd).trim() : ''; showMode(); };
   view.onmouseup = trackSel;
+  view.oninput = e => { if (e.target.id === 'pp-caption') { const o = view.querySelector('#pp-cap-len'); if (o) o.textContent = `${e.target.value.length} karakter`; } };
   view.onkeyup = trackSel;
 
   // 7.10: araç ya da oran değişince kaydedilir, çıktı yeniden hazırlanır
@@ -669,6 +670,12 @@ async function renderDetail(view, brand, id, models) {
     if (t.closest('[data-rl-cap-copy]')) return copy([val('#pp-caption'), val('#pp-tags')].filter(Boolean).join('\n\n'), 'Açıklama kopyalandı.');
     const cs = t.closest('[data-rl-cap-save]');
     if (cs) { try { p = (await busy(cs, () => api.savePrompt(brand.id, p.id, { caption: val('#pp-caption'), hashtags: val('#pp-tags') }))).prompt; toast('Açıklama kaydedildi.', 'success'); } catch (err) { toast(err.message, 'error'); } return; }
+    const cw = t.closest('[data-rl-cap-write]');
+    if (cw) {
+      if ((val('#pp-caption') !== (p.caption || '')) && !confirm('Kaydedilmemiş açıklaman yenisiyle değişecek. Devam edilsin mi?')) return;
+      try { const res = await busyTimer(cw, () => api.promptCaption(brand.id, p.id), 'Yazıyor'); p = res.prompt; draw(); toast([aiNote(p.ai), ...(p.notes || [])].filter(Boolean).join(' '), 'success', 5000); } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
     const sch = t.closest('[data-rl-schedule]');
     if (sch) {
       const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(12, 0, 0, 0);

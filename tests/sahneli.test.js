@@ -87,3 +87,36 @@ test('Araya sahne: verilen bilgiyle yalnız yeni sahne yazılır, diğerleri ayn
     assert.equal((await s.request('POST', `${url}/${one.id}/improve`, { action: 'talimat' })).status, 400);
   } finally { await s.stop(); }
 });
+
+test('Reels açıklaması: planı olmayan Reels prompt\'unda da açıklama yazılır, elle düzenlenir ve takvime taşınır', async () => {
+  const provider = fakeProvider([p => {
+    if (p.startsWith('PROMPT STUDIO · SAHNELİ')) return { title: 'Latte', scenes: [sc(1, 'bir'), sc(2, 'iki')] };
+    if (p.startsWith('REELS İNSTAGRAM AÇIKLAMASI')) return { caption: 'Sabah kahvesi neden önemli?\n\n' + 'Ayrıntı. '.repeat(150), hashtags: ['#kahve', '#reels', 'latte', '#barista', '#kahve', '#sabah'] };
+    return { title: 'x', prompt: 'x' };
+  }]);
+  const s = await startServer({ aiProvider: provider });
+  try {
+    const b = (await s.request('POST', '/api/brands', { name: 'Kafe Nokta' })).data.brand;
+    const url = `/api/brands/${b.id}/prompts`;
+    const p = (await s.request('POST', url, { kind: 'reels', brief: 'Barista latte yapıyor', scenes: 2 })).data.prompt;
+    assert.equal(p.plan, null);
+    assert.equal(p.caption, '');
+    assert.deepEqual(p.hashtags, []);
+    const w = await s.request('POST', `${url}/${p.id}/caption`, {});
+    assert.equal(w.status, 200, JSON.stringify(w.data));
+    const ask = provider.calls.at(-1).prompt;
+    assert.ok(ask.includes('barista kafede bir') && ask.includes('1200-1800'), 'senaryo ve uzunluk kuralı istemde');
+    assert.ok(w.data.prompt.caption.startsWith('Sabah kahvesi'));
+    assert.deepEqual(w.data.prompt.hashtags, ['#kahve', '#latte', '#barista', '#sabah', '#KafeNokta'], 'genel etiket atılır, tekrar silinir, marka etiketiyle 5e tamamlanır');
+    // Elle düzenleme planı olmayan prompt'ta da kalır
+    const e = (await s.request('PUT', `${url}/${p.id}`, { caption: 'Elle yazdım', hashtags: '#bir iki' })).data.prompt;
+    assert.equal(e.caption, 'Elle yazdım');
+    assert.deepEqual(e.hashtags, ['#bir', '#iki']);
+    assert.equal((await s.request('GET', `${url}/${p.id}`)).data.prompt.caption, 'Elle yazdım');
+    const c = (await s.request('POST', `${url}/${p.id}/schedule`, {})).data.content;
+    assert.equal(c.caption, 'Elle yazdım');
+    // Reels dışı türde açıklama yazılmaz
+    const v = (await s.request('POST', url, { kind: 'video', brief: 'Latte', scenes: 2 })).data.prompt;
+    assert.equal((await s.request('POST', `${url}/${v.id}/caption`, {})).status, 400);
+  } finally { await s.stop(); }
+});
