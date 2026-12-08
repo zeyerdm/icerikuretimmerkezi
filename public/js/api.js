@@ -36,7 +36,7 @@ async function request(method, url, body, headers = {}) {
   if (!res.ok) {
     const e = (data && data.error) || {};
     // Telefondan erişimde oturum düştüyse giriş sayfasına
-    if (res.status === 401 && e.code === 'LOGIN_REQUIRED') location.href = '/giris';
+    if (res.status === 401 && e.code === 'LOGIN_REQUIRED') location.href = e.login || '/giris';
     // Ücretli işlem onayı: tahmini tutar sınırı aşıyor; kullanıcı onaylarsa aynı istek onayla tekrar gönderilir
     if (e.code === 'COST_CONFIRM') return confirmCost(e.message, () => request(method, url + (body instanceof Blob ? (url.includes('?') ? '&' : '?') + 'confirmCost=1' : ''), body instanceof Blob ? body : Object.assign({}, body || {}, { confirmCost: true }), headers));
     throw new ApiError(res.status, e.code || 'ERROR', e.message || 'İstek başarısız oldu.');
