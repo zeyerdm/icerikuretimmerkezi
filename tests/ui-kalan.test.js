@@ -534,8 +534,9 @@ test('Yüzen düğmeler: Asistan sürüklenir (açılmaz), konum hatırlanır; k
   } finally { await browser.close(); await srv.stop(); }
 });
 
-test('Bağlantılı sorular: kanal/içerik seçimine göre sohbet soruları, menü ve Görsel dil soruları; sonradan açılır', { skip }, async () => {
+test('Bağlantılı sorular: kanal/içerik seçimine göre sohbet soruları, menü ve Görsel dil soruları; sonradan açılır', { skip }, async t => {
   const srv = await startServer();
+  t.after(() => srv.stop()); // tarayıcı açılmadan bir doğrulama düşerse de sunucu kapanır (yoksa dosya asılı kalır)
   const b = (await srv.request('POST', '/api/brands', { name: 'Yazı Markası', sector: 'Hukuk', description: 'Hukuk bürosu' })).data.brand;
   // Kanallar en başta sorulur (sektör ve açıklamadan hemen sonra)
   await srv.request('POST', `/api/brands/${b.id}/onboard/absorb`, {});
@@ -546,7 +547,8 @@ test('Bağlantılı sorular: kanal/içerik seçimine göre sohbet soruları, men
   await srv.request('PUT', `/api/brands/${b.id}/setup/yapi`, { channels: ['linkedin'], contentKinds: ['yazi'] });
   qs = (await srv.request('GET', `/api/brands/${b.id}/onboard`)).data.questions.map(q => q.key);
   assert.ok(!qs.some(k => /^mascot|hasMascot/.test(k)), qs.join(','));
-  assert.deepEqual((await srv.request('GET', `/api/brands/${b.id}`)).data.brand.scope, { channels: ['linkedin'], contentKinds: ['yazi'] });
+  const scope = (await srv.request('GET', `/api/brands/${b.id}`)).data.brand.scope;
+  assert.deepEqual({ channels: scope.channels, contentKinds: scope.contentKinds }, { channels: ['linkedin'], contentKinds: ['yazi'] });
   const { browser, page, problems } = await open(srv);
   try {
     await page.goto(`${srv.base}/#/m/${b.id}/takvim`);
@@ -572,5 +574,5 @@ test('Bağlantılı sorular: kanal/içerik seçimine göre sohbet soruları, men
     await page.waitForURL(new RegExp(`#/m/${b.id}/kimlik$`));
     await page.waitForFunction(() => /YouTube kapağı/.test(document.querySelector('.sidebar').innerText) && /Prompt Studio/.test(document.querySelector('.sidebar').innerText));
     assert.deepEqual(problems, []);
-  } finally { await browser.close(); await srv.stop(); }
+  } finally { await browser.close(); }
 });

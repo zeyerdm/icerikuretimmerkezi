@@ -374,7 +374,7 @@ test('Google Drive: ayarlardan bağlan, markaya klasör linki ekle, test et, kü
     const script = await page.locator('#drive-script').textContent();
     key = script.match(/const ANAHTAR = '([0-9a-f]+)'/)[1];
     await page.getByLabel('Web uygulaması adresi').fill(SCRIPT_URL);
-    await page.getByRole('button', { name: 'Bağlan', exact: true }).click();
+    await page.locator('#drive-form').getByRole('button', { name: 'Bağlan', exact: true }).click();
     await page.getByText('Google Drive bağlandı.').waitFor();
     assert.match(await page.locator('#drive-card').textContent(), /Bağlı/);
 
