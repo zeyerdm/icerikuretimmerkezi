@@ -35,17 +35,18 @@
 <body>
   <header class="site-header" id="top">
     <div class="container header-inner">
-      <a href="#top" class="brand" aria-label="Zanvas">
+      <a href="index.html" class="brand" aria-label="Zanvas">
         <img class="brand-logo kh-logo" src="assets/icon.svg" alt="" width="26" height="26" />
         <span class="brand-word">ZANVAS</span>
       </a>
 
       <nav class="nav" aria-label="Ana menü">
-        <a href="#kaynaklar">Nasıl Çalışır</a>
-        <a href="#tum-moduller">Modüller</a>
-        <a href="#guvenlik">Anahtarınız Sizde</a>
-        <a href="#fiyatlar">Paketler</a>
-        <a href="#sss">SSS</a>
+        <a href="index.html#kaynaklar">Nasıl Çalışır</a>
+        <a href="moduller/index.html">Modüller</a>
+        <a href="index.html#guvenlik">Anahtarınız Sizde</a>
+        <a href="index.html#fiyatlar">Paketler</a>
+        <a href="index.html#sss">SSS</a>
+        <a href="iletisim/index.html">İletişim</a>
       </nav>
 
       <div class="header-actions">
@@ -59,11 +60,12 @@
 
     <div class="mobile-menu" id="mobileMenu" hidden>
       <nav>
-        <a href="#kaynaklar">Nasıl Çalışır</a>
-        <a href="#tum-moduller">Modüller</a>
-        <a href="#guvenlik">Anahtarınız Sizde</a>
-        <a href="#fiyatlar">Paketler</a>
-        <a href="#sss">SSS</a>
+        <a href="index.html#kaynaklar">Nasıl Çalışır</a>
+        <a href="moduller/index.html">Modüller</a>
+        <a href="index.html#guvenlik">Anahtarınız Sizde</a>
+        <a href="index.html#fiyatlar">Paketler</a>
+        <a href="index.html#sss">SSS</a>
+        <a href="iletisim/index.html">İletişim</a>
       </nav>
       <div class="mobile-cta">
         <a href="#beta" class="btn btn-ghost btn-block" data-app-link="giris">Giriş Yap</a>
@@ -182,10 +184,10 @@
           </div>
 
           <div class="flow-col flow-out">
-            <a class="flow-card flow-mod" data-flow="out" href="#tum-moduller"><b>Şablondan post</b>
+            <a class="flow-card flow-mod" data-flow="out" href="#moduller" data-goto-mod="sablon"><b>Şablondan post</b>
               <p>Tek post, carousel, seri ve ızgara</p>
             </a>
-            <a class="flow-card flow-mod" data-flow="out" href="#tum-moduller"><b>LinkedIn yazısı</b>
+            <a class="flow-card flow-mod" data-flow="out" href="#moduller" data-goto-mod="kaynak"><b>LinkedIn yazısı</b>
               <p>Linkinizden üç farklı açıyla</p>
             </a>
             <a class="flow-card flow-mod" data-flow="out" href="#tum-moduller"><b>Reels senaryosu</b>
@@ -309,12 +311,197 @@
       </div>
     </section>
 
+    <!-- 6. MODÜLLER — Lexonomi düzeni: solda anlatım, sağda canlı örnek (canvas) -->
+    <section class="section" id="moduller">
+      <div class="container">
+        <header class="sec-head reveal">
+          <p class="eyebrow">Öne Çıkanlar</p>
+          <h2>Tasarımınız sizde kalır, <span class="tone">işiniz kolaylaşır.</span></h2>
+          <div class="mod-tabs" role="tablist" aria-label="Öne çıkan modüller">
+            <button type="button" role="tab" aria-selected="true" class="is-on" data-mod="sablon">Referanstan şablon</button>
+            <button type="button" role="tab" aria-selected="false" data-mod="kaynak">Kaynaktan içerik</button>
+            <button type="button" role="tab" aria-selected="false" data-mod="fikir">Fikir havuzu</button>
+            <button type="button" role="tab" aria-selected="false" data-mod="duzelt">Noktasal düzeltme</button>
+          </div>
+        </header>
+        <!-- MODÜL: REFERANSTAN ŞABLON -->
+        <div class="mod-view" data-mod-pane="sablon">
+          <div class="mod-copy">
+            <h3>Referanstan şablon</h3>
+            <p class="mod-lead">Yapay zekâya ya da bir grafik tasarımcıya yaptırdığınız afişi yükleyin. Renk, yazı ve yerleşim
+              okunur; düzenlenebilir bir şablona çevrilir. Aynı tasarımı her yeni içerikte yeniden kullanırsınız.</p>
+            <ul class="clean-list">
+              <li>Referanstaki metin kopyalanmaz, yer tutucu yazı konur</li>
+              <li>Görsel alanlarına markanızın logosu, maskotu ya da görseli yerleşir</li>
+              <li>Şablon ortak kütüphaneye girer, bütün markalarınızda kullanılır</li>
+              <li>Elinizde tasarım yoksa 30'dan fazla hazır şablon</li>
+            </ul>
+          </div>
+          <div class="mod-canvas">
+            <div class="canvas-bar">
+              <div class="mini-seg" role="tablist" aria-label="Şablon adımları">
+                <button type="button" class="is-on" data-zseg="ref">Referans</button>
+                <button type="button" data-zseg="tpl">Şablon</button>
+                <button type="button" data-zseg="use">3 içerik</button>
+              </div>
+              <span class="zv-muted">Bahar kampanyası afişi</span>
+            </div>
+            <div class="canvas-body">
+              <div data-zpane="ref">
+                <p class="canvas-meta">Yüklenen referans · PNG · 1080×1350</p>
+                <div class="zv-row">
+                  <div class="zv-poster"><small>BAHAR İNDİRİMİ</small><b>Tüm menüde %20</b><i>15 Mayıs · tüm şubeler</i><span class="zv-dot"></span></div>
+                  <ul class="zv-spec">
+                    <li><b>Renkler</b><span class="zv-sw" style="--c:#1e1b4b"></span><span class="zv-sw" style="--c:#f59e0b"></span><span class="zv-sw" style="--c:#fef3c7"></span></li>
+                    <li><b>Yazı</b>Kalın başlık · ince gövde</li>
+                    <li><b>Yerleşim</b>Üstte etiket, ortada başlık, altta detay</li>
+                    <li><b>Görsel alanı</b>Sağ alt köşe</li>
+                  </ul>
+                </div>
+              </div>
+              <div data-zpane="tpl" hidden>
+                <p class="canvas-meta">Düzenlenebilir şablon · 5 katman · markanızın renkleriyle</p>
+                <ol class="zv-layers">
+                  <li><span>Etiket</span><em>Yer tutucu metin</em></li>
+                  <li><span>Başlık</span><em>Marka başlık fontu</em></li>
+                  <li><span>Detay</span><em>Tarih, yer, saat</em></li>
+                  <li><span>Görsel alanı</span><em>Logo ya da maskot</em></li>
+                  <li><span>Zemin</span><em>Ana renk</em></li>
+                </ol>
+              </div>
+              <div data-zpane="use" hidden>
+                <p class="canvas-meta">Aynı şablon, üç farklı içerik</p>
+                <div class="zv-row zv-row-3">
+                  <div class="zv-poster zv-sm"><small>YENİ ÜRÜN</small><b>Soğuk demleme geldi</b><i>Bu hafta tüm şubelerde</i><span class="zv-dot"></span></div>
+                  <div class="zv-poster zv-sm"><small>ETKİNLİK</small><b>Cuma akustik gecesi</b><i>20:00 · Kadıköy</i><span class="zv-dot"></span></div>
+                  <div class="zv-poster zv-sm"><small>DUYURU</small><b>Bayramda açığız</b><i>09:00 - 23:00</i><span class="zv-dot"></span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODÜL: KAYNAKTAN İÇERİK -->
+        <div class="mod-view" data-mod-pane="kaynak" hidden>
+          <div class="mod-copy">
+            <h3>Kaynaktan içerik</h3>
+            <p class="mod-lead">Kendi blog yazınızın linkini verin; yazı okunur, üç farklı açı önerilir, seçtiğiniz açıdan LinkedIn
+              paylaşımı ya da post yazılır. Yapay zekâ kullanılır ama neyi okuyacağını siz seçersiniz.</p>
+            <ul class="clean-list">
+              <li>Link, PDF, TXT ya da düz metin</li>
+              <li>Sizin dilinizi ve somut verilerinizi korur</li>
+              <li>Takip ettiğiniz blog ve RSS kaynaklarını İçerik İstihbaratı tarar</li>
+              <li>Aynı kaynaktan tekrar yazmaya karşı kontrol</li>
+            </ul>
+          </div>
+          <div class="mod-canvas">
+            <div class="canvas-bar">
+              <div class="mini-seg" role="tablist" aria-label="Kaynak adımları">
+                <button type="button" class="is-on" data-zseg="src">Kaynak</button>
+                <button type="button" data-zseg="ang">3 açı</button>
+                <button type="button" data-zseg="out">Yazı</button>
+              </div>
+              <button type="button" class="copy-btn" data-copy="Kampüste en uzun kuyruk kütüphanede değil, bizim tezgâhta.">Kopyala</button>
+            </div>
+            <div class="query-line"><span>Kaynak</span><b>blog.ornekkahve.com/final-haftasi-kahve-rehberi</b></div>
+            <div class="canvas-body">
+              <div data-zpane="src">
+                <p class="canvas-meta">Okunan yazı · 1.240 kelime · 4 bölüm</p>
+                <p>Final haftasında öğrenciler günde ortalama üç fincan içiyor; <mark>ilk fincandan önce bir bardak su</mark> içenler
+                  öğleden sonra daha az yorgunluk bildiriyor…</p>
+              </div>
+              <div data-zpane="ang" hidden>
+                <ul class="zv-list">
+                  <li><b>Veri açısı</b>Günde üç fincan: sınır nerede?</li>
+                  <li class="is-on"><b>Hikâye açısı</b>Kampüsün en uzun kuyruğu bizim tezgâhta</li>
+                  <li><b>İpucu açısı</b>İlk fincandan önce bir bardak su</li>
+                </ul>
+              </div>
+              <div data-zpane="out" hidden>
+                <p class="canvas-meta">LinkedIn paylaşımı · 1.180 karakter</p>
+                <p>Kampüste en uzun kuyruk kütüphanede değil, bizim tezgâhta. Final haftasında öğrencilerin günde ortalama üç
+                  fincan içtiğini kendi blogumuzda yazmıştık; asıl fark ise ilk fincandan önce içilen bir bardak suda…</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODÜL: FİKİR HAVUZU -->
+        <div class="mod-view" data-mod-pane="fikir" hidden>
+          <div class="mod-copy">
+            <h3>Fikir havuzu</h3>
+            <p class="mod-lead">Fikir bulmak zorunda değilsiniz. Bağladığınız web sitesi, blog ve RSS kaynakları, özel günler ve
+              hedefleriniz havuzu doldurur; her stüdyo kendi türünden fikri çeker.</p>
+            <ul class="clean-list">
+              <li>Türüne göre ayrılan fikirler: post, carousel, Reels, LinkedIn</li>
+              <li>Kullanılan fikir işaretlenir, tekrar seçilmez</li>
+              <li>Hedeflere ve içerik sütunlarına göre denge</li>
+            </ul>
+          </div>
+          <div class="mod-canvas">
+            <div class="canvas-bar">
+              <div class="mini-seg" role="tablist" aria-label="Fikir türü">
+                <button type="button" class="is-on" data-zseg="all">Hepsi</button>
+                <button type="button" data-zseg="used">Kullanılan</button>
+              </div>
+              <span class="zv-muted">Kahve Durağı · 12 fikir</span>
+            </div>
+            <div class="canvas-body">
+              <ul class="zv-list" data-zpane="all">
+                <li><b>Carousel</b>Sınav haftasında kahve nasıl içilir? <span class="zv-tag">Blog kaynağı</span></li>
+                <li><b>Reels</b>Final haftası kahve kuyruğu <span class="zv-tag">Hedef: etkileşim</span></li>
+                <li><b>Post</b>Dünya Türk Kahvesi Günü <span class="zv-tag">Özel gün</span></li>
+                <li><b>LinkedIn</b>Kampüs kafesi işletmenin 3 dersi <span class="zv-tag">Web sitesi</span></li>
+              </ul>
+              <ul class="zv-list" data-zpane="used" hidden>
+                <li class="is-done"><b>Post</b>Soğuk demleme geldi <span class="zv-tag">Kullanıldı · 2 Ara</span></li>
+                <li class="is-done"><b>Reels</b>Barista ipucu: evde süt köpüğü <span class="zv-tag">Kullanıldı · 5 Ara</span></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODÜL: NOKTASAL DÜZELTME -->
+        <div class="mod-view" data-mod-pane="duzelt" hidden>
+          <div class="mod-copy">
+            <h3>Noktasal düzeltme</h3>
+            <p class="mod-lead">Yapay zekâya "düzelt" deyip her şeyi baştan yazdırmazsınız. "Şurayı şununla değiştir" dersiniz;
+              yalnız o yer değişir, beğendiğiniz kısım korunur.</p>
+            <ul class="clean-list">
+              <li>"Ne değişsin?" kutusunda tek cümlelik istek</li>
+              <li>Metni seçin: yalnız seçili kısım değişir</li>
+              <li>Sürümler arasında geri / ileri</li>
+              <li>Elle düzenleme her zaman açık</li>
+            </ul>
+          </div>
+          <div class="mod-canvas">
+            <div class="canvas-bar">
+              <span>Sürüm 3 / 3</span>
+              <div class="canvas-tools">
+                <button type="button" class="copy-btn" data-toast-msg="Sürüm 2'ye dönüldü.">‹ Geri</button>
+                <button type="button" class="copy-btn" data-toast-msg="Son sürümdesiniz.">İleri ›</button>
+              </div>
+            </div>
+            <div class="query-line"><span>Ne değişsin?</span><b>"En uygun fiyat" yerine "öğrenciye özel fiyat" yaz</b></div>
+            <div class="canvas-body">
+              <p>Final haftası boyunca kampüs şubemizde <del>en uygun fiyat</del> <mark>öğrenciye özel fiyat</mark> ile
+                sınırsız sıcak su ve ikinci fincanda indirim.</p>
+              <p class="canvas-meta">Yalnız seçili ifade değişti · başlık, görsel ve hashtag'ler aynı kaldı</p>
+            </div>
+          </div>
+        </div>
+
+        <p class="kh-video-note"><a class="link-arrow" href="moduller/index.html">Bütün modülleri ayrıntılı görün →</a></p>
+      </div>
+    </section>
+
     <!-- 7. BÜTÜN MODÜLLER — uygulamanın menüsündeki çalışan bölümler -->
     <section class="section section-soft" id="tum-moduller" aria-label="Bütün modüller">
       <div class="container">
         <header class="sec-head reveal">
           <p class="eyebrow">Bütün Modüller</p>
           <h2>Bir sosyal medya yöneticisinin <span class="tone">bütün masası.</span></h2>
+          <a href="moduller/index.html" class="link-arrow">Ayrıntılı modül sayfası →</a>
         </header>
 
         <div class="kh-modgroups reveal">
@@ -382,7 +569,12 @@
           </div>
         </div>
       </div>
+
+      <div class="backbone-horizon" aria-hidden="true">
+        <svg id="backboneSvg" viewBox="0 0 1200 280" fill="none" preserveAspectRatio="xMidYMax slice"></svg>
+      </div>
     </section>
+
     <section class="section section-soft" id="guvenlik">
       <div class="container">
         <header class="sec-head reveal">
@@ -532,11 +724,13 @@
   <footer class="site-footer" id="iletisim">
     <div class="container footer-grid">
       <div>
-        <a href="#top" class="brand"><span class="brand-word">ZANVAS</span></a>
-        <p class="muted">Markanın içerik atölyesi</p>
+        <a href="index.html" class="brand"><span class="brand-word">ZANVAS</span></a>
+        <p class="muted">Bir kez kur, yüzlerce kez üret.</p>
         <p class="muted">© <span id="year"></span> Zanvas</p>
       </div>
       <address class="footer-contact">
+        <p><a href="moduller/index.html">Modüller</a> · <a href="index.html#fiyatlar">Paketler</a> · <a href="iletisim/index.html">İletişim</a></p>
+        <p>E-posta: <a href="mailto:erdemzeynep1628@gmail.com">erdemzeynep1628@gmail.com</a></p>
         <div class="footer-social">
           <a href="#" target="_blank" rel="noopener noreferrer" data-social="instagram">Instagram</a>
           <a href="#" target="_blank" rel="noopener noreferrer" data-social="linkedin">LinkedIn</a>

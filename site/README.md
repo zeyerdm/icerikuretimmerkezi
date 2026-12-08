@@ -20,3 +20,9 @@ npx serve site
 ## Yayınlama
 
 Herhangi bir statik barındırmaya (GitHub Pages, Netlify, Cloudflare Pages) `site/` klasörünü olduğu gibi yükleyin. Uygulama adresi belli olunca `site-config.js` içindeki `KH_LINKS` alanını doldurun; boşken "Giriş Yap" gizlenir, "Betaya katıl" sayfadaki Beta bölümüne gider.
+
+## Sayfalar
+
+- `index.html`: ana sayfa
+- `moduller/index.html`: modüllerin ayrıntılı sayfası (üst menüdeki "Modüller")
+- `iletisim/index.html`: iletişim sayfası (e-posta ve konu başlıklı e-posta bağlantıları)

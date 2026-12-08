@@ -112,3 +112,237 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Modül örnekleri (canvas içi küçük arayüz parçaları) */
+.zv-muted {
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.zv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 1.1rem;
+  align-items: start;
+}
+
+.zv-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.zv-poster {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  border-radius: 12px;
+  padding: 1rem;
+  background: #1e1b4b;
+  color: #fef3c7;
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  overflow: hidden;
+}
+
+.zv-poster small {
+  font-size: .62rem;
+  letter-spacing: .14em;
+  color: #f59e0b;
+  font-weight: 600;
+}
+
+.zv-poster b {
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.zv-poster i {
+  font-style: normal;
+  font-size: .72rem;
+  opacity: .8;
+  margin-top: auto;
+}
+
+.zv-poster .zv-dot {
+  position: absolute;
+  right: -18%;
+  bottom: -14%;
+  width: 62%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #f59e0b;
+  opacity: .9;
+}
+
+.zv-poster.zv-sm {
+  padding: .7rem;
+}
+
+.zv-poster.zv-sm b {
+  font-size: .86rem;
+}
+
+.zv-poster.zv-sm i {
+  font-size: .6rem;
+}
+
+.zv-spec,
+.zv-layers,
+.zv-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .5rem;
+  font-size: .86rem;
+}
+
+.zv-spec li,
+.zv-list li,
+.zv-layers li {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: .55rem .75rem;
+  background: var(--bg);
+}
+
+.zv-spec b,
+.zv-list b {
+  display: block;
+  font-size: .72rem;
+  color: var(--teal);
+  font-weight: 600;
+  margin-bottom: .15rem;
+}
+
+.zv-sw {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  margin-right: .3rem;
+  background: var(--c);
+  border: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.zv-layers {
+  counter-reset: zl;
+}
+
+.zv-layers li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.zv-layers li span::before {
+  counter-increment: zl;
+  content: counter(zl) " · ";
+  color: var(--muted);
+}
+
+.zv-layers em {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.zv-list li.is-on {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--teal) 18%, transparent);
+}
+
+.zv-list li.is-done {
+  opacity: .65;
+}
+
+.zv-tag {
+  display: inline-block;
+  margin-left: .35rem;
+  font-size: .68rem;
+  padding: .1rem .45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--teal) 12%, transparent);
+  color: var(--teal);
+}
+
+.zv-tags {
+  color: var(--teal);
+  font-size: .84rem;
+}
+
+.canvas-body del {
+  color: var(--muted);
+}
+
+.zv-week {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .45rem;
+  margin-bottom: .8rem;
+}
+
+.zv-week div {
+  min-height: 92px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: .45rem;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: .3rem;
+}
+
+.zv-week small {
+  font-size: .68rem;
+  color: var(--muted);
+}
+
+.zv-week i {
+  font-style: normal;
+  font-size: .68rem;
+  padding: .2rem .35rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--teal) 14%, transparent);
+  color: var(--ink);
+}
+
+.zv-week .is-today {
+  border-color: var(--teal);
+}
+
+@media (max-width: 600px) {
+  .zv-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .zv-row-3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .zv-week {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* İletişim: kişi kartı */
+.zv-person {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.zv-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #2dd4bf, #8b5cf6);
+  color: #fff;
+  font-weight: 600;
+  font-size: 1.2rem;
+  flex: none;
+}
+
+/* İletişim: konu kartları hero çizgisine yapışmasın */
+.contact-topics-sec { padding-top: clamp(1.5rem, 3vw, 2.5rem); }
