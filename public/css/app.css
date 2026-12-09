@@ -139,6 +139,9 @@ code { background: var(--surface-2); padding: 1px 6px; border-radius: 6px; font-
 .side-last-link span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-last-link svg { width: var(--icon-sm); height: var(--icon-sm); }
 .app-version { font-size: var(--t-xs); opacity: .75; text-align: center; }
+.side-logout { margin: 0; }
+.side-logout button { display: flex; align-items: center; justify-content: center; width: 100%; height: var(--h-control-sm); padding: 0 var(--s-3); border-radius: var(--r-sm); background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .22); color: inherit; font: inherit; font-weight: 700; font-size: var(--t-sm); cursor: pointer; transition: background .15s; }
+.side-logout button:hover { background: rgba(255, 255, 255, .24); }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar { display: flex; align-items: center; gap: var(--s-3); min-height: 72px; padding: var(--s-4) var(--gutter) 0; max-width: calc(var(--content-max) + 2 * var(--gutter)); width: 100%; margin: 0 auto; }
