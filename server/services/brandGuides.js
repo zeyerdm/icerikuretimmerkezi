@@ -10,6 +10,7 @@ export const GUIDE_SECTIONS = {
   todos: true,
   notes: true,
   videos: true,
+  posts: true,
   worklists: true,
   identity: false,
   social: false,
@@ -23,8 +24,29 @@ const VIDEO_SIGNATURES = [
   { mime: 'video/webm', ext: 'webm', test: b => b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 }
 ];
 
+const IMAGE_SIGNATURES = [
+  { mime: 'image/png', ext: 'png', test: b => b.length >= 8 && b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG' },
+  { mime: 'image/jpeg', ext: 'jpg', test: b => b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+  { mime: 'image/webp', ext: 'webp', test: b => b.length >= 12 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' }
+];
+
 function detectVideo(buffer) {
   return VIDEO_SIGNATURES.find(s => s.test(buffer)) || null;
+}
+
+// Videolar ve haftanın postları aynı "videos" sütununda (JSON) tutulur; kind: 'video' | 'post'.
+// Her kayıt toplantıda alınan geri bildirimleri (feedback) ve kararı (decision) taşır.
+export const MEDIA_DECISIONS = ['', 'onay', 'duzelt', 'paylasma'];
+const kindOf = v => (v && v.kind === 'post' ? 'post' : 'video');
+
+function cleanFeedback(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map(f => {
+    if (!f || typeof f !== 'object') return null;
+    const t = text(typeof f.text === 'string' ? f.text.slice(0, 600) : '', { max: 600 });
+    if (!t) return null;
+    return { id: text(f.id, { max: 60 }) || newId(), text: t, who: text(typeof f.who === 'string' ? f.who.slice(0, 60) : '', { max: 60 }), createdAt: text(f.createdAt, { max: 40 }) || now() };
+  }).filter(Boolean).slice(0, 60);
 }
 
 const parseJson = (raw, fallback) => {
@@ -53,36 +75,48 @@ function cleanItems(list, kind) {
       // İş listesinden aktarılan maddenin kaynağı (tamamlanınca listedeki madde de güncellenir)
       const ref = text(item.ref, { max: 60 });
       if (ref) out.ref = ref;
+      // Önceki haftadan aktarılan madde işaretli kalır (toplantıda tek tıkla temizlenebilsin)
+      if (item.carried === true) out.carried = true;
       return out;
     })
     .filter(Boolean)
     .slice(0, 100);
 }
 
-function cleanVideosMeta(list) {
-  if (!Array.isArray(list)) return [];
-  return list
-    .map(v => {
-      if (!v || typeof v !== 'object' || !v.id || !v.file) return null;
-      return {
-        id: String(v.id),
-        title: text(v.title, { max: 140 }) || 'Video',
-        file: path.basename(String(v.file)),
-        mime: String(v.mime || 'video/mp4'),
-        size: Number(v.size) || 0,
-        note: text(v.note, { max: 500 }),
-        createdAt: String(v.createdAt || now())
-      };
-    })
-    .filter(Boolean);
+// Güncellemede istemci yalnız başlık, not, karar ve geri bildirimleri değiştirebilir; dosya bilgisi sunucudakinden gelir.
+// Yeni kayıt olarak yalnız Post stüdyosundaki bir tasarım (postId) eklenebilir; dosyalı kayıtlar yükleme ucundan gelir.
+function mergeMedia(current, incoming, kind) {
+  if (!Array.isArray(incoming)) throw badRequest('Liste bekleniyordu.');
+  const byId = new Map(current.filter(v => kindOf(v) === kind).map(v => [v.id, v]));
+  const out = [];
+  for (const raw of incoming.slice(0, 60)) {
+    if (!raw || typeof raw !== 'object') continue;
+    const cur = byId.get(String(raw.id || ''));
+    const base = cur || (kind === 'post' && typeof raw.postId === 'string' && raw.postId ? { id: newId(), kind: 'post', postId: text(raw.postId, { max: 60 }), createdAt: now() } : null);
+    if (!base) continue;
+    if (out.some(x => x.id === base.id)) continue;
+    out.push({
+      ...base,
+      title: raw.title !== undefined ? (text(String(raw.title).slice(0, 140), { max: 140 }) || base.title || 'Adsız') : (base.title || 'Adsız'),
+      note: raw.note !== undefined ? text(String(raw.note).slice(0, 500), { max: 500 }) : (base.note || ''),
+      decision: raw.decision !== undefined ? oneOf(String(raw.decision), MEDIA_DECISIONS, 'Karar') : (base.decision || ''),
+      feedback: raw.feedback !== undefined ? cleanFeedback(raw.feedback) : (base.feedback || [])
+    });
+  }
+  return out;
 }
 
 function toGuide(r) {
   if (!r) return null;
-  const videos = parseJson(r.videos, []).map(v => ({
+  const media = parseJson(r.videos, []).map(v => ({
     ...v,
-    url: `/api/brands/${r.brand_id}/guides/${r.id}/videos/${v.id}/file`
+    kind: kindOf(v),
+    decision: v.decision || '',
+    feedback: Array.isArray(v.feedback) ? v.feedback : [],
+    ...(v.file ? { url: `/api/brands/${r.brand_id}/guides/${r.id}/videos/${v.id}/file` } : {})
   }));
+  const videos = media.filter(v => v.kind === 'video');
+  const posts = media.filter(v => v.kind === 'post');
   return {
     id: r.id,
     brandId: r.brand_id,
@@ -96,6 +130,7 @@ function toGuide(r) {
     notes: r.notes || '',
     doneSummary: r.done_summary || '',
     videos,
+    posts,
     status: r.status || 'aktif',
     createdAt: r.created_at,
     updatedAt: r.updated_at
@@ -133,11 +168,11 @@ export function createBrandGuideService({ db, uploadsDir }) {
     if (body.carryOverFromId) {
       const prev = row(brandId, String(body.carryOverFromId));
       if (prev) {
-        const prevAgenda = parseJson(prev.agenda, []).filter(x => !x.done).map(x => ({ ...x, id: newId() }));
-        const prevTodos = parseJson(prev.todos, []).filter(x => !x.done).map(x => ({ ...x, id: newId() }));
+        const prevAgenda = parseJson(prev.agenda, []).filter(x => !x.done).map(x => ({ ...x, id: newId(), carried: true }));
+        const prevTodos = parseJson(prev.todos, []).filter(x => !x.done).map(x => ({ ...x, id: newId(), carried: true }));
         if (!agenda.length) agenda = prevAgenda;
         if (!todos.length) todos = prevTodos;
-        if (!body.sections) sections = cleanSections(parseJson(prev.sections, {}));
+        if (!body.sections) sections = { ...cleanSections(parseJson(prev.sections, {})), identity: false, social: false, reels: false };
       }
     }
 
@@ -171,7 +206,15 @@ export function createBrandGuideService({ db, uploadsDir }) {
     const nextSections = body.sections !== undefined ? cleanSections(body.sections) : parseJson(cur.sections, GUIDE_SECTIONS);
     const nextAgenda = body.agenda !== undefined ? cleanItems(body.agenda, 'agenda') : parseJson(cur.agenda, []);
     const nextTodos = body.todos !== undefined ? cleanItems(body.todos, 'todos') : parseJson(cur.todos, []);
-    const nextVideos = body.videos !== undefined ? cleanVideosMeta(body.videos) : parseJson(cur.videos, []);
+    const curMedia = parseJson(cur.videos, []);
+    const curVideos = curMedia.filter(v => kindOf(v) === 'video');
+    const curPosts = curMedia.filter(v => kindOf(v) === 'post');
+    const nextV = body.videos !== undefined ? mergeMedia(curMedia, body.videos, 'video') : curVideos;
+    const nextP = body.posts !== undefined ? mergeMedia(curMedia, body.posts, 'post') : curPosts;
+    // Listeden çıkarılan dosyalı kayıtların dosyası da silinir
+    const keep = new Set([...nextV, ...nextP].map(v => v.id));
+    for (const v of curMedia) if (!keep.has(v.id) && v.file) { try { fs.unlinkSync(path.join(videoDir(brandId), path.basename(v.file))); } catch { /* yok */ } }
+    const nextVideos = [...nextV, ...nextP];
 
     db.prepare(`
       UPDATE brand_guides
@@ -200,19 +243,21 @@ export function createBrandGuideService({ db, uploadsDir }) {
     if (!cur) throw notFound('Kılavuz bulunamadı.');
     const videos = parseJson(cur.videos, []);
     for (const v of videos) {
+      if (!v.file) continue;
       try { fs.unlinkSync(path.join(videoDir(brandId), path.basename(v.file))); } catch { /* yok */ }
     }
     db.prepare('DELETE FROM brand_guides WHERE id = ? AND brand_id = ?').run(id, brandId);
     return { deleted: true };
   }
 
-  function uploadVideo(brandId, id, { buffer, title, note }) {
+  function uploadVideo(brandId, id, { buffer, title, note, kind = 'video' }) {
+    const isPost = kind === 'post';
     const cur = row(brandId, id);
     if (!cur) throw notFound('Kılavuz bulunamadı.');
     if (!Buffer.isBuffer(buffer) || !buffer.length) throw badRequest('Boş video dosyası yüklenemez.');
-    if (buffer.length > MAX_GUIDE_VIDEO_BYTES) throw badRequest('Video dosyası en fazla 100 MB olabilir.');
-    const sig = detectVideo(buffer);
-    if (!sig) throw badRequest('Yalnız MP4, MOV veya WebM video dosyaları yüklenebilir.');
+    if (buffer.length > MAX_GUIDE_VIDEO_BYTES) throw badRequest('Dosya en fazla 100 MB olabilir.');
+    const sig = isPost ? (IMAGE_SIGNATURES.find(x => x.test(buffer)) || detectVideo(buffer)) : detectVideo(buffer);
+    if (!sig) throw badRequest(isPost ? 'Post için yalnız PNG, JPG, WebP görsel ya da MP4/WebM video yüklenebilir.' : 'Yalnız MP4, MOV veya WebM video dosyaları yüklenebilir.');
 
     const vid = newId();
     const file = `${vid}.${sig.ext}`;
@@ -223,7 +268,8 @@ export function createBrandGuideService({ db, uploadsDir }) {
     const videos = parseJson(cur.videos, []);
     videos.push({
       id: vid,
-      title: text(title, { max: 140 }) || `Video ${videos.length + 1}`,
+      kind: isPost ? 'post' : 'video',
+      title: text(title, { max: 140 }) || (isPost ? `Post ${videos.filter(v => kindOf(v) === 'post').length + 1}` : `Video ${videos.filter(v => kindOf(v) === 'video').length + 1}`),
       file,
       mime: sig.mime,
       size: buffer.length,
@@ -241,7 +287,7 @@ export function createBrandGuideService({ db, uploadsDir }) {
     const videos = parseJson(cur.videos, []);
     const target = videos.find(v => v.id === videoId);
     if (!target) throw notFound('Video bulunamadı.');
-    try { fs.unlinkSync(path.join(videoDir(brandId), path.basename(target.file))); } catch { /* yok */ }
+    if (target.file) try { fs.unlinkSync(path.join(videoDir(brandId), path.basename(target.file))); } catch { /* yok */ }
     const next = videos.filter(v => v.id !== videoId);
     db.prepare('UPDATE brand_guides SET videos = ?, updated_at = ? WHERE id = ? AND brand_id = ?')
       .run(JSON.stringify(next), now(), id, brandId);
@@ -252,7 +298,7 @@ export function createBrandGuideService({ db, uploadsDir }) {
     const cur = row(brandId, id);
     if (!cur) throw notFound('Kılavuz bulunamadı.');
     const v = parseJson(cur.videos, []).find(x => x.id === videoId);
-    if (!v) throw notFound('Video bulunamadı.');
+    if (!v || !v.file) throw notFound('Video bulunamadı.');
     const filePath = path.join(videoDir(brandId), path.basename(v.file));
     if (!fs.existsSync(filePath)) throw notFound('Video dosyası diskte bulunamadı.');
     return { path: filePath, mime: v.mime || 'video/mp4', size: fs.statSync(filePath).size, title: v.title };

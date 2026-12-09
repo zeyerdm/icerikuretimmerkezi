@@ -166,8 +166,8 @@ export const api = {
   createBrandGuide: (id, body) => request('POST', `${b(id)}/guides`, body),
   updateBrandGuide: (id, gid, body) => request('PATCH', `${b(id)}/guides/${encodeURIComponent(gid)}`, body),
   deleteBrandGuide: (id, gid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}`),
-  uploadBrandGuideVideo: (id, gid, file, title = '', note = '') =>
-    request('POST', `${b(id)}/guides/${encodeURIComponent(gid)}/videos?title=${encodeURIComponent(title)}&note=${encodeURIComponent(note)}`, file, { 'Content-Type': file.type || 'application/octet-stream' }),
+  uploadBrandGuideVideo: (id, gid, file, title = '', note = '', kind = 'video') =>
+    request('POST', `${b(id)}/guides/${encodeURIComponent(gid)}/videos?title=${encodeURIComponent(title)}&note=${encodeURIComponent(note)}&kind=${kind}`, file, { 'Content-Type': file.type || 'application/octet-stream' }),
   workLists: id => request('GET', `${b(id)}/work-lists`),
   workList: (id, lid) => request('GET', `${b(id)}/work-lists/${encodeURIComponent(lid)}`),
   createWorkList: (id, body) => request('POST', `${b(id)}/work-lists`, body),
