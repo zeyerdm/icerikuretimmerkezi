@@ -161,6 +161,15 @@ export const api = {
   deleteBrand: id => request('DELETE', b(id)),
   overview: id => request('GET', b(id) + '/overview'),
 
+  brandGuides: id => request('GET', `${b(id)}/guides`),
+  brandGuide: (id, gid) => request('GET', `${b(id)}/guides/${encodeURIComponent(gid)}`),
+  createBrandGuide: (id, body) => request('POST', `${b(id)}/guides`, body),
+  updateBrandGuide: (id, gid, body) => request('PATCH', `${b(id)}/guides/${encodeURIComponent(gid)}`, body),
+  deleteBrandGuide: (id, gid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}`),
+  uploadBrandGuideVideo: (id, gid, file, title = '', note = '') =>
+    request('POST', `${b(id)}/guides/${encodeURIComponent(gid)}/videos?title=${encodeURIComponent(title)}&note=${encodeURIComponent(note)}`, file, { 'Content-Type': file.type || 'application/octet-stream' }),
+  deleteBrandGuideVideo: (id, gid, vid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}/videos/${encodeURIComponent(vid)}`),
+
   assets: (id, category) => request('GET', b(id) + '/assets' + (category ? '?category=' + encodeURIComponent(category) : '')),
   uploadAsset: (id, file, category, label, pack = '') =>
     request('POST', `${b(id)}/assets?category=${encodeURIComponent(category)}&label=${encodeURIComponent(label || '')}&pack=${encodeURIComponent(pack || '')}`, file, { 'Content-Type': file.type || 'application/octet-stream' }),
