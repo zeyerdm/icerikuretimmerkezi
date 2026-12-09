@@ -4,7 +4,7 @@
 // Bir markanın teması yalnızca kendi çalışma alanında uygulanır; yönetim merkezine dönünce sabit renklere geçilir.
 import { api } from './api.js';
 import { esc, icon, toast, brandAvatar, applyBrandTheme, errorBox, emptyState, skeletonPage, initSuggest } from './ui.js';
-import { renderCenter } from './views/center.js';
+import { renderCenter } from './views/center.js?v=20261209b';
 import { renderHome } from './views/home.js';
 import { renderBrands } from './views/brands.js';
 import { renderSettings } from './views/settings.js';
@@ -231,7 +231,7 @@ export function renderChrome() {
     foot.innerHTML = '';
   } else {
     nav.onclick = null;
-    head.innerHTML = '<div class="logo"><img class="logo-mark" src="/img/logo.svg" alt=""><div>Zanvas<small>Markanın içerik atölyesi</small></div></div>';
+    head.innerHTML = '<div class="logo" style="padding:0;"><div style="width:100%;display:flex;align-items:center;justify-content:center;background:#fff;padding:10px 14px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,0.12);"><img src="/img/logo-full.svg?v=20261209e" alt="Zanvas" style="height:36px;width:auto;display:block;"></div></div>';
     // Görev/not tam sayfaları Çalışma masası, Yapay zekâ sayfaları Ayarlar altında sayılır
     const owner = { newBrand: 'brands', tasks: 'desk', notes: 'desk', ai: 'settings' }[r.page] || r.page;
     nav.innerHTML = CENTER_NAV.map(n => navLink(n.hash, n.label, n.icon, owner === n.page)).join('');

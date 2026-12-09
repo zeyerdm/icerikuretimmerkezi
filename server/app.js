@@ -28,6 +28,7 @@ import { createStockService, stockSuggest } from './services/stock.js';
 import { createPerfService } from './services/perf.js';
 import { createImageService } from './services/images.js';
 import { createFeedbackService } from './services/feedback.js';
+import { createBrandGuideService, MAX_GUIDE_VIDEO_BYTES } from './services/brandGuides.js';
 import { createDataExportService } from './services/dataExport.js';
 import { createIgImportService } from './services/igImport.js';
 import { createVoiceoverService } from './services/voiceover.js';
@@ -183,6 +184,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const linkedin = createLinkedinService({ db, ai, brands, posts, prompts, workspace, ideas });
   const linkedinStudio = createLinkedinStudioService({ db, ai, brands, posts, prompts, workspace, siteReader, ideas });
   const linkedinIntel = createLinkedinIntelService({ db, brands, siteReader, ai });
+  const brandGuides = createBrandGuideService({ db, uploadsDir: path.join(dataDir, 'uploads') });
   const remote = createRemoteAccess(Object.assign({ settings, available: remoteAccess }, remoteSpawn ? { spawnImpl: remoteSpawn } : {}, remoteBins ? { binPaths: remoteBins } : {}));
   const app = express();
   app.disable('x-powered-by');
@@ -729,6 +731,45 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     brands.logActivity(req.brand.id, 'drive.uploaded', `Google Drive'a gönderildi: ${base}`);
     res.json({ drive: sent });
   }));
+
+  // --- Haftalık Marka Kılavuzu & Toplantı Çalışma Alanı ---
+  api.get('/brands/:brandId/guides', (req, res) => res.json({ guides: brandGuides.list(req.brand.id) }));
+  api.get('/brands/:brandId/guides/:id', (req, res) => res.json({ guide: brandGuides.get(req.brand.id, req.params.id) }));
+  api.post('/brands/:brandId/guides', (req, res) => {
+    const guide = brandGuides.create(req.brand.id, req.body || {});
+    brands.logActivity(req.brand.id, 'guide.created', `Marka kılavuzu oluşturuldu: ${guide.title}`);
+    res.status(201).json({ guide });
+  });
+  api.patch('/brands/:brandId/guides/:id', (req, res) => res.json({ guide: brandGuides.update(req.brand.id, req.params.id, req.body || {}) }));
+  api.delete('/brands/:brandId/guides/:id', (req, res) => { brandGuides.remove(req.brand.id, req.params.id); res.status(204).end(); });
+  api.post('/brands/:brandId/guides/:id/videos', express.raw({ type: () => true, limit: MAX_GUIDE_VIDEO_BYTES + 1024 * 1024 }), (req, res) => {
+    const title = req.query.title ? String(req.query.title) : '';
+    const note = req.query.note ? String(req.query.note) : '';
+    const guide = brandGuides.uploadVideo(req.brand.id, req.params.id, { buffer: req.body, title, note });
+    res.status(201).json({ guide });
+  });
+  api.delete('/brands/:brandId/guides/:id/videos/:vid', (req, res) => res.json({ guide: brandGuides.removeVideo(req.brand.id, req.params.id, req.params.vid) }));
+  api.get('/brands/:brandId/guides/:id/videos/:vid/file', (req, res) => {
+    const f = brandGuides.getVideoFile(req.brand.id, req.params.id, req.params.vid);
+    res.setHeader('Content-Type', f.mime);
+    res.setHeader('Accept-Ranges', 'bytes');
+    const range = req.headers.range;
+    if (range) {
+      const m = /^bytes=(\d+)-(\d*)$/.exec(range);
+      if (m) {
+        const start = Number(m[1]);
+        const end = m[2] ? Math.min(Number(m[2]), f.size - 1) : f.size - 1;
+        if (start <= end && start < f.size) {
+          res.status(206);
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${f.size}`);
+          res.setHeader('Content-Length', end - start + 1);
+          return fs.createReadStream(f.path, { start, end }).pipe(res);
+        }
+      }
+    }
+    res.setHeader('Content-Length', f.size);
+    fs.createReadStream(f.path).pipe(res);
+  });
 
   // --- Reels: fikir havuzu ve senaryolar ---
   const mr = body => (body && body.model ? String(body.model) : null);

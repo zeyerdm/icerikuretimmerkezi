@@ -958,6 +958,27 @@ const MIGRATIONS = [
   `
   ALTER TABLE prompts ADD COLUMN caption TEXT NOT NULL DEFAULT '';
   ALTER TABLE prompts ADD COLUMN hashtags TEXT NOT NULL DEFAULT '[]';
+  `,
+  // 60: Haftalık marka kılavuzu ve toplantı çalışma alanı (gündem, yapılacaklar, notlar, videolar, seçilebilir bölümler)
+  `
+  CREATE TABLE brand_guides (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    week_label TEXT NOT NULL DEFAULT '',
+    week_start TEXT NOT NULL DEFAULT '',
+    week_end TEXT NOT NULL DEFAULT '',
+    sections TEXT NOT NULL DEFAULT '{}',
+    agenda TEXT NOT NULL DEFAULT '[]',
+    todos TEXT NOT NULL DEFAULT '[]',
+    notes TEXT NOT NULL DEFAULT '',
+    done_summary TEXT NOT NULL DEFAULT '',
+    videos TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'aktif',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_brand_guides_brand ON brand_guides(brand_id, created_at DESC);
   `
 ];
 
