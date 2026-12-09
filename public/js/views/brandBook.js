@@ -1,7 +1,7 @@
-// Marka kılavuzu: müşteriye sunulacak tek belge. Marka kimliğinde, kurulumda, karakter kitabında ve üretimlerde
-// biriken her şey (ad, logo, renk, font, ses ve dil, maskot, sosyal medya planı, içerik başlıkları, tasarım ve Reels
-// örnekleri, sabit metinler) bir araya gelir. Tarayıcıdan "PDF olarak kaydet" ile indirilir ya da metin (.md) olarak alınır;
-// sistem gösterilmeden sunulabilir. Yeni veri üretmez, yapay zekâ çağırmaz: yalnız kayıtlı olanı düzenler.
+// Haftalık Marka Kılavuzu ve Toplantı Çalışma Alanı:
+// Her hafta için ayrı kılavuz ("1. Hafta Kılavuzu", "2. Hafta Kılavuzu"...), seçilebilir bölümler,
+// tik atılabilir toplantı gündemi, yapılacaklar, bu hafta yapılanlar & içerik sayıları, toplantı notları,
+// editlenen video yükleme/izletme, ayrıca klasik marka kimliği + PDF / Markdown çıktısı.
 import { api } from '../api.js';
 import { esc, icon, toast, loadFonts } from '../ui.js';
 import { state } from '../app.js';
@@ -10,7 +10,6 @@ import { downloadBlob, safeName } from '../titlePng.js';
 import { brandNotes, NOTE_KINDS } from './brandNotes.js';
 import { identityHead } from './identity.js';
 
-// Kanal başına önerilen içerik biçimi ve yaklaşım (markanın seçtiği içerik türleriyle kesişir)
 const CHANNEL_GUIDE = {
   instagram: { kinds: ['carousel', 'post', 'reels', 'story'], how: 'Kaydırmalı eğitici postlar (5-7 sayfa: kanca, gelişme, kapanış), 20-40 saniyelik Reels, günlük hikâyeler. Açıklamalar uzun ve değer katar; 5 alakalı hashtag.' },
   tiktok: { kinds: ['reels'], how: 'Dikey, ilk 1-2 saniyede kanca atan, 15-40 saniyelik kısa videolar; trend sesler ve hızlı kurgu.' },
@@ -21,35 +20,107 @@ const CHANNEL_GUIDE = {
   blog: { kinds: ['yazi'], how: 'Arama motoru için uzun, bilgi veren yazılar; sosyal medyadaki içeriklerin ayrıntılı hâli.' }
 };
 
-// Markanın seçtiği içerik türü → takvimdeki içerik türleri ve tasarım (post) türleri
-const KIND_MAP = { post: { content: ['post', 'reklam', 'grafik'], post: ['post', 'reklam', 'grafik'] }, carousel: { content: ['carousel', 'linkedin_belge'], post: ['carousel', 'linkedin'] }, story: { content: ['story'], post: ['story'] }, reels: { content: ['reels'], post: ['kapak'] }, video: { content: ['youtube'], post: ['youtube'] }, yazi: { content: ['linkedin'], post: [] } };
+const KIND_MAP = {
+  post: { content: ['post', 'reklam', 'grafik'], post: ['post', 'reklam', 'grafik'] },
+  carousel: { content: ['carousel', 'linkedin_belge'], post: ['carousel', 'linkedin'] },
+  story: { content: ['story'], post: ['story'] },
+  reels: { content: ['reels'], post: ['kapak'] },
+  video: { content: ['youtube'], post: ['youtube'] },
+  yazi: { content: ['linkedin'], post: [] }
+};
+
+const SECTION_META = [
+  { key: 'weeklySummary', label: 'Bu hafta yapılanlar ve içerik sayıları', desc: 'Haftalık post/reels/görev sayıları ve düzenlenebilir özet' },
+  { key: 'agenda', label: 'Toplantı gündem maddeleri', desc: 'Konuşulacakları ekle, toplantıda tik at' },
+  { key: 'todos', label: 'Yapılacaklar listesi', desc: 'Görev ekle, tik at veya marka görevlerinden çek' },
+  { key: 'notes', label: 'Toplantı notları', desc: 'Toplantı notları tut veya marka notlarından aktar' },
+  { key: 'videos', label: 'Editlenen videolar', desc: 'Videoları kılavuza yükle ve toplantıda izlet' },
+  { key: 'identity', label: 'Marka kimliği ve ses', desc: 'Logo, renk paleti, yazı tipleri, ses ve dil' },
+  { key: 'social', label: 'Sosyal medya planı ve örnekler', desc: 'Kanallar, içerik başlıkları ve tasarım örnekleri' },
+  { key: 'reels', label: 'Reels senaryo örnekleri', desc: 'Kayıtlı Reels sahne planları' }
+];
+
+const DEFAULT_SECTIONS = {
+  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true,
+  identity: false, social: false, reels: false
+};
+
 const dateTr = iso => (iso ? new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 const clip = (t, n) => { const v = String(t || '').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n - 1).trimEnd() + '…' : v; };
-
 const has = v => (Array.isArray(v) ? v.length > 0 : Boolean(v && String(v).trim()));
-const list = v => (Array.isArray(v) ? v : String(v || '').split(/\n|,(?=\s)/)).map(x => String(x).trim()).filter(Boolean);
 const optLabel = (questions, key, v) => {
   const q = (questions || []).find(x => x.key === key);
   if (!q || v == null || v === '') return '';
   return Array.isArray(v) ? v.map(x => q.options[x] || x).join(', ') : (q.options ? q.options[v] || v : v);
 };
 
+function currentWeekRange() {
+  const now = new Date();
+  const day = (now.getDay() + 6) % 7; // Pazartesi = 0
+  const mon = new Date(now); mon.setDate(now.getDate() - day);
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  const iso = d => d.toISOString().slice(0, 10);
+  const f = d => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+  return { start: iso(mon), end: iso(sun), label: `${f(mon)} – ${f(sun)} ${sun.getFullYear()}` };
+}
+
+function formatRangeLabel(start, end) {
+  if (!start && !end) return '';
+  if (start && end) {
+    const a = new Date(start + 'T12:00:00');
+    const b = new Date(end + 'T12:00:00');
+    if (!Number.isNaN(a.getTime()) && !Number.isNaN(b.getTime())) {
+      return `${a.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} – ${b.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+    }
+  }
+  return start || end;
+}
+
+function inRange(isoStr, start, end) {
+  if (!isoStr) return false;
+  const d = String(isoStr).slice(0, 10);
+  if (start && d < start) return false;
+  if (end && d > end) return false;
+  return true;
+}
+
+function computeWeeklyStats(data, guide) {
+  const start = guide.weekStart || '';
+  const end = guide.weekEnd || '';
+  const contents = (data.contents || []).filter(c => inRange(c.scheduledAt || c.updatedAt || c.createdAt, start, end));
+  const posts = (data.allPosts || []).filter(p => inRange(p.updatedAt || p.createdAt, start, end));
+  const tasksDone = (data.tasks || []).filter(t => t.status === 'yapildi' && inRange(t.updatedAt || t.createdAt, start, end));
+  const ideas = (data.ideas || []).filter(i => inRange(i.createdAt, start, end));
+
+  const postCount = contents.filter(c => ['post', 'carousel', 'story', 'reklam', 'grafik', 'linkedin', 'linkedin_belge'].includes(c.type)).length || posts.length;
+  const reelsCount = contents.filter(c => ['reels', 'youtube'].includes(c.type)).length;
+  return {
+    contents,
+    postCount,
+    reelsCount,
+    designCount: posts.length,
+    tasksDoneCount: tasksDone.length,
+    ideasCount: ideas.length
+  };
+}
+
 async function collect(brand) {
-  const [d, posts, prompts, ideas, contents, notes, profile] = await Promise.all([
+  const [d, posts, prompts, ideas, contents, notes, tasks, guidesRes, profile] = await Promise.all([
     api.brandSetup(brand.id),
     api.posts(brand.id).then(r => r.posts).catch(() => []),
     api.prompts(brand.id, { kind: 'reels' }).then(r => r.prompts).catch(() => []),
     api.ideas(brand.id, '?status=hepsi').then(r => r.ideas).catch(() => []),
     api.contents({ brandId: brand.id, limit: 300 }).then(r => r.contents).catch(() => []),
     brandNotes(brand.id).catch(() => ({ yonetici: [], 'marka-sahibi': [] })),
+    api.tasks({ brandId: brand.id }).then(r => r.tasks || []).catch(() => []),
+    api.brandGuides(brand.id).then(r => r.guides || []).catch(() => []),
     api.settings().then(r => r.profile || {}).catch(() => ({}))
   ]);
-  // Çalışılan içerik: önce yayınlanan/tamamlanan, sonra en yeni tarihli
   const worked = contents.filter(c => c.scheduledAt || c.caption).sort((a, b) => (Number(b.done) - Number(a.done)) || String(b.scheduledAt || b.updatedAt).localeCompare(String(a.scheduledAt || a.updatedAt)));
-  return { d, posts: posts.filter(p => !p.archived && p.data && (p.data.slides || []).length).slice(0, 24), reels: prompts.filter(p => p.plan).slice(0, 3), ideas, contents: worked, notes, profile };
+  const activePosts = posts.filter(p => !p.archived && p.data && (p.data.slides || []).length);
+  return { d, allPosts: activePosts, posts: activePosts.slice(0, 24), reels: prompts.filter(p => p.plan).slice(0, 3), ideas, contents: worked, notes, tasks, guides: guidesRes, profile };
 }
 
-// İçerik başlıkları (sütunlar): fikir havuzundaki kategoriler, her birinden örnek başlıklar
 function pillarsOf(ideas) {
   const by = new Map();
   for (const i of ideas) { if (!by.has(i.categoryLabel)) by.set(i.categoryLabel, []); by.get(i.categoryLabel).push(i); }
@@ -67,58 +138,287 @@ function channelsOf(d) {
   });
 }
 
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2, 10));
+
 export async function renderBrandBook(view, brand) {
   view.innerHTML = '<p class="muted">Marka kılavuzu hazırlanıyor…</p>';
   let data;
   try { data = await collect(brand); } catch (err) { view.innerHTML = `<div class="notice"><div>${esc(err.message)}</div></div>`; return; }
-  const { d, posts, reels, ideas, contents, notes, profile } = data;
-  const b = d.brand;
-  const idt = d.identity || {};
-  const book = d.book || {};
-  const mem = d.memory || { banned: [], preferred: [], facts: [] };
-  const q = d.questions || [];
-  const colors = [['Ana renk', b.colors.primary], ...(b.colors.secondary || []).map((c, i) => [`İkincil renk ${i + 1}`, c]), ...(b.colors.backgrounds || []).map((c, i) => [`Zemin ${i + 1}`, c]), ['Başlık yazısı', b.colors.heading], ['Gövde yazısı', b.colors.body]].filter(([, c]) => has(c));
-  const channels = channelsOf(d);
-  const pillars = pillarsOf(ideas);
-  const pools = b.textPools || { cta: [], closing: [], speech: [] };
-  const facts = (mem.facts || []).filter(f => !f.status || f.status === 'onayli'); // müşteriye yalnız onaylı bilgiler
-  const fact = cat => facts.filter(f => f.category === cat);
-  const hasMascot = d.setup.hasMascot || has(idt.mascotName) || has(book.name);
-  const today = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
-  // Kanal başına örnek tasarımlar (en fazla 3) ve çalışılan içerikler (en fazla 4)
-  const usedPosts = new Set();
-  const examples = channels.map(c => {
-    const pk = c.ids.flatMap(x => (KIND_MAP[x] || {}).post || []);
-    const ck = c.ids.flatMap(x => (KIND_MAP[x] || {}).content || []);
-    const ps = posts.filter(p => pk.includes(p.kind)).slice(0, 3);
-    ps.forEach(p => usedPosts.add(p));
-    return { name: c.name, posts: ps, contents: contents.filter(x => ck.includes(x.type)).slice(0, 4) };
-  }).filter(x => x.posts.length || x.contents.length);
-  const shownPosts = channels.length ? [...usedPosts] : posts.slice(0, 6);
-  const postIdx = p => posts.indexOf(p);
-  const thumb = p => `<figure><img data-bb-post="${postIdx(p)}" alt="${esc(p.title)}"><figcaption><b>${esc(p.title)}</b>${esc(p.kindLabel)} · ${(p.data.slides || []).length} sayfa</figcaption></figure>`;
-  const contentItem = c => `<li><div class="bb-ci-head"><b>${esc(c.title)}</b><span>${esc(c.typeLabel)}${c.scheduledAt ? ' · ' + esc(dateTr(c.scheduledAt)) : ''} · ${esc(c.statusLabel)}</span></div>${c.caption ? `<p>${esc(clip(c.caption, 220))}</p>` : ''}${c.hashtags.length ? `<p class="bb-tags">${esc(c.hashtags.slice(0, 5).join(' '))}</p>` : ''}</li>`;
-  const noteCount = Object.values(notes).reduce((a, x) => a + x.length, 0);
-  const hashtags = [...new Set(reels.flatMap(r => (r.plan.hashtags || [])))].slice(0, 12);
 
-  const row = (k, v) => (has(v) ? `<div class="bb-row"><dt>${esc(k)}</dt><dd>${Array.isArray(v) ? esc(v.join(', ')) : esc(v)}</dd></div>` : '');
-  const sec = (n, title, inner) => (inner.trim() ? `<section class="bb-sec"><h2><span>${String(n).padStart(2, '0')}</span>${esc(title)}</h2>${inner}</section>` : '');
-  let n = 0;
-  const S = (title, inner) => { const html = sec(n + 1, title, inner); if (html) n++; return html; };
+  let guides = data.guides || [];
+  let selectedId = guides[0]?.id || 'classic';
+  let presentMode = false;
+  let showCreateModal = false;
+  let showSectionsEditor = false;
+  let historyFilter = 'hepsi';
+  let historyQuery = '';
 
-  const doc = `
-    <article class="bb-doc" id="bb-doc" style="--bb-brand:${esc(b.colors.primary || '#5b55e6')};--bb-head:'${esc(b.fonts.heading || 'inherit')}';--bb-body:'${esc(b.fonts.body || 'inherit')}'">
-      <header class="bb-cover">
-        <div class="bb-maker"><img src="/img/logo.svg" alt="" class="bb-k-logo"><div><b>Zanvas</b><span>Markanın içerik atölyesi</span></div></div>
-        ${d.logo ? `<img class="bb-logo" src="${esc(d.logo.url)}" alt="${esc(b.name)} logosu">` : ''}
-        <p class="bb-kicker">Marka kimliği kılavuzu</p>
-        <h1>${esc(b.name)}</h1>
-        ${has(b.slogan) ? `<p class="bb-slogan">“${esc(b.slogan)}”</p>` : ''}
-        ${has(b.sector) ? `<p class="bb-sector">${esc(b.sector)}</p>` : ''}
-        <div class="bb-cover-foot">
-          <dl class="bb-prep">${has(profile.managerName) ? `<div><dt>Hazırlayan</dt><dd>${esc(profile.managerName)}${has(profile.managerTitle) ? `<small>${esc(profile.managerTitle)}</small>` : ''}</dd></div>` : ''}<div><dt>Tarih</dt><dd class="bb-date">${esc(today)}</dd></div></dl>
+  const currentGuide = () => guides.find(g => g.id === selectedId) || null;
+
+  async function saveGuidePatch(gid, patch, silent = false) {
+    try {
+      const res = await api.updateBrandGuide(brand.id, gid, patch);
+      guides = guides.map(g => (g.id === gid ? res.guide : g));
+      if (!silent) toast('Kılavuz güncellendi.', 'ok', 1800);
+      return res.guide;
+    } catch (err) {
+      toast(err.message, 'error');
+      return null;
+    }
+  }
+
+  function render() {
+    const { d, posts, reels, notes, profile } = data;
+    const b = d.brand;
+    const idt = d.identity || {};
+    const book = d.book || {};
+    const mem = d.memory || { banned: [], preferred: [], facts: [] };
+    const q = d.questions || [];
+    const colors = [['Ana renk', b.colors.primary], ...(b.colors.secondary || []).map((c, i) => [`İkincil renk ${i + 1}`, c]), ...(b.colors.backgrounds || []).map((c, i) => [`Zemin ${i + 1}`, c]), ['Başlık yazısı', b.colors.heading], ['Gövde yazısı', b.colors.body]].filter(([, c]) => has(c));
+    const channels = channelsOf(d);
+    const pillars = pillarsOf(data.ideas);
+    const pools = b.textPools || { cta: [], closing: [], speech: [] };
+    const facts = (mem.facts || []).filter(f => !f.status || f.status === 'onayli');
+    const fact = cat => facts.filter(f => f.category === cat);
+    const hasMascot = d.setup.hasMascot || has(idt.mascotName) || has(book.name);
+    const today = new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const usedPosts = new Set();
+    const examples = channels.map(c => {
+      const pk = c.ids.flatMap(x => (KIND_MAP[x] || {}).post || []);
+      const ck = c.ids.flatMap(x => (KIND_MAP[x] || {}).content || []);
+      const ps = posts.filter(p => pk.includes(p.kind)).slice(0, 3);
+      ps.forEach(p => usedPosts.add(p));
+      return { name: c.name, posts: ps, contents: data.contents.filter(x => ck.includes(x.type)).slice(0, 4) };
+    }).filter(x => x.posts.length || x.contents.length);
+    const shownPosts = channels.length ? [...usedPosts] : posts.slice(0, 6);
+    const postIdx = p => posts.indexOf(p);
+    const thumb = p => `<figure><img data-bb-post="${postIdx(p)}" alt="${esc(p.title)}"><figcaption><b>${esc(p.title)}</b>${esc(p.kindLabel)} · ${(p.data.slides || []).length} sayfa</figcaption></figure>`;
+    const contentItem = c => `<li><div class="bb-ci-head"><b>${esc(c.title)}</b><span>${esc(c.typeLabel)}${c.scheduledAt ? ' · ' + esc(dateTr(c.scheduledAt)) : ''} · ${esc(c.statusLabel)}</span></div>${c.caption ? `<p>${esc(clip(c.caption, 220))}</p>` : ''}${c.hashtags.length ? `<p class="bb-tags">${esc(c.hashtags.slice(0, 5).join(' '))}</p>` : ''}</li>`;
+    const noteCount = Object.values(notes).reduce((a, x) => a + x.length, 0);
+    const hashtags = [...new Set(reels.flatMap(r => (r.plan.hashtags || [])))].slice(0, 12);
+
+    const row = (k, v) => (has(v) ? `<div class="bb-row"><dt>${esc(k)}</dt><dd>${Array.isArray(v) ? esc(v.join(', ')) : esc(v)}</dd></div>` : '');
+    let n = 0;
+    const S = (title, inner) => {
+      if (!inner || !inner.trim()) return '';
+      n++;
+      return `<section class="bb-sec"><h2><span>${String(n).padStart(2, '0')}</span>${esc(title)}</h2>${inner}</section>`;
+    };
+
+    const g = currentGuide();
+    const isWeekly = Boolean(g);
+    const secEnabled = key => (isWeekly ? Boolean(g.sections?.[key]) : ['identity', 'social', 'reels'].includes(key));
+    const stats = isWeekly ? computeWeeklyStats(data, g) : null;
+    const agendaDone = isWeekly ? g.agenda.filter(x => x.done).length : 0;
+    const todosDone = isWeekly ? g.todos.filter(x => x.done).length : 0;
+
+    // Haftalık oluşturma modalı / paneli
+    const wk = currentWeekRange();
+    const nextNum = guides.length + 1;
+    const createModalHtml = showCreateModal ? `
+      <div class="bb-modal-backdrop no-print" data-bb-modal-bg>
+        <div class="bb-modal" role="dialog" aria-modal="true" aria-label="Yeni marka kılavuzu oluştur">
+          <div class="bb-modal-head">
+            <h3>Yeni haftalık marka kılavuzu</h3>
+            <button type="button" class="btn btn-sm" data-bb-close-modal aria-label="Kapat">✕</button>
+          </div>
+          <form class="bb-create-form" data-bb-create-form>
+            <div class="bb-form-grid">
+              <label>Kılavuz başlığı
+                <input type="text" name="title" value="${esc(`${nextNum}. Hafta Kılavuzu`)}" required maxlength="140">
+              </label>
+              <label>Başlangıç tarihi
+                <input type="date" name="weekStart" value="${esc(wk.start)}">
+              </label>
+              <label>Bitiş tarihi
+                <input type="date" name="weekEnd" value="${esc(wk.end)}">
+              </label>
+            </div>
+            <div class="bb-sec-pick">
+              <p class="bb-pick-title">Bu kılavuzda hangileri olsun?</p>
+              <div class="bb-pick-grid">
+                ${SECTION_META.map(s => `
+                  <label class="bb-pick-item">
+                    <input type="checkbox" name="sec_${s.key}" ${DEFAULT_SECTIONS[s.key] ? 'checked' : ''}>
+                    <span><b>${esc(s.label)}</b><small>${esc(s.desc)}</small></span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+            ${guides.length ? `
+              <label class="check bb-carry">
+                <input type="checkbox" name="carryOver" checked>
+                <span>Önceki kılavuzdan (<b>${esc(guides[0].title)}</b>) tamamlanmayan gündem ve yapılacakları aktar</span>
+              </label>
+            ` : ''}
+            <div class="bb-modal-foot">
+              <button type="button" class="btn" data-bb-close-modal>Vazgeç</button>
+              <button type="submit" class="btn btn-primary">${icon('plus')}Kılavuzu oluştur</button>
+            </div>
+          </form>
         </div>
-      </header>
+      </div>` : '';
+
+    // Bölüm seçici çekmecesi
+    const sectionsDrawerHtml = isWeekly && showSectionsEditor && !presentMode ? `
+      <div class="bb-drawer no-print">
+        <div class="bb-drawer-head">
+          <b>Bu kılavuzda görünen bölümler</b>
+          <button type="button" class="btn btn-sm" data-bb-toggle-sections>Tamam</button>
+        </div>
+        <div class="bb-pick-grid">
+          ${SECTION_META.map(s => `
+            <label class="bb-pick-item">
+              <input type="checkbox" data-bb-sec-toggle="${s.key}" ${g.sections?.[s.key] ? 'checked' : ''}>
+              <span><b>${esc(s.label)}</b><small>${esc(s.desc)}</small></span>
+            </label>
+          `).join('')}
+        </div>
+      </div>` : '';
+
+    // Kılavuz sekmeleri (son 4 hafta, Geçmiş haftalar sayfası, Klasik)
+    const tabsHtml = `
+      <div class="bb-tabs no-print">
+        <div class="bb-tab-list">
+          ${guides.slice(0, 4).map(item => `
+            <button type="button" class="bb-tab ${selectedId === item.id ? 'is-active' : ''}" data-bb-select="${esc(item.id)}">
+              <span>${esc(item.title)}</span>
+              ${item.status === 'tamamlandi' ? '<em class="bb-badge-done">✓</em>' : ''}
+            </button>
+          `).join('')}
+          <button type="button" class="bb-tab ${selectedId === 'history' ? 'is-active' : ''}" data-bb-select="history">
+            <span>Geçmiş haftalar (${guides.length})</span>
+          </button>
+          <button type="button" class="bb-tab ${selectedId === 'classic' ? 'is-active' : ''}" data-bb-select="classic">
+            <span>Klasik Kimlik Kılavuzu</span>
+          </button>
+        </div>
+        <button type="button" class="btn btn-sm btn-primary" data-bb-open-create>${icon('plus')}Yeni kılavuz oluştur</button>
+      </div>`;
+
+    // Haftalık bölümler
+    const weeklySummaryHtml = isWeekly && secEnabled('weeklySummary') ? S('Bu hafta neler yaptık?', `
+      <div class="bb-stats">
+        <div class="bb-stat"><b>${stats.postCount}</b><span>Post / Carousel</span></div>
+        <div class="bb-stat"><b>${stats.reelsCount}</b><span>Reels / Video</span></div>
+        <div class="bb-stat"><b>${stats.designCount}</b><span>Tasarım çalışması</span></div>
+        <div class="bb-stat"><b>${stats.tasksDoneCount}</b><span>Tamamlanan görev</span></div>
+        <div class="bb-stat"><b>${stats.ideasCount}</b><span>Yeni fikir</span></div>
+      </div>
+      ${stats.contents.length ? `
+        <h3>Bu haftaki içerikler (${stats.contents.length})</h3>
+        <ul class="bb-contents">${stats.contents.slice(0, 12).map(contentItem).join('')}</ul>
+      ` : `<p class="muted small">Seçili tarih aralığında (${esc(g.weekLabel || 'bu hafta')}) takvimde kayıtlı içerik bulunamadı.</p>`}
+      ${presentMode
+        ? (g.doneSummary ? `<h3>Haftalık değerlendirme</h3><p class="bb-lead bb-pre">${esc(g.doneSummary)}</p>` : '')
+        : `<div class="bb-edit-block no-print">
+             <label class="bb-field-label">Haftalık özet & öne çıkanlar (düzenlenebilir)
+               <textarea class="bb-textarea" rows="3" data-bb-done-summary placeholder="Bu hafta müşteriye anlatacağın özet, öne çıkan gelişmeler...">${esc(g.doneSummary || '')}</textarea>
+             </label>
+             <button type="button" class="btn btn-sm" data-bb-save-summary>Özeti kaydet</button>
+           </div>`
+      }
+    `) : '';
+
+    const agendaHtml = isWeekly && secEnabled('agenda') ? S('Toplantı gündem maddeleri', `
+      <div class="bb-progress-row">
+        <span>${agendaDone} / ${g.agenda.length} madde konuşuldu</span>
+        ${g.agenda.length ? `<div class="bb-progress"><i style="width:${Math.round((agendaDone / g.agenda.length) * 100)}%"></i></div>` : ''}
+      </div>
+      ${g.agenda.length ? `
+        <ul class="bb-checklist">
+          ${g.agenda.map((item, idx) => `
+            <li class="${item.done ? 'is-done' : ''}">
+              <label class="bb-chk-main">
+                <input type="checkbox" data-bb-agenda-chk="${idx}" ${item.done ? 'checked' : ''} ${presentMode ? 'disabled' : ''}>
+                <span>${esc(item.text)}</span>
+              </label>
+              ${item.note ? `<p class="bb-chk-note">${esc(item.note)}</p>` : ''}
+              ${!presentMode ? `<button type="button" class="bb-del no-print" data-bb-agenda-del="${idx}" title="Sil">✕</button>` : ''}
+            </li>
+          `).join('')}
+        </ul>
+      ` : '<p class="muted">Henüz gündem maddesi eklenmedi.</p>'}
+      ${!presentMode ? `
+        <form class="bb-inline-add no-print" data-bb-add-agenda>
+          <input type="text" name="text" placeholder="Yeni gündem maddesi ekle..." required maxlength="350">
+          <input type="text" name="note" placeholder="Kısa not (isteğe bağlı)" maxlength="400">
+          <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Ekle</button>
+        </form>
+      ` : ''}
+    `) : '';
+
+    const todosHtml = isWeekly && secEnabled('todos') ? S('Yapılacaklar listesi', `
+      <div class="bb-progress-row">
+        <span>${todosDone} / ${g.todos.length} tamamlandı</span>
+        ${!presentMode ? `<button type="button" class="btn btn-sm no-print" data-bb-pull-tasks>Marka görevlerinden çek</button>` : ''}
+      </div>
+      ${g.todos.length ? `
+        <ul class="bb-checklist">
+          ${g.todos.map((item, idx) => `
+            <li class="${item.done ? 'is-done' : ''}">
+              <label class="bb-chk-main">
+                <input type="checkbox" data-bb-todo-chk="${idx}" ${item.done ? 'checked' : ''} ${presentMode ? 'disabled' : ''}>
+                <span>${esc(item.text)}</span>
+                ${item.owner ? `<em class="bb-owner">${esc(item.owner)}</em>` : ''}
+              </label>
+              ${!presentMode ? `<button type="button" class="bb-del no-print" data-bb-todo-del="${idx}" title="Sil">✕</button>` : ''}
+            </li>
+          `).join('')}
+        </ul>
+      ` : '<p class="muted">Henüz yapılacak madde eklenmedi.</p>'}
+      ${!presentMode ? `
+        <form class="bb-inline-add no-print" data-bb-add-todo>
+          <input type="text" name="text" placeholder="Yeni yapılacak görev ekle..." required maxlength="350">
+          <input type="text" name="owner" placeholder="Sorumlu (ör. Zeynep)" maxlength="60">
+          <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Ekle</button>
+        </form>
+      ` : ''}
+    `) : '';
+
+    const notesHtml = isWeekly && secEnabled('notes') ? S('Toplantı notları', `
+      ${presentMode
+        ? (g.notes ? `<p class="bb-lead bb-pre">${esc(g.notes)}</p>` : '<p class="muted">Toplantı notu yok.</p>')
+        : `<div class="bb-edit-block no-print">
+             <div class="bb-notes-tools">
+               <button type="button" class="btn btn-sm" data-bb-pull-notes>Takvim / marka notlarından aktar (${noteCount})</button>
+             </div>
+             <textarea class="bb-textarea" rows="5" data-bb-meeting-notes placeholder="Toplantıda alınan kararlar, müşteri geri bildirimleri, bir sonraki hafta için notlar...">${esc(g.notes || '')}</textarea>
+             <button type="button" class="btn btn-sm" data-bb-save-notes>Notları kaydet</button>
+           </div>`
+      }
+    `) : '';
+
+    const videosHtml = isWeekly && secEnabled('videos') ? S('Editlenen videolar', `
+      ${g.videos.length ? `
+        <div class="bb-videos">
+          ${g.videos.map(v => `
+            <article class="bb-video-card">
+              <video controls preload="metadata" src="${esc(v.url)}"></video>
+              <div class="bb-video-info">
+                <div>
+                  <b>${esc(v.title)}</b>
+                  ${v.note ? `<p>${esc(v.note)}</p>` : ''}
+                </div>
+                ${!presentMode ? `<button type="button" class="btn btn-sm no-print" data-bb-video-del="${esc(v.id)}">Sil</button>` : ''}
+              </div>
+            </article>
+          `).join('')}
+        </div>
+      ` : '<p class="muted">Bu kılavuza henüz video eklenmedi.</p>'}
+      ${!presentMode ? `
+        <form class="bb-video-upload no-print" data-bb-upload-video>
+          <input type="text" name="title" placeholder="Video başlığı (ör. Reels Kurgu v2)" maxlength="120">
+          <input type="text" name="note" placeholder="Kısa açıklama / izletme notu" maxlength="300">
+          <input type="file" name="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" required>
+          <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Videoyu ekle</button>
+        </form>
+      ` : ''}
+    `) : '';
+
+    // Klasik marka kimliği bölümleri (hem klasik görünümde hem haftalık kılavuzda seçiliyse görünür)
+    const identityHtml = secEnabled('identity') ? `
       ${S('Marka', `<dl>${row('Marka adı', b.name)}${row('Sektör', b.sector)}${row('Slogan', b.slogan)}</dl>
         ${has(b.description) ? `<p class="bb-lead">${esc(b.description)}</p>` : ''}
         ${fact('hikaye').map(f => `<h3>${esc(f.title)}</h3><p>${esc(f.content)}</p>`).join('')}
@@ -134,62 +434,443 @@ export async function renderBrandBook(view, brand) {
       ${hasMascot ? S('Maskot', `<dl>${row('Adı', idt.mascotName || book.name)}${row('Görünüş', idt.mascotLook)}${row('Kişilik', book.personality)}${row('Kıyafet', book.outfit)}${row('Nasıl konuşur', idt.mascotVoice)}${row('Nasıl hareket eder', idt.mascotMoves)}${row('Asla yapmaz', idt.mascotNever || (book.never || []))}</dl>
         ${has(book.speech) ? `<h3>Konuşma örnekleri</h3><ul class="bb-quotes">${book.speech.map(x => `<li>“${esc(x)}”</li>`).join('')}</ul>` : ''}
         ${d.mascots.length ? `<div class="bb-poses">${d.mascots.map(a => `<figure><img src="${esc(a.url)}" alt="${esc(a.label || 'Maskot pozu')}"><figcaption>${esc(a.label || '')}</figcaption></figure>`).join('')}</div>` : ''}`) : ''}
-      ${S('Sosyal medya planı', `${channels.length ? `<div class="bb-channels">${channels.map(c => `<div class="bb-channel"><h3>${esc(c.name)}</h3><p class="bb-kinds">${esc(c.kinds.join(' · '))}</p><p>${esc(c.how)}</p></div>`).join('')}</div>` : '<p class="muted">Yönetilecek kanallar henüz seçilmedi (Marka kimliği → Kanallar ve içerikler).</p>'}
+    ` : '';
+
+    const socialHtml = secEnabled('social') ? `
+      ${S('Sosyal medya planı', `${channels.length ? `<div class="bb-channels">${channels.map(c => `<div class="bb-channel"><h3>${esc(c.name)}</h3><p class="bb-kinds">${esc(c.kinds.join(' · '))}</p><p>${esc(c.how)}</p></div>`).join('')}</div>` : '<p class="muted">Yönetilecek kanallar henüz seçilmedi.</p>'}
         ${pillars.length ? `<h3>İçerik başlıkları</h3><div class="bb-pillars">${pillars.map(p => `<div><b>${esc(p.name)}</b><ul>${p.examples.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}
         ${hashtags.length ? `<h3>Örnek hashtag'ler</h3><ul class="bb-chips">${hashtags.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${examples.map(x => `<div class="bb-example"><h3>${esc(x.name)} · örnek çalışmalar</h3>
           ${x.posts.length ? `<div class="bb-posts">${x.posts.map(thumb).join('')}</div>` : ''}
           ${x.contents.length ? `<ul class="bb-contents">${x.contents.map(contentItem).join('')}</ul>` : ''}</div>`).join('')}`)}
       ${!channels.length && shownPosts.length ? S('Tasarım örnekleri', `<div class="bb-posts">${shownPosts.map(thumb).join('')}</div>`) : ''}
-      ${reels.length ? S('Reels senaryo örnekleri', reels.map(r => `<div class="bb-reels"><h3>${esc(r.title)}</h3>
-          ${has(r.plan.punchline) ? `<p class="bb-punch">Asıl espri: ${esc(r.plan.punchline)}</p>` : ''}
-          <ol>${(r.plan.scenes || []).map((sc, i) => `<li><b>Sahne ${i + 1} · ${esc(String(sc.duration))} sn</b>${sc.line ? ` — “${esc(sc.line)}”` : ''}</li>`).join('')}</ol></div>`).join('')) : ''}
-      ${has(pools.cta) || has(pools.closing) || has(pools.speech) ? S('Sabit metinler', `<dl>${row('Çağrı (CTA)', pools.cta)}${row('Kapanış cümleleri', pools.closing)}${row('Maskot konuşmaları', pools.speech)}</dl>`) : ''}
-      ${fact('iletisim').length || fact('saat').length ? S('İletişim', [...fact('iletisim'), ...fact('saat')].map(f => `<p><b>${esc(f.title)}:</b> ${esc(f.content)}</p>`).join('')) : ''}
-      ${noteCount ? `<div class="bb-notes-sec">${S('Yönetici notları', Object.keys(NOTE_KINDS).filter(k => notes[k].length).map(k => `<h3>${esc(NOTE_KINDS[k].label)}</h3><ul class="bb-notes">${notes[k].map(nt => `<li class="${nt.pinned ? 'done' : ''}"><span class="bb-nd">${esc(dateTr(nt.createdAt))}</span>${nt.pinned ? '<b class="bb-ok">✓ Yapıldı</b> ' : ''}${esc(nt.body)}</li>`).join('')}</ul>`).join(''))}</div>` : ''}
-      <footer class="bb-foot">${esc(b.name)} · Marka kimliği kılavuzu · ${esc(today)}</footer>
-    </article>`;
+    ` : '';
 
-  view.innerHTML = `${identityHead(brand, 'kilavuz', 'Müşteriye sunulacak marka kılavuzu. Eksik bölümler Marka kimliğinden doldurulunca burada da görünür.')}<div class="bb-bar no-print">
-      <span class="grow small muted">Kılavuz önizlemesi ve indirme araçları</span>
-      ${noteCount ? '<label class="check small"><input type="checkbox" data-bb-notes checked> Yönetici notları belgede</label>' : ''}
-      <button type="button" class="btn btn-sm" data-bb-md>${icon('download')}Metin olarak indir</button>
-      <button type="button" class="btn btn-sm btn-primary" data-bb-pdf>${icon('download')}PDF olarak kaydet</button>
-    </div>${doc}`;
+    const reelsHtml = secEnabled('reels') && reels.length ? S('Reels senaryo örnekleri', reels.map(r => `<div class="bb-reels"><h3>${esc(r.title)}</h3>
+      ${has(r.plan.punchline) ? `<p class="bb-punch">Asıl espri: ${esc(r.plan.punchline)}</p>` : ''}
+      <ol>${(r.plan.scenes || []).map((sc, i) => `<li><b>Sahne ${i + 1} · ${esc(String(sc.duration))} sn</b>${sc.line ? ` — “${esc(sc.line)}”` : ''}</li>`).join('')}</ol></div>`).join('')) : '';
 
-  // Markanın yazı tipleri yüklenir (font örnekleri ve başlıklar markanın fontuyla görünsün)
-  try { loadFonts([b.fonts.heading, b.fonts.body].filter(Boolean)); } catch { /* yedek yazı tipi */ }
-  // Tasarım örnekleri: her tasarımın ilk sayfası görsele çizilir
-  const meta = state.meta.posts;
-  shownPosts.forEach(async p => {
-    try {
-      const s = p.data.slides[0];
-      await prepareSlide(s);
-      const blob = await slideBlob(s, meta.formats[p.data.format]);
-      if (blob) { const url = URL.createObjectURL(blob); view.querySelectorAll(`[data-bb-post="${postIdx(p)}"]`).forEach(img => { img.src = url; }); }
-    } catch { /* önizleme çizilemezse boş kalır */ }
-  });
-  // Yönetici notları iç kullanım içindir: kapatılırsa PDF ve metin çıktısına girmez
+    const coverTitle = isWeekly ? g.title : b.name;
+    const coverKicker = isWeekly ? `${b.name} · Haftalık toplantı & marka kılavuzu` : 'Marka kimliği kılavuzu';
+
+    const doc = `
+      <article class="bb-doc" id="bb-doc" style="--bb-brand:${esc(b.colors.primary || '#5b55e6')};--bb-head:'${esc(b.fonts.heading || 'inherit')}';--bb-body:'${esc(b.fonts.body || 'inherit')}'">
+        <header class="bb-cover">
+          <div class="bb-maker"><img src="/img/logo.svg" alt="" class="bb-k-logo"><div><b>ZANVAS</b><span>Markanın içerik atölyesi</span></div></div>
+          ${d.logo ? `<img class="bb-logo" src="${esc(d.logo.url)}" alt="${esc(b.name)} logosu">` : ''}
+          <p class="bb-kicker">${esc(coverKicker)}</p>
+          <h1>${esc(coverTitle)}</h1>
+          ${isWeekly && g.weekLabel ? `<p class="bb-sector">${esc(g.weekLabel)}</p>` : ''}
+          ${!isWeekly && has(b.slogan) ? `<p class="bb-slogan">“${esc(b.slogan)}”</p>` : ''}
+          ${!isWeekly && has(b.sector) ? `<p class="bb-sector">${esc(b.sector)}</p>` : ''}
+          <div class="bb-cover-foot">
+            <dl class="bb-prep">${has(profile.managerName) ? `<div><dt>Hazırlayan</dt><dd>${esc(profile.managerName)}${has(profile.managerTitle) ? `<small>${esc(profile.managerTitle)}</small>` : ''}</dd></div>` : ''}<div><dt>Tarih</dt><dd class="bb-date">${esc(today)}</dd></div></dl>
+          </div>
+        </header>
+        ${weeklySummaryHtml}
+        ${agendaHtml}
+        ${todosHtml}
+        ${notesHtml}
+        ${videosHtml}
+        ${identityHtml}
+        ${socialHtml}
+        ${reelsHtml}
+        ${!isWeekly && (has(pools.cta) || has(pools.closing) || has(pools.speech)) ? S('Sabit metinler', `<dl>${row('Çağrı (CTA)', pools.cta)}${row('Kapanış cümleleri', pools.closing)}${row('Maskot konuşmaları', pools.speech)}</dl>`) : ''}
+        ${!isWeekly && (fact('iletisim').length || fact('saat').length) ? S('İletişim', [...fact('iletisim'), ...fact('saat')].map(f => `<p><b>${esc(f.title)}:</b> ${esc(f.content)}</p>`).join('')) : ''}
+        ${!isWeekly && noteCount ? `<div class="bb-notes-sec">${S('Yönetici notları', Object.keys(NOTE_KINDS).filter(k => notes[k].length).map(k => `<h3>${esc(NOTE_KINDS[k].label)}</h3><ul class="bb-notes">${notes[k].map(nt => `<li class="${nt.pinned ? 'done' : ''}"><span class="bb-nd">${esc(dateTr(nt.createdAt))}</span>${nt.pinned ? '<b class="bb-ok">✓ Yapıldı</b> ' : ''}${esc(nt.body)}</li>`).join('')}</ul>`).join(''))}</div>` : ''}
+        <footer class="bb-foot">${esc(b.name)} · ${esc(coverTitle)} · ${esc(today)}</footer>
+      </article>`;
+
+    if (selectedId === 'history') {
+      const qLower = historyQuery.trim().toLocaleLowerCase('tr-TR');
+      const filtered = guides.filter(item => {
+        if (historyFilter !== 'hepsi' && item.status !== historyFilter) return false;
+        if (!qLower) return true;
+        const hay = [item.title, item.weekLabel, item.doneSummary, item.notes, ...(item.agenda || []).map(x => x.text), ...(item.todos || []).map(x => x.text)].join(' ').toLocaleLowerCase('tr-TR');
+        return hay.includes(qLower);
+      });
+      const historyHtml = `
+        <section class="bb-history">
+          <div class="bb-hist-bar">
+            <div class="bb-hist-filters">
+              <button type="button" class="bb-tab ${historyFilter === 'hepsi' ? 'is-active' : ''}" data-bb-hist-filter="hepsi">Tümü (${guides.length})</button>
+              <button type="button" class="bb-tab ${historyFilter === 'aktif' ? 'is-active' : ''}" data-bb-hist-filter="aktif">Aktif (${guides.filter(x => x.status !== 'tamamlandi').length})</button>
+              <button type="button" class="bb-tab ${historyFilter === 'tamamlandi' ? 'is-active' : ''}" data-bb-hist-filter="tamamlandi">Tamamlandı (${guides.filter(x => x.status === 'tamamlandi').length})</button>
+            </div>
+            <input type="search" class="bb-hist-search" data-bb-hist-q value="${esc(historyQuery)}" placeholder="Hafta, gündem veya notlarda ara...">
+          </div>
+          ${filtered.length ? `
+            <div class="bb-hist-grid">
+              ${filtered.map(item => {
+                const aDone = (item.agenda || []).filter(x => x.done).length;
+                const aTot = (item.agenda || []).length;
+                const tDone = (item.todos || []).filter(x => x.done).length;
+                const tTot = (item.todos || []).length;
+                const vTot = (item.videos || []).length;
+                const preview = clip(item.doneSummary || item.notes || '', 150);
+                return `
+                  <article class="bb-hist-card ${item.status === 'tamamlandi' ? 'is-done' : ''}">
+                    <div class="bb-hist-head">
+                      <div>
+                        <h3>${esc(item.title)}</h3>
+                        <small>${esc(item.weekLabel || dateTr(item.createdAt))}</small>
+                      </div>
+                      <span class="bb-status-pill ${item.status === 'tamamlandi' ? 'is-done' : ''}">${item.status === 'tamamlandi' ? 'Tamamlandı' : 'Aktif'}</span>
+                    </div>
+                    <div class="bb-hist-metrics">
+                      <span>Gündem: <b>${aDone}/${aTot}</b></span>
+                      <span>Yapılacaklar: <b>${tDone}/${tTot}</b></span>
+                      <span>Video: <b>${vTot}</b></span>
+                    </div>
+                    ${preview ? `<p class="bb-hist-preview">${esc(preview)}</p>` : ''}
+                    <div class="bb-hist-actions">
+                      <button type="button" class="btn btn-sm btn-primary" data-bb-select="${esc(item.id)}">Aç</button>
+                      <button type="button" class="btn btn-sm" data-bb-open-present="${esc(item.id)}">Sunumda aç</button>
+                      <button type="button" class="btn btn-sm" data-bb-md-id="${esc(item.id)}">.md indir</button>
+                      <button type="button" class="btn btn-sm" data-bb-delete-id="${esc(item.id)}">Sil</button>
+                    </div>
+                  </article>`;
+              }).join('')}
+            </div>
+          ` : `<div class="notice"><div>${guides.length ? 'Aramana uyan geçmiş hafta bulunamadı.' : 'Henüz haftalık marka kılavuzu oluşturulmadı. Yukarıdan "Yeni kılavuz oluştur" butonuna basarak ilk haftanı başlatabilirsin.'}</div></div>`}
+        </section>`;
+
+      view.innerHTML = `
+        ${identityHead(brand, 'kilavuz', 'Geçmiş haftaların toplantı kılavuzlarını incele, ara ve sun.')}
+        ${tabsHtml}
+        ${historyHtml}
+        ${createModalHtml}
+      `;
+      return;
+    }
+
+    const toolbar = `
+      <div class="bb-bar no-print">
+        ${isWeekly ? `
+          <button type="button" class="btn btn-sm" data-bb-toggle-sections>Bölümleri seç</button>
+          <button type="button" class="btn btn-sm ${presentMode ? 'btn-primary' : ''}" data-bb-present>${presentMode ? 'Düzenlemeye dön' : 'Sunum modu'}</button>
+          <button type="button" class="btn btn-sm" data-bb-next-week>${icon('plus')}Gelecek haftayı başlat</button>
+          <button type="button" class="btn btn-sm" data-bb-toggle-status>${g.status === 'tamamlandi' ? 'Aktife al' : 'Haftayı tamamla'}</button>
+          <button type="button" class="btn btn-sm" data-bb-delete-guide title="Bu kılavuzu sil">Sil</button>
+        ` : `<span class="grow small muted">Klasik marka kimliği kılavuzu</span>`}
+        <span class="grow"></span>
+        ${!isWeekly && noteCount ? '<label class="check small"><input type="checkbox" data-bb-notes checked> Yönetici notları belgede</label>' : ''}
+        <button type="button" class="btn btn-sm" data-bb-md>${icon('download')}Metin (.md)</button>
+        <button type="button" class="btn btn-sm btn-primary" data-bb-pdf>${icon('download')}PDF olarak kaydet</button>
+      </div>`;
+
+    view.innerHTML = `
+      ${identityHead(brand, 'kilavuz', 'Haftalık toplantı kılavuzları oluştur, gündeme tik at, videolarını izlet ve sun.')}
+      ${tabsHtml}
+      ${toolbar}
+      ${sectionsDrawerHtml}
+      ${doc}
+      ${createModalHtml}
+    `;
+
+    try { loadFonts([b.fonts.heading, b.fonts.body].filter(Boolean)); } catch { /* yedek */ }
+    if (secEnabled('social')) {
+      const meta = state.meta.posts;
+      shownPosts.forEach(async p => {
+        try {
+          const s = p.data.slides[0];
+          await prepareSlide(s);
+          const blob = await slideBlob(s, meta.formats[p.data.format]);
+          if (blob) { const url = URL.createObjectURL(blob); view.querySelectorAll(`[data-bb-post="${postIdx(p)}"]`).forEach(img => { img.src = url; }); }
+        } catch { /* önizleme çizilemezse boş kalır */ }
+      });
+    }
+  }
+
   let withNotes = true;
-  view.onchange = e => { if (e.target.matches('[data-bb-notes]')) { withNotes = e.target.checked; view.querySelector('#bb-doc').classList.toggle('bb-no-notes', !withNotes); } };
 
-  view.onclick = e => {
-    if (e.target.closest('[data-bb-pdf]')) {
+  view.oninput = e => {
+    if (e.target.matches('[data-bb-hist-q]')) {
+      const pos = e.target.selectionStart;
+      historyQuery = e.target.value;
+      render();
+      const el = view.querySelector('[data-bb-hist-q]');
+      if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch { /* yok */ } }
+    }
+  };
+
+  view.onchange = async e => {
+    const t = e.target;
+    if (t.matches('[data-bb-notes]')) {
+      withNotes = t.checked;
+      view.querySelector('#bb-doc')?.classList.toggle('bb-no-notes', !withNotes);
+      return;
+    }
+    const g = currentGuide();
+    if (!g) return;
+
+    if (t.matches('[data-bb-sec-toggle]')) {
+      const key = t.dataset.bbSecToggle;
+      const next = { ...g.sections, [key]: t.checked };
+      if (await saveGuidePatch(g.id, { sections: next }, true)) render();
+      return;
+    }
+    if (t.matches('[data-bb-agenda-chk]')) {
+      const idx = Number(t.dataset.bbAgendaChk);
+      const next = g.agenda.map((x, i) => (i === idx ? { ...x, done: t.checked } : x));
+      if (await saveGuidePatch(g.id, { agenda: next }, true)) render();
+      return;
+    }
+    if (t.matches('[data-bb-todo-chk]')) {
+      const idx = Number(t.dataset.bbTodoChk);
+      const next = g.todos.map((x, i) => (i === idx ? { ...x, done: t.checked } : x));
+      if (await saveGuidePatch(g.id, { todos: next }, true)) render();
+    }
+  };
+
+  view.onsubmit = async e => {
+    const form = e.target;
+    if (form.matches('[data-bb-create-form]')) {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const title = String(fd.get('title') || '').trim();
+      const weekStart = String(fd.get('weekStart') || '');
+      const weekEnd = String(fd.get('weekEnd') || '');
+      const sections = {};
+      for (const s of SECTION_META) sections[s.key] = fd.get(`sec_${s.key}`) === 'on';
+      const carryOverFromId = fd.get('carryOver') === 'on' && guides[0] ? guides[0].id : null;
+      try {
+        const res = await api.createBrandGuide(brand.id, {
+          title,
+          weekStart,
+          weekEnd,
+          weekLabel: formatRangeLabel(weekStart, weekEnd),
+          sections,
+          carryOverFromId
+        });
+        guides = [res.guide, ...guides];
+        selectedId = res.guide.id;
+        showCreateModal = false;
+        toast('Yeni haftalık kılavuz oluşturuldu.', 'ok');
+        render();
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+
+    const g = currentGuide();
+    if (!g) return;
+
+    if (form.matches('[data-bb-add-agenda]')) {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const txt = String(fd.get('text') || '').trim();
+      const note = String(fd.get('note') || '').trim();
+      if (!txt) return;
+      const next = [...g.agenda, { id: uid(), text: txt, note, done: false }];
+      if (await saveGuidePatch(g.id, { agenda: next })) render();
+      return;
+    }
+
+    if (form.matches('[data-bb-add-todo]')) {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const txt = String(fd.get('text') || '').trim();
+      const owner = String(fd.get('owner') || '').trim();
+      if (!txt) return;
+      const next = [...g.todos, { id: uid(), text: txt, owner, done: false }];
+      if (await saveGuidePatch(g.id, { todos: next })) render();
+      return;
+    }
+
+    if (form.matches('[data-bb-upload-video]')) {
+      e.preventDefault();
+      const file = form.querySelector('input[type="file"]')?.files?.[0];
+      if (!file) return;
+      const fd = new FormData(form);
+      const title = String(fd.get('title') || file.name.replace(/\.[^.]+$/, '')).trim();
+      const note = String(fd.get('note') || '').trim();
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Yükleniyor…'; }
+      try {
+        const res = await api.uploadBrandGuideVideo(brand.id, g.id, file, title, note);
+        guides = guides.map(x => (x.id === g.id ? res.guide : x));
+        toast('Video kılavuza eklendi.', 'ok');
+        render();
+      } catch (err) {
+        toast(err.message, 'error');
+        if (btn) { btn.disabled = false; btn.textContent = 'Videoyu ekle'; }
+      }
+    }
+  };
+
+  view.onclick = async e => {
+    const t = e.target;
+    if (t.closest('[data-bb-select]')) {
+      selectedId = t.closest('[data-bb-select]').dataset.bbSelect;
+      presentMode = false;
+      showSectionsEditor = false;
+      render();
+      return;
+    }
+    if (t.closest('[data-bb-open-present]')) {
+      selectedId = t.closest('[data-bb-open-present]').dataset.bbOpenPresent;
+      presentMode = true;
+      showSectionsEditor = false;
+      render();
+      return;
+    }
+    if (t.closest('[data-bb-hist-filter]')) {
+      historyFilter = t.closest('[data-bb-hist-filter]').dataset.bbHistFilter;
+      render();
+      return;
+    }
+    if (t.closest('[data-bb-md-id]')) {
+      const target = guides.find(x => x.id === t.closest('[data-bb-md-id]').dataset.bbMdId);
+      if (target) downloadBlob(new Blob([guideToMarkdown(data, target)], { type: 'text/markdown;charset=utf-8' }), `${safeName(data.d.brand.name)}_${safeName(target.title)}.md`);
+      return;
+    }
+    if (t.closest('[data-bb-delete-id]')) {
+      const target = guides.find(x => x.id === t.closest('[data-bb-delete-id]').dataset.bbDeleteId);
+      if (!target || !confirm(`"${target.title}" kılavuzunu silmek istediğine emin misin?`)) return;
+      try {
+        await api.deleteBrandGuide(brand.id, target.id);
+        guides = guides.filter(x => x.id !== target.id);
+        toast('Kılavuz silindi.', 'ok');
+        render();
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    if (t.closest('[data-bb-open-create]') || t.closest('[data-bb-next-week]')) {
+      showCreateModal = true;
+      render();
+      return;
+    }
+    if (t.closest('[data-bb-close-modal]') || t.matches('[data-bb-modal-bg]')) {
+      showCreateModal = false;
+      render();
+      return;
+    }
+    if (t.closest('[data-bb-toggle-sections]')) {
+      showSectionsEditor = !showSectionsEditor;
+      render();
+      return;
+    }
+    if (t.closest('[data-bb-present]')) {
+      presentMode = !presentMode;
+      render();
+      return;
+    }
+    if (t.closest('[data-bb-pdf]')) {
       toast('Yazdırma penceresinde hedef olarak "PDF olarak kaydet"i seç.', 'info', 5000);
       document.body.classList.add('bb-print');
       window.addEventListener('afterprint', () => document.body.classList.remove('bb-print'), { once: true });
       setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove('bb-print'), 1000); }, 300);
       return;
     }
-    if (e.target.closest('[data-bb-md]')) downloadBlob(new Blob([toMarkdown(data, { channels, pillars, colors, hashtags, today, examples, shownPosts, withNotes })], { type: 'text/markdown;charset=utf-8' }), `${safeName(b.name)}_marka_kilavuzu.md`);
+
+    const g = currentGuide();
+    if (t.closest('[data-bb-md]')) {
+      const md = g ? guideToMarkdown(data, g) : toMarkdown(data, { channels: channelsOf(data.d), pillars: pillarsOf(data.ideas), colors: [], hashtags: [], today: dateTr(new Date().toISOString()), examples: [], shownPosts: [], withNotes });
+      downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${safeName(data.d.brand.name)}_${safeName(g ? g.title : 'marka_kilavuzu')}.md`);
+      return;
+    }
+    if (!g) return;
+
+    if (t.closest('[data-bb-save-summary]')) {
+      const val = view.querySelector('[data-bb-done-summary]')?.value || '';
+      await saveGuidePatch(g.id, { doneSummary: val });
+      return;
+    }
+    if (t.closest('[data-bb-save-notes]')) {
+      const val = view.querySelector('[data-bb-meeting-notes]')?.value || '';
+      await saveGuidePatch(g.id, { notes: val });
+      return;
+    }
+    if (t.closest('[data-bb-pull-tasks]')) {
+      const existing = new Set(g.todos.map(x => x.text.toLowerCase()));
+      const openTasks = (data.tasks || []).filter(tk => tk.status !== 'yapildi' && !existing.has(tk.title.toLowerCase()));
+      if (!openTasks.length) return toast('Aktarılacak yeni açık görev bulunamadı.', 'info');
+      const next = [...g.todos, ...openTasks.slice(0, 15).map(tk => ({ id: uid(), text: tk.title, owner: '', done: false }))];
+      if (await saveGuidePatch(g.id, { todos: next })) render();
+      return;
+    }
+    if (t.closest('[data-bb-pull-notes]')) {
+      const allNotes = Object.values(data.notes || {}).flat();
+      if (!allNotes.length) return toast('Aktarılacak marka notu bulunamadı.', 'info');
+      const addText = allNotes.slice(0, 10).map(nt => `- ${nt.body}`).join('\n');
+      const cur = view.querySelector('[data-bb-meeting-notes]')?.value || g.notes || '';
+      const combined = cur ? `${cur.trim()}\n\n${addText}` : addText;
+      if (await saveGuidePatch(g.id, { notes: combined })) render();
+      return;
+    }
+    if (t.closest('[data-bb-agenda-del]')) {
+      const idx = Number(t.closest('[data-bb-agenda-del]').dataset.bbAgendaDel);
+      const next = g.agenda.filter((_, i) => i !== idx);
+      if (await saveGuidePatch(g.id, { agenda: next }, true)) render();
+      return;
+    }
+    if (t.closest('[data-bb-todo-del]')) {
+      const idx = Number(t.closest('[data-bb-todo-del]').dataset.bbTodoDel);
+      const next = g.todos.filter((_, i) => i !== idx);
+      if (await saveGuidePatch(g.id, { todos: next }, true)) render();
+      return;
+    }
+    if (t.closest('[data-bb-video-del]')) {
+      const vid = t.closest('[data-bb-video-del]').dataset.bbVideoDel;
+      try {
+        const res = await api.deleteBrandGuideVideo(brand.id, g.id, vid);
+        guides = guides.map(x => (x.id === g.id ? res.guide : x));
+        toast('Video kaldırıldı.', 'ok');
+        render();
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+    if (t.closest('[data-bb-toggle-status]')) {
+      const nextStatus = g.status === 'tamamlandi' ? 'aktif' : 'tamamlandi';
+      if (await saveGuidePatch(g.id, { status: nextStatus })) render();
+      return;
+    }
+    if (t.closest('[data-bb-delete-guide]')) {
+      if (!confirm(`"${g.title}" kılavuzunu silmek istediğine emin misin?`)) return;
+      try {
+        await api.deleteBrandGuide(brand.id, g.id);
+        guides = guides.filter(x => x.id !== g.id);
+        selectedId = guides[0]?.id || 'classic';
+        toast('Kılavuz silindi.', 'ok');
+        render();
+      } catch (err) { toast(err.message, 'error'); }
+    }
   };
+
+  render();
 }
 
-// Metin hâli (.md): Word, Google Dokümanlar ya da Notion'a yapıştırılabilir
+function guideToMarkdown(data, g) {
+  const b = data.d.brand;
+  const stats = computeWeeklyStats(data, g);
+  const L = [`# ${b.name} — ${g.title}`, g.weekLabel ? `_${g.weekLabel}_` : '', ''];
+  if (g.sections.weeklySummary) {
+    L.push('## Bu hafta neler yaptık?', `- Post / Carousel: ${stats.postCount}`, `- Reels / Video: ${stats.reelsCount}`, `- Tasarım: ${stats.designCount}`, `- Tamamlanan görev: ${stats.tasksDoneCount}`, `- Yeni fikir: ${stats.ideasCount}`, '');
+    if (g.doneSummary) L.push(g.doneSummary, '');
+  }
+  if (g.sections.agenda) {
+    L.push('## Toplantı gündem maddeleri', '');
+    g.agenda.forEach(x => L.push(`- [${x.done ? 'x' : ' '}] ${x.text}${x.note ? ` — ${x.note}` : ''}`));
+    L.push('');
+  }
+  if (g.sections.todos) {
+    L.push('## Yapılacaklar listesi', '');
+    g.todos.forEach(x => L.push(`- [${x.done ? 'x' : ' '}] ${x.text}${x.owner ? ` (${x.owner})` : ''}`));
+    L.push('');
+  }
+  if (g.sections.notes && g.notes) L.push('## Toplantı notları', '', g.notes, '');
+  if (g.sections.videos && g.videos.length) {
+    L.push('## Editlenen videolar', '');
+    g.videos.forEach(v => L.push(`- **${v.title}**${v.note ? `: ${v.note}` : ''}`));
+    L.push('');
+  }
+  return L.join('\n');
+}
+
 function toMarkdown({ d, reels, notes, profile }, { channels, pillars, colors, hashtags, today, examples, shownPosts, withNotes }) {
   const b = d.brand; const idt = d.identity || {}; const book = d.book || {}; const mem = d.memory || {}; const q = d.questions || [];
   const pools = b.textPools || {};
-  const L = [`# ${b.name} — Marka kimliği kılavuzu`, `_${[has(profile.managerName) ? `Hazırlayan: ${profile.managerName}${has(profile.managerTitle) ? ` (${profile.managerTitle})` : ''}` : '', today, 'Zanvas'].filter(Boolean).join(' · ')}_`, ''];
+  const L = [`# ${b.name} — Marka kimliği kılavuzu`, `_${[has(profile.managerName) ? `Hazırlayan: ${profile.managerName}${has(profile.managerTitle) ? ` (${profile.managerTitle})` : ''}` : '', today, 'ZANVAS'].filter(Boolean).join(' · ')}_`, ''];
   const kv = (k, v) => { if (has(v)) L.push(`- **${k}:** ${Array.isArray(v) ? v.join(', ') : v}`); };
   const h = t => L.push('', `## ${t}`, '');
   h('Marka'); kv('Marka adı', b.name); kv('Sektör', b.sector); kv('Slogan', b.slogan); if (has(b.description)) L.push('', b.description);

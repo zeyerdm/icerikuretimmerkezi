@@ -36,7 +36,7 @@ async function request(method, url, body, headers = {}) {
   if (!res.ok) {
     const e = (data && data.error) || {};
     // Telefondan erişimde oturum düştüyse giriş sayfasına
-    if (res.status === 401 && e.code === 'LOGIN_REQUIRED') location.href = e.login || '/giris';
+    if (res.status === 401 && e.code === 'LOGIN_REQUIRED') location.href = '/giris';
     // Ücretli işlem onayı: tahmini tutar sınırı aşıyor; kullanıcı onaylarsa aynı istek onayla tekrar gönderilir
     if (e.code === 'COST_CONFIRM') return confirmCost(e.message, () => request(method, url + (body instanceof Blob ? (url.includes('?') ? '&' : '?') + 'confirmCost=1' : ''), body instanceof Blob ? body : Object.assign({}, body || {}, { confirmCost: true }), headers));
     throw new ApiError(res.status, e.code || 'ERROR', e.message || 'İstek başarısız oldu.');
@@ -160,6 +160,15 @@ export const api = {
   updateBrand: (id, body) => request('PATCH', b(id), body),
   deleteBrand: id => request('DELETE', b(id)),
   overview: id => request('GET', b(id) + '/overview'),
+
+  brandGuides: id => request('GET', `${b(id)}/guides`),
+  brandGuide: (id, gid) => request('GET', `${b(id)}/guides/${encodeURIComponent(gid)}`),
+  createBrandGuide: (id, body) => request('POST', `${b(id)}/guides`, body),
+  updateBrandGuide: (id, gid, body) => request('PATCH', `${b(id)}/guides/${encodeURIComponent(gid)}`, body),
+  deleteBrandGuide: (id, gid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}`),
+  uploadBrandGuideVideo: (id, gid, file, title = '', note = '') =>
+    request('POST', `${b(id)}/guides/${encodeURIComponent(gid)}/videos?title=${encodeURIComponent(title)}&note=${encodeURIComponent(note)}`, file, { 'Content-Type': file.type || 'application/octet-stream' }),
+  deleteBrandGuideVideo: (id, gid, vid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}/videos/${encodeURIComponent(vid)}`),
 
   assets: (id, category) => request('GET', b(id) + '/assets' + (category ? '?category=' + encodeURIComponent(category) : '')),
   uploadAsset: (id, file, category, label, pack = '') =>
