@@ -40,7 +40,7 @@ test('Uzaktan erişim: kapalıyken reddedilir; açılınca şifreli oturum, kili
     assert.equal(home.status, 302); assert.equal(home.headers.location, '/giris');
     assert.equal((await remoteReq(s.base, 'GET', '/api/brands')).status, 401);
     const page = await remoteReq(s.base, 'GET', '/giris');
-    assert.equal(page.status, 200); assert.match(page.text, /KREATİFHANE[\s\S]*type="password"/);
+    assert.equal(page.status, 200); assert.match(page.text, /Zanvas[\s\S]*type="password"/);
 
     // Yanlış şifre → hata; 5 yanlışta kilit (doğru şifre de kabul edilmez)
     const bad = await remoteReq(s.base, 'POST', '/api/remote/login', { form: { password: 'yanlis' } });

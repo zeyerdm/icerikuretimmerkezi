@@ -3,16 +3,16 @@
  "packs": [
   {
    "id": "temel",
-   "name": "Kreatifhane temel öğeler",
+   "name": "Zanvas temel öğeler",
    "file": "temel.json",
    "format": "items",
    "recolor": true,
-   "source": "Kreatifhane (özgün)",
+   "source": "Zanvas (özgün)",
    "url": "",
    "license": {
-    "spdx": "LicenseRef-Kreatifhane",
-    "title": "Kreatifhane özgün çizim",
-    "holder": "Kreatifhane",
+    "spdx": "LicenseRef-Zanvas",
+    "title": "Zanvas özgün çizim",
+    "holder": "Zanvas",
     "commercial": true,
     "attribution": false
    },
@@ -114,12 +114,12 @@
    "file": "afis.json",
    "format": "items",
    "recolor": true,
-   "source": "Kreatifhane (özgün)",
+   "source": "Zanvas (özgün)",
    "url": "",
    "license": {
-    "spdx": "LicenseRef-Kreatifhane",
-    "title": "Kreatifhane özgün çizim",
-    "holder": "Kreatifhane",
+    "spdx": "LicenseRef-Zanvas",
+    "title": "Zanvas özgün çizim",
+    "holder": "Zanvas",
     "commercial": true,
     "attribution": false
    },

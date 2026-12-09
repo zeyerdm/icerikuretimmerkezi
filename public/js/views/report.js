@@ -118,7 +118,7 @@ export async function renderReport(view, brand) {
       <article class="report card" style="--rep:${esc(brand.colors.primary || '#7d6bf0')}">
         <header class="rep-head">
           ${brand.logoUrl ? `<img src="${esc(brand.logoUrl)}" alt="">` : ''}
-          <div><div class="rep-kicker">Aylık içerik raporu</div><h1>${esc(brand.name)} · ${esc(label)}</h1><div class="xsmall muted">Oluşturuldu: ${esc(now.toLocaleString('tr-TR'))} · KREATİFHANE</div></div>
+          <div><div class="rep-kicker">Aylık içerik raporu</div><h1>${esc(brand.name)} · ${esc(label)}</h1><div class="xsmall muted">Oluşturuldu: ${esc(now.toLocaleString('tr-TR'))} · Zanvas</div></div>
         </header>
         <section class="rep-kpis">
           ${[['Planlanan', planned.length], ['Yayınlanan', published.length], ['Tamamlanan', completed.length], ['Yeni içerik kaydı', created.length], ['Yeni fikir', ideas.length], ['Ort. etkileşim', avg != null ? '%' + avg : '—']].map(([l, v]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}

@@ -14,6 +14,7 @@ import { loginPage, codeLoginPage, registerPage, forgotPage, resetPage, changePa
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LOGO = fs.readFileSync(path.join(HERE, 'logo.svg'));
+const ICON = fs.readFileSync(path.join(HERE, 'icon.svg'));
 export const COOKIE = 'zv_oturum';
 
 // Basit hız sınırı (bellekte): anahtar başına pencere içinde en çok n deneme
@@ -136,6 +137,7 @@ export function createGateway({
   app.get('/saglik', (req, res) => res.json({ ok: true }));
   app.get('/hesap/stil.css', (req, res) => { res.setHeader('Cache-Control', 'public, max-age=3600'); res.type('css').send(STYLE); });
   app.get('/hesap/logo.svg', (req, res) => { res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('image/svg+xml').send(LOGO); });
+  app.get('/hesap/icon.svg', (req, res) => { res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('image/svg+xml').send(ICON); });
 
   const form = express.urlencoded({ extended: false, limit: '8kb' });
   const current = req => {

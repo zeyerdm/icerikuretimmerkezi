@@ -224,7 +224,7 @@ export function renderChrome() {
     foot.innerHTML = '';
   } else {
     nav.onclick = null;
-    head.innerHTML = '<div class="logo"><img class="logo-mark" src="/img/logo.svg" alt=""><div>KREATİFHANE<small>Kreatif Yönetim Platformu</small></div></div>';
+    head.innerHTML = '<div class="logo"><img class="logo-mark" src="/img/logo.svg" alt=""><div>Zanvas<small>Markanın içerik atölyesi</small></div></div>';
     // Görev/not tam sayfaları Çalışma masası, Yapay zekâ sayfaları Ayarlar altında sayılır
     const owner = { newBrand: 'brands', tasks: 'desk', notes: 'desk', ai: 'settings' }[r.page] || r.page;
     nav.innerHTML = CENTER_NAV.map(n => navLink(n.hash, n.label, n.icon, owner === n.page)).join('');

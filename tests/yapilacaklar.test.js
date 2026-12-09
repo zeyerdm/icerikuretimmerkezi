@@ -192,7 +192,7 @@ test("Post'ta kendi maddelerin: isteme girer, kayıtta saklanır", async () => {
 
 test('Asistan Reels: fikirler İçerik fikirlerine (Reels türü), senaryo Prompt Studio\'da; takvim içeriği senaryoya bağlanır', async () => {
   const turns = [];
-  const provider = router({ "Sen 'KREATİFHANE'": () => turns.shift() || { reply: 'Tamam.', actions: [] } });
+  const provider = router({ "Sen 'Zanvas'": () => turns.shift() || { reply: 'Tamam.', actions: [] } });
   const s = await startServer({ aiProvider: provider });
   try {
     const b = (await s.request('POST', '/api/brands', { name: 'Asistanlı' })).data.brand;
