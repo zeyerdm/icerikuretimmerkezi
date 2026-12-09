@@ -12,12 +12,12 @@ function layout({ title, lead, body, error, notice }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${esc(title)} · Zanvas</title>
-<link rel="icon" href="/hesap/logo.svg" type="image/svg+xml">
+<link rel="icon" href="/hesap/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/hesap/stil.css">
 </head>
 <body>
 <main class="zv-auth">
-  <a class="zv-brand" href="/hesap/giris"><img src="/hesap/logo.svg" alt="" width="36" height="36"><span>ZANVAS</span></a>
+  <a class="zv-brand" href="/hesap/giris"><img src="/hesap/logo.svg" alt="Zanvas" width="112" height="40"></a>
   <section class="zv-card">
     <h1>${esc(title)}</h1>
     ${lead ? `<p class="zv-lead">${lead}</p>` : ''}
@@ -114,7 +114,7 @@ export const STYLE = `
 body { margin:0; min-height:100vh; background: radial-gradient(1200px 600px at 50% -10%, #e9e8ff 0%, var(--bg) 60%); color: var(--navy); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
 .zv-auth { max-width: 420px; margin: 0 auto; padding: 48px 16px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
 .zv-brand { display:flex; align-items:center; gap:10px; text-decoration:none; color: var(--primary); font-weight:700; letter-spacing:.28em; font-size:14px; }
-.zv-brand img { border-radius: 9px; }
+.zv-brand img { display:block; height:40px; width:auto; }
 .zv-card { width:100%; background:#fff; border:1px solid var(--line); border-radius: 20px; padding: 28px 24px; box-shadow: 0 20px 50px -30px rgba(15,23,51,.35); }
 h1 { font-size: 26px; margin: 0 0 6px; font-weight: 600; letter-spacing: -.01em; }
 .zv-lead { color: var(--muted); margin: 0 0 14px; font-size: 14px; }

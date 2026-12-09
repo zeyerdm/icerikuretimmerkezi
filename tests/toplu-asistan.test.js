@@ -18,7 +18,7 @@ const REELS = {
 
 function assistantProvider(turns) {
   return fakeProvider([prompt => {
-    if (prompt.startsWith("Sen 'KREATİFHANE'")) return turns.shift() || { reply: 'Tamam.', actions: [] };
+    if (prompt.startsWith("Sen 'Zanvas'")) return turns.shift() || { reply: 'Tamam.', actions: [] };
     if (prompt.includes('Instagram içerik yazarısın')) return { title: 'Sınav kahvesi', slides: [{ title: 'Kapak', body: 'Alt' }, { title: 'İpucu', body: 'Su iç' }, { title: 'Son', body: 'Mola' }], caption: 'Açıklama', hashtags: ['#sinav'] };
     // Reels tek akış: asistanın Reels'i önce plan (REELS), sonra Flow şablonuna dökülen sahneler
     if (prompt.startsWith('PROMPT STUDIO · SAHNELİ')) return { title: 'Vize kahvesi', scenes: [1, 2, 3, 4, 5, 6].map(n => ({ title: 'S' + n, prompt: `SAHNE ${n} — Sahne\nVideo formatı ve süre:\nDikey 9:16 video, 7 saniye.` })) };

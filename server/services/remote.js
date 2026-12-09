@@ -170,7 +170,7 @@ export function createRemoteAccess({ settings, spawnImpl = nodeSpawn, binPaths =
         try { ok = new URL(origin).host.toLowerCase() === String(req.headers.host || '').toLowerCase(); } catch { ok = false; }
         if (!ok) return res.status(403).json({ error: { code: 'FORBIDDEN_ORIGIN', message: 'Başka bir siteden gelen istek reddedildi.' } });
       }
-      if (req.path === '/giris' || (req.path === '/api/remote/login' && req.method === 'POST') || req.path === '/img/logo.svg') return next();
+      if (req.path === '/giris' || (req.path === '/api/remote/login' && req.method === 'POST') || req.path === '/img/logo.svg' || req.path === '/img/logo-full.svg') return next();
       if (!service.authed(req)) {
         if (req.path.startsWith('/api/')) return res.status(401).json({ error: { code: 'LOGIN_REQUIRED', message: 'Oturum süresi doldu. Sayfayı yenileyip şifreyle tekrar gir.' } });
         return res.redirect(302, '/giris');
@@ -188,16 +188,16 @@ export function createRemoteAccess({ settings, spawnImpl = nodeSpawn, binPaths =
 
 // Giriş sayfası: betiksiz düz form (CSP'ye uygun), markalı ve telefona uygun
 export function loginPage({ error = '' } = {}) {
-  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KREATİFHANE · Giriş</title>
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zanvas · Giriş</title>
 <link rel="icon" href="/img/logo.svg"><style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f4ef;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1b1f3b;padding:16px}
 form{background:#fff;border:1px solid #e6e4de;border-radius:18px;padding:28px 22px;width:100%;max-width:380px;box-shadow:0 10px 30px rgba(27,31,59,.08)}
-.b{display:flex;align-items:center;gap:10px;margin-bottom:18px}.b img{width:40px;height:40px;border-radius:10px}.b b{letter-spacing:.08em}.b span{display:block;font-size:12px;color:#50535f}
+.b{margin-bottom:18px}.b img{display:block;height:40px;width:auto}
 label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}input{width:100%;font-size:16px;padding:12px 14px;border:1px solid #d6d3ca;border-radius:12px}
 button{margin-top:14px;width:100%;font-size:16px;font-weight:700;padding:12px;border:0;border-radius:12px;background:#5b55e6;color:#fff}
 .e{background:#fde2e2;color:#a12b2b;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:12px}p.h{font-size:12px;color:#50535f;margin:14px 0 0}
 </style></head><body><form method="post" action="/api/remote/login">
-<div class="b"><img src="/img/logo.svg" alt=""><div><b>KREATİFHANE</b><span>Kreatif Yönetim Platformu</span></div></div>
+<div class="b"><img src="/img/logo-full.svg" alt="Zanvas"></div>
 ${error ? `<div class="e" role="alert">${error}</div>` : ''}
 <label for="p">Şifre</label><input id="p" name="password" type="password" autocomplete="current-password" required autofocus>
 <button type="submit">Giriş yap</button><p class="h">Bilgisayarındaki uygulamaya güvenli bağlantıyla bağlanıyorsun.</p></form></body></html>`;

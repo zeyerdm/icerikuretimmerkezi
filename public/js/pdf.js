@@ -20,7 +20,7 @@ export async function canvasesToPdf(canvases, { title = 'Tasarım' } = {}) {
   obj(2, () => push(`<< /Type /Pages /Count ${n} /Kids [${canvases.map((_, i) => `${pageId(i)} 0 R`).join(' ')}] >>`));
   // Başlık UTF-16BE (Türkçe harfler bozulmasın)
   const utf16 = str => `<FEFF${[...String(str).slice(0, 120)].map(ch => { const c = ch.codePointAt(0); return c > 0xffff ? '' : c.toString(16).padStart(4, '0'); }).join('')}>`;
-  obj(3, () => push(`<< /Title ${utf16(title || 'Tasarım')} /Producer (Kreatifhane) >>`));
+  obj(3, () => push(`<< /Title ${utf16(title || 'Tasarım')} /Producer (Zanvas) >>`));
   for (let i = 0; i < n; i++) {
     const c = canvases[i];
     const w = +(c.width * 0.75).toFixed(2); const h = +(c.height * 0.75).toFixed(2);

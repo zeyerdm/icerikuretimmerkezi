@@ -1,21 +1,26 @@
 /* ZANVAS — Lexonomi tasarım sistemi üzerine küçük eklemeler */
 
-.brand-logo.kh-logo {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+/* Logo: renkli tam logo; açılış videosunun üstündeyken yazısı beyaz olan sürüm */
+.brand-full {
+  display: block;
+  height: 32px;
+  width: auto;
 }
 
-.brand-word {
-  background: linear-gradient(90deg, #5B55E6, #8B5CF6);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+.brand-full-white {
+  display: none;
 }
 
-.site-header.on-hero:not(:has(.mobile-menu:not([hidden]))) .brand-word {
-  background: none;
-  -webkit-text-fill-color: #fff;
+.site-header.on-hero:not(:has(.mobile-menu:not([hidden]))) .brand-full-color {
+  display: none;
+}
+
+.site-header.on-hero:not(:has(.mobile-menu:not([hidden]))) .brand-full-white {
+  display: block;
+}
+
+.site-footer .brand-full {
+  height: 38px;
 }
 
 /* Modül videoları */
@@ -57,9 +62,9 @@
 
 /* Akış merkezi: uygulama logosu */
 .flow-hub img {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
 }
 
 /* Bütün modüller: dört grup */

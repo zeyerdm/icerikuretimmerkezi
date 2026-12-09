@@ -1,4 +1,4 @@
-# Özgün temel öğeler (Kreatifhane): şekiller, oklar, çizgiler, çerçeveler, konuşma balonları, etiketler, rozetler,
+# Özgün temel öğeler (Zanvas): şekiller, oklar, çizgiler, çerçeveler, konuşma balonları, etiketler, rozetler,
 # dekoratif süsler, arka plan desenleri ve dokular. Hepsi viewBox 0 0 100 100 (desen/doku 0 0 200 200), tek renk
 # (currentColor) olduğu için düzenleyicide rengi değiştirilebilir. Çıktı: public/vendor/packs/temel.json
 import json, math, os

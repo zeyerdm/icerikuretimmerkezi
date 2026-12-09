@@ -109,7 +109,7 @@ export async function renderBrandBook(view, brand) {
   const doc = `
     <article class="bb-doc" id="bb-doc" style="--bb-brand:${esc(b.colors.primary || '#5b55e6')};--bb-head:'${esc(b.fonts.heading || 'inherit')}';--bb-body:'${esc(b.fonts.body || 'inherit')}'">
       <header class="bb-cover">
-        <div class="bb-maker"><img src="/img/logo.svg" alt="" class="bb-k-logo"><div><b>KREATİFHANE</b><span>Kreatif Yönetim Platformu</span></div></div>
+        <div class="bb-maker"><img src="/img/logo.svg" alt="" class="bb-k-logo"><div><b>Zanvas</b><span>Markanın içerik atölyesi</span></div></div>
         ${d.logo ? `<img class="bb-logo" src="${esc(d.logo.url)}" alt="${esc(b.name)} logosu">` : ''}
         <p class="bb-kicker">Marka kimliği kılavuzu</p>
         <h1>${esc(b.name)}</h1>
@@ -189,7 +189,7 @@ export async function renderBrandBook(view, brand) {
 function toMarkdown({ d, reels, notes, profile }, { channels, pillars, colors, hashtags, today, examples, shownPosts, withNotes }) {
   const b = d.brand; const idt = d.identity || {}; const book = d.book || {}; const mem = d.memory || {}; const q = d.questions || [];
   const pools = b.textPools || {};
-  const L = [`# ${b.name} — Marka kimliği kılavuzu`, `_${[has(profile.managerName) ? `Hazırlayan: ${profile.managerName}${has(profile.managerTitle) ? ` (${profile.managerTitle})` : ''}` : '', today, 'KREATİFHANE'].filter(Boolean).join(' · ')}_`, ''];
+  const L = [`# ${b.name} — Marka kimliği kılavuzu`, `_${[has(profile.managerName) ? `Hazırlayan: ${profile.managerName}${has(profile.managerTitle) ? ` (${profile.managerTitle})` : ''}` : '', today, 'Zanvas'].filter(Boolean).join(' · ')}_`, ''];
   const kv = (k, v) => { if (has(v)) L.push(`- **${k}:** ${Array.isArray(v) ? v.join(', ') : v}`); };
   const h = t => L.push('', `## ${t}`, '');
   h('Marka'); kv('Marka adı', b.name); kv('Sektör', b.sector); kv('Slogan', b.slogan); if (has(b.description)) L.push('', b.description);

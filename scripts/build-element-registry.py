@@ -5,8 +5,8 @@ D = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 've
 J = lambda f: json.load(open(os.path.join(D, f)))
 MIT = lambda holder: {'spdx': 'MIT', 'title': 'MIT', 'holder': holder, 'commercial': True, 'attribution': False, 'noticeFile': 'LICENSES.txt'}
 packs = [
-  {'id': 'temel', 'name': 'Kreatifhane temel öğeler', 'file': 'temel.json', 'format': 'items', 'recolor': True, 'source': 'Kreatifhane (özgün)', 'url': '',
-   'license': {'spdx': 'LicenseRef-Kreatifhane', 'title': 'Kreatifhane özgün çizim', 'holder': 'Kreatifhane', 'commercial': True, 'attribution': False}},
+  {'id': 'temel', 'name': 'Zanvas temel öğeler', 'file': 'temel.json', 'format': 'items', 'recolor': True, 'source': 'Zanvas (özgün)', 'url': '',
+   'license': {'spdx': 'LicenseRef-Zanvas', 'title': 'Zanvas özgün çizim', 'holder': 'Zanvas', 'commercial': True, 'attribution': False}},
   {'id': 'iconpark', 'name': 'IconPark ikonları', 'file': 'iconpark.json', 'format': 'items', 'recolor': True, 'source': 'IconPark (ByteDance), @iconify-json/icon-park 1.2.4', 'url': 'https://github.com/bytedance/IconPark',
    'license': {'spdx': 'Apache-2.0', 'title': 'Apache License 2.0', 'holder': 'Bytedance Inc.', 'commercial': True, 'attribution': False, 'noticeFile': 'LICENSE-Apache-2.0.txt'}},
   {'id': 'sosyal', 'name': 'Sosyal medya logoları', 'file': 'sosyal.json', 'format': 'items', 'recolor': True, 'source': 'Simple Icons, @iconify-json/simple-icons 1.2.103', 'url': 'https://github.com/simple-icons/simple-icons',

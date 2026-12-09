@@ -74,7 +74,7 @@ export function createSiteReader({ fetchImpl = fetch, lookup = (h) => dns.lookup
       await checkHost(url);
       let res;
       try {
-        res = await fetchImpl(url.href, { redirect: 'manual', signal: AbortSignal.timeout(PAGE_TIMEOUT_MS), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KreatifhaneBot/1.0)', Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'tr,en;q=0.8' } });
+        res = await fetchImpl(url.href, { redirect: 'manual', signal: AbortSignal.timeout(PAGE_TIMEOUT_MS), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZanvasBot/1.0)', Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'tr,en;q=0.8' } });
       } catch (err) {
         throw badRequest(err && err.name === 'TimeoutError' ? 'Site 10 saniye içinde yanıt vermedi.' : 'Siteye bağlanılamadı. Adresi kontrol et.');
       }
@@ -94,7 +94,7 @@ export function createSiteReader({ fetchImpl = fetch, lookup = (h) => dns.lookup
     for (let hop = 0; hop < 4; hop++) {
       await checkHost(url);
       let res;
-      try { res = await fetchImpl(url.href, { redirect: 'manual', signal: AbortSignal.timeout(PAGE_TIMEOUT_MS), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; KreatifhaneBot/1.0)', Accept: 'image/webp,image/png,image/jpeg' } }); } catch { throw badRequest('Görsel indirilemedi.'); }
+      try { res = await fetchImpl(url.href, { redirect: 'manual', signal: AbortSignal.timeout(PAGE_TIMEOUT_MS), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZanvasBot/1.0)', Accept: 'image/webp,image/png,image/jpeg' } }); } catch { throw badRequest('Görsel indirilemedi.'); }
       if (res.status >= 300 && res.status < 400 && res.headers.get('location')) { url = new URL(res.headers.get('location'), url); continue; }
       if (!res.ok) throw badRequest(`Site görseli vermedi (${res.status}).`);
       const mime = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();

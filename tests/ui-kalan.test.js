@@ -430,7 +430,7 @@ test('Marka kılavuzu: kimlikteki bilgiler tek belgede; metin olarak indirilir, 
     const text = await page.locator('#bb-doc').innerText();
     for (const t of ['Kılavuz Marka', 'Her yudum bir mola', 'Ses ve dil', 'Görsel kimlik', '#FF6B00', 'Sosyal medya planı', 'Instagram', 'TikTok', 'Sınav haftası kahvesi']) assert.ok(text.includes(t), t);
     assert.ok(!text.includes('Maskot\n'), 'maskot yoksa maskot bölümü yok');
-    for (const t of ['KREATİFHANE', 'Deniz Kaya', 'Sosyal Medya Yöneticisi', 'örnek çalışmalar', 'Kahve molası rehberi', 'Ders arasında en iyi mola', 'Yönetici notları', 'Çalışma notlarım', 'Menü fotoğrafları eksik', 'Marka sahibi istekleri', '✓ Yapıldı']) assert.ok(text.includes(t), t);
+    for (const t of ['Zanvas', 'Deniz Kaya', 'Sosyal Medya Yöneticisi', 'örnek çalışmalar', 'Kahve molası rehberi', 'Ders arasında en iyi mola', 'Yönetici notları', 'Çalışma notlarım', 'Menü fotoğrafları eksik', 'Marka sahibi istekleri', '✓ Yapıldı']) assert.ok(text.includes(t), t);
     // Yönetici notları kapatılınca belgede görünmez ve metin çıktısına girmez
     await page.locator('[data-bb-notes]').uncheck();
     assert.equal(await page.locator('.bb-notes-sec').isVisible(), false);

@@ -302,7 +302,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
 
   // --- Ayarlar (AI anahtarı yalnızca yazılır, hiçbir zaman geri okunmaz) ---
   api.get('/settings', (req, res) => res.json({ ai: ai.status(), drive: drive.status(), activeBrandId: settings.get('ui.activeBrandId') || null, profile: profileOf() }));
-  // Profil: Kreatifhane'yi kullanan sosyal medya yöneticisi (marka kılavuzunun kapağında görünür)
+  // Profil: Zanvas'yi kullanan sosyal medya yöneticisi (marka kılavuzunun kapağında görünür)
   const profileOf = () => ({ managerName: settings.get('profile.managerName') || '', managerTitle: settings.get('profile.managerTitle') || '' });
   api.put('/settings/profile', (req, res) => {
     const b = req.body || {};

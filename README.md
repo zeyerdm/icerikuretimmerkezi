@@ -1,8 +1,8 @@
-<p align="center"><img src="public/img/logo.svg" width="96" alt="KREATİFHANE logosu"></p>
+<p align="center"><img src="public/img/logo-mark.svg" width="96" alt="Zanvas logosu"></p>
 
-# KREATİFHANE
+# Zanvas
 
-**Fikirden üretime, her şey tek merkezde.** · *Creative Management Platform (Kreatif Yönetim Platformu)*
+**Fikirden üretime, her şey tek merkezde.** · *Markanın içerik atölyesi*
 
 Markadan bağımsız, AI destekli içerik üretim ve yönetim platformu. Her marka için dijital kimlik bir kez tanımlanır; içerik fikirlerinden prompt üretimine, Reels senaryosundan post tasarımına kadar bütün süreç aynı marka hafızası üzerinden yürür.
 
