@@ -1101,7 +1101,7 @@ export function createLinkedinIntelService({ db, brands, siteReader, ai = null }
       return Object.assign(this.getOpportunityDraft(b.id, oppRow.id), { ai: { model: res.model, provider: res.provider, costUsd: res.costUsd } });
     },
 
-    // Faz 4: Fikir Havuzu, Prompt Studio ve Post Studio entegrasyonu (kaynak korunur, çift aktarım engellenir)
+    // Faz 4: Fikir Havuzu, Prompt stüdyosu ve Post stüdyosu entegrasyonu (kaynak korunur, çift aktarım engellenir)
     transferToIdeaPool(brandId, oppId) {
       const b = brands.get(brandId);
       const opp = db.prepare('SELECT * FROM content_opportunities WHERE id = ? AND brand_id = ?').get(String(oppId), b.id);

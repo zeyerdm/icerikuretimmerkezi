@@ -231,7 +231,7 @@ const MIGRATIONS = [
   ALTER TABLE contents ADD COLUMN post_id TEXT REFERENCES posts(id) ON DELETE SET NULL;
   ALTER TABLE brands ADD COLUMN reels_settings TEXT NOT NULL DEFAULT '{}';
   `,
-  // 7: Prompt Studio — marka başına kayıtlı prompt'lar ve her değişikliğin sürümü
+  // 7: Prompt stüdyosu — marka başına kayıtlı prompt'lar ve her değişikliğin sürümü
   `
   CREATE TABLE prompts (
     id TEXT PRIMARY KEY,
@@ -548,7 +548,7 @@ const MIGRATIONS = [
   `
   ALTER TABLE post_templates ADD COLUMN match TEXT NOT NULL DEFAULT '{}';
   `,
-  // 39: Prompt Studio kural şablonları (kullanıcının kendi sahne/prompt yapısı; [köşeli] alanlar doldurulur, gerisi aynen kalır)
+  // 39: Prompt stüdyosu kural şablonları (kullanıcının kendi sahne/prompt yapısı; [köşeli] alanlar doldurulur, gerisi aynen kalır)
   `
   CREATE TABLE prompt_rules (
     id TEXT PRIMARY KEY,
@@ -674,17 +674,17 @@ const MIGRATIONS = [
     FROM reels_pool p
     WHERE p.rating >= 0 AND NOT EXISTS (SELECT 1 FROM ideas i WHERE i.brand_id = p.brand_id AND lower(i.title) = lower(p.text));
   `,
-  // 46: Prompt Studio Reels: onaylanan senaryo planı (espri, sahne süreleri, saniyeler, replikler) prompt'la birlikte saklanır
+  // 46: Prompt stüdyosu Reels: onaylanan senaryo planı (espri, sahne süreleri, saniyeler, replikler) prompt'la birlikte saklanır
   `
   ALTER TABLE prompts ADD COLUMN plan TEXT NOT NULL DEFAULT '';
   `,
-  // 47: Reels tek akış (Prompt Studio): senaryolu prompt'un çekim durumu ve takvimdeki içerikle bağı
+  // 47: Reels tek akış (Prompt stüdyosu): senaryolu prompt'un çekim durumu ve takvimdeki içerikle bağı
   `
   ALTER TABLE prompts ADD COLUMN status TEXT NOT NULL DEFAULT 'taslak';
   ALTER TABLE contents ADD COLUMN prompt_id TEXT;
   `,
   // 48: Tek havuza geçtikten sonra eski Reels havuzuna yazılmış (asistandan gelen) fikirler de İçerik fikirlerine taşınır;
-  //     toplu üretim kuyruğu Reels senaryosu da üretir (sonuç Prompt Studio'da); Reels sahnelerinin istenince yapılan İngilizcesi
+  //     toplu üretim kuyruğu Reels senaryosu da üretir (sonuç Prompt stüdyosunda); Reels sahnelerinin istenince yapılan İngilizcesi
   `
   INSERT INTO ideas (id, brand_id, title, description, category, favorite, source, created_at, format)
     SELECT lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-' || hex(randomblob(2)) || '-' || hex(randomblob(2)) || '-' || hex(randomblob(6))),

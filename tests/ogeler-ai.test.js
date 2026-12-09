@@ -1,5 +1,5 @@
 // Öğe kütüphanesi (D1-D5), vektör katmanı ve döndürme, editörde AI komutları (A6), asistan görünümü,
-// Prompt Studio'da tek tür seçimi.
+// Prompt stüdyosunda tek tür seçimi.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

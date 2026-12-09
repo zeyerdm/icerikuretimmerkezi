@@ -19,7 +19,7 @@ export const ID_TABS = [
   ['profil', '/profil', 'Görsel & Marka', ['profil', 'gorsel', 'maskot']],
   ['ses', '/ses', 'AI Dili & Hafıza', ['ses', 'prompt', 'strateji']],
   ['baglantilar', '/baglantilar', 'Bağlantılar', ['baglantilar']],
-  ['kilavuz', '/kilavuz', 'Marka Kılavuzu', ['kilavuz']]
+  ['kilavuz', '/kilavuz', 'Kimlik kılavuzu', ['kilavuz']]
 ];
 
 const SUB_TABS = {
@@ -37,7 +37,8 @@ export function identityHead(brand, active, desc) {
   return pageHead({
     title: 'Marka kimliği',
     desc: desc || `${esc(brand.name)} hakkında yapay zekânın bildiği her şey tek yerde. Burada yazdıkların bütün üretimlere (asistan, Reels, post, prompt, denetçi) kendiliğinden girer.`,
-    actions: `<a class="btn" href="${base}/kilavuz">${icon('download')}Marka kılavuzu</a>`
+    // İndirme yalnız Genel sekmesinde: Kimlik kılavuzu sekmesiyle aynı adı taşıyan ikinci bir düğme olmasın
+    actions: active === 'ozet' ? `<a class="btn" href="${base}/kilavuz">${icon('download')}Kimlik kılavuzunu indir</a>` : ''
   }) + `<nav class="tabs id-tabs" aria-label="Marka kimliği kategorileri">${ID_TABS.map(([k, p, l, keys]) => {
     const on = keys.includes(active);
     return `<a href="${base}${p}" class="${on ? 'active' : ''}"${on ? ' aria-current="page"' : ''}>${l}</a>`;
@@ -374,7 +375,7 @@ const INTRO = {
   ses: 'Marka bir insan olsaydı nasıl konuşurdu? Kaçınılacak kelimeler içerik denetçisinde uyarı olarak çıkar.',
   gorsel: 'Logo, renkler ve fontlar; post stüdyosu ve görsel üretimi bunları kullanır.',
   maskot: 'Maskotun her üretimde aynı görünmesi için: adı, görünüşü, konuşması ve referans pozları.',
-  gorseldil: 'Görseller nasıl görünsün? Prompt Studio ve görsel üretimi bu tercihlerle yazar.',
+  gorseldil: 'Görseller nasıl görünsün? Prompt stüdyosu ve görsel üretimi bu tercihlerle yazar.',
   video: 'Reels ve videolar için kamera dili, sık kullanılan mekânlar ve seslendirme sesi.',
   youtube: 'YouTube kapakların hangi tarzda olsun?',
   bilgiler: 'Yapay zekânın doğru kabul edeceği bilgiler. Burada olmayan fiyat, adres gibi bilgileri uydurmaz.'

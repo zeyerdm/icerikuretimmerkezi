@@ -425,7 +425,7 @@ test('Marka kılavuzu: kimlikteki bilgiler tek belgede; metin olarak indirilir, 
     await page.locator('.bn-col[data-kind="marka-sahibi"] [data-bn-done]').check();
     // Yapılan not "Yapılanlar" altına iner (liste kısa kalır)
     await page.locator('.bn-col[data-kind="marka-sahibi"] [data-bn-toggle$=":done"]', { hasText: 'Yapılanlar (1)' }).waitFor();
-    await page.locator('.page-head a', { hasText: 'Marka kılavuzu' }).click();
+    await page.locator('.page-head a', { hasText: 'Kimlik kılavuzunu indir' }).click();
     await page.locator('#bb-doc').waitFor();
     const text = await page.locator('#bb-doc').innerText();
     for (const t of ['Kılavuz Marka', 'Her yudum bir mola', 'Ses ve dil', 'Görsel kimlik', '#FF6B00', 'Sosyal medya planı', 'Instagram', 'TikTok', 'Sınav haftası kahvesi']) assert.ok(text.includes(t), t);
@@ -555,7 +555,7 @@ test('Bağlantılı sorular: kanal/içerik seçimine göre sohbet soruları, men
     await page.locator('.sidebar .nav-more').waitFor();
     const nav = await page.locator('.sidebar').innerText();
     assert.ok(nav.includes('LinkedIn'), 'seçilen kanal menüde');
-    assert.ok(!nav.includes('YouTube kapağı') && !nav.includes('Prompt Studio'), nav);
+    assert.ok(!nav.includes('YouTube kapağı') && !nav.includes('Prompt stüdyosu'), nav);
     assert.ok(nav.includes('Post stüdyosu'), 'LinkedIn belgesi için Post stüdyosu açık kalır');
     // Görsel dil sekmesinde görsel sorular gizli, açıklaması var
     await page.goto(`${srv.base}/#/m/${b.id}/kimlik/prompt`);
@@ -572,7 +572,7 @@ test('Bağlantılı sorular: kanal/içerik seçimine göre sohbet soruları, men
     await page.locator('.chip-check', { hasText: 'YouTube' }).first().click();
     await page.getByRole('button', { name: 'Kaydet', exact: true }).click();
     await page.waitForURL(new RegExp(`#/m/${b.id}/kimlik$`));
-    await page.waitForFunction(() => /YouTube kapağı/.test(document.querySelector('.sidebar').innerText) && /Prompt Studio/.test(document.querySelector('.sidebar').innerText));
+    await page.waitForFunction(() => /YouTube kapağı/.test(document.querySelector('.sidebar').innerText) && /Prompt stüdyosu/.test(document.querySelector('.sidebar').innerText));
     assert.deepEqual(problems, []);
   } finally { await browser.close(); }
 });

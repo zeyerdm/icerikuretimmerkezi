@@ -243,14 +243,14 @@ export async function imageBox(box, brand, opts = {}) {
   });
 }
 
-// 7.4 Hazır görsel şablonları (Prompt Studio'da; 10.2'den önce kütüphanedeydi)
+// 7.4 Hazır görsel şablonları (Prompt stüdyosunda; 10.2'den önce kütüphanedeydi)
 export async function templateBox(box, brand, refresh) {
   if (!box) return;
   let ov;
   try { ov = await api.imageOverview(); } catch { return; }
   if (!ov.configured) { box.innerHTML = '<p class="small muted">Görsel üretimi bağlı değil; şablonlar görsel anahtarı eklenince çalışır.</p>'; return; }
   const { templates } = await api.imageTemplates();
-  box.innerHTML = `<p class="small muted mb-2">İki soruya cevap ver: prompt markanın prompt kimliğine ve maskot kitabına göre yazılır, Prompt Studio'ya kaydedilir ve görsel üretilir.</p>
+  box.innerHTML = `<p class="small muted mb-2">İki soruya cevap ver: prompt markanın prompt kimliğine ve maskot kitabına göre yazılır, Prompt stüdyosuna kaydedilir ve görsel üretilir.</p>
     <div class="row">${Object.entries(templates).map(([k, t]) => `<button type="button" class="btn btn-sm" data-tpl="${k}">${esc(t.label)} <span class="xsmall muted">${esc(t.aspect)}</span></button>`).join('')}</div>`;
   box.addEventListener('click', e => {
     const b = e.target.closest('[data-tpl]');

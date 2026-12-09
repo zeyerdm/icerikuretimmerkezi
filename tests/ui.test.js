@@ -119,7 +119,7 @@ test('iki tasarım katmanı: yönetim merkezi sabit renkte, marka alanı kendi r
     assert.equal(await cssVar('--brand'), '#1e3a8a');
     assert.equal(await cssVar('--on-brand'), '#ffffff');
     assert.ok((await page.locator('.crumbs').textContent()).includes('Koyu Marka'), 'konum çubuğunda marka yok');
-    assert.ok(await page.getByRole('link', { name: 'Prompt Studio' }).isVisible(), 'Prompt Studio menüde yok');
+    assert.ok(await page.getByRole('link', { name: 'Prompt stüdyosu' }).isVisible(), 'Prompt stüdyosu menüde yok');
 
     // Takvimdeyken başka markaya geçince takvimde kalınır
     await page.getByRole('link', { name: 'Takvim' }).click();
@@ -564,14 +564,14 @@ function stage3Provider() {
   }]);
 }
 
-test('Reels: eski liste Prompt Studio sayfasına yönlenir, ayarlar Kütüphanem menüsünde; eski senaryo sayfası salt okunur arşiv (yeniden yazma yok), Türkçeyi düzeltip çevir, sürüme dön, telepromter, takvim', { skip }, async () => {
+test('Reels: eski liste Prompt stüdyosu sayfasına yönlenir, ayarlar Kütüphanem menüsünde; eski senaryo sayfası salt okunur arşiv (yeniden yazma yok), Türkçeyi düzeltip çevir, sürüme dön, telepromter, takvim', { skip }, async () => {
   const srv = await startServer({ aiProvider: stage3Provider() });
   const { browser, page, problems } = await open(srv);
   try {
     const brand = (await srv.request('POST', '/api/brands', { name: 'Kahve Evi' })).data.brand;
-    // Reels tek akış: eski liste sayfası Prompt Studio'ya yönlenir; Reels ayarları Prompt Studio'nun Kütüphanem menüsünde
+    // Reels tek akış: eski liste sayfası Prompt stüdyosuna yönlenir; Reels ayarları Prompt stüdyosunun Kütüphanem menüsünde
     await page.goto(srv.base + `/#/m/${brand.id}/reels`);
-    await page.getByRole('heading', { name: 'Prompt Studio', exact: true }).waitFor();
+    await page.getByRole('heading', { name: 'Prompt stüdyosu', exact: true }).waitFor();
     assert.match(page.url(), /\/prompt$/);
     await page.locator('.menu-dd > summary').click();
     await page.locator('[data-reels-settings]').click();
@@ -590,7 +590,7 @@ test('Reels: eski liste Prompt Studio sayfasına yönlenir, ayarlar Kütüphanem
     await page.getByRole('heading', { name: /Sahne 2/ }).waitFor();
     assert.match(await page.locator('.reels-side').textContent(), /Sorun yok/);
 
-    // Arşiv: senaryo burada yeniden yazılmaz (yeni Reels Prompt Studio'da); arşiv notu ve Prompt Studio bağlantısı var
+    // Arşiv: senaryo burada yeniden yazılmaz (yeni Reels Prompt stüdyosunda); arşiv notu ve Prompt stüdyosu bağlantısı var
     await page.locator('.reels-archive-note').waitFor();
     assert.equal(await page.getByRole('button', { name: 'Bu sahneyi yeniden yaz' }).count(), 0);
     assert.equal(await page.locator('.ed-rail').getByRole('button', { name: 'Yeniden yaz' }).count(), 0);
@@ -709,14 +709,14 @@ test('telefon genişliği: yönetim merkezi, takvim ve marka alanında yatay ta�
   } finally { await browser.close(); await srv.stop(); }
 });
 
-test('Prompt Studio: tür seç, üret, kopyala, geliştir, seçili bölümü yeniden yaz, sürüme dön, sil', { skip }, async () => {
+test('Prompt stüdyosu: tür seç, üret, kopyala, geliştir, seçili bölümü yeniden yaz, sürüme dön, sil', { skip }, async () => {
   const srv = await startServer({ aiProvider: stage3Provider() });
   const { browser, page, problems } = await open(srv);
   try {
     const brand = (await srv.request('POST', '/api/brands', { name: 'Kahve Evi' })).data.brand;
     await page.goto(srv.base + `/#/m/${brand.id}`);
-    await page.getByRole('link', { name: 'Prompt Studio' }).click();
-    await page.getByRole('heading', { name: 'Prompt Studio' }).waitFor();
+    await page.getByRole('link', { name: 'Prompt stüdyosu' }).click();
+    await page.getByRole('heading', { name: 'Prompt stüdyosu' }).waitFor();
     await page.getByRole('radio', { name: 'Maskot animasyonu' }).click();
     assert.match(await page.locator('#ps-hint').textContent(), /önce Türkçe[\s\S]*İngilizceye/);
     await page.locator('#ps-brief').fill('Maskot sabah kampüste koşuyor');

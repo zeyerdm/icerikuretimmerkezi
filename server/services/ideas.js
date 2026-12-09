@@ -18,7 +18,7 @@ export const IDEA_CATEGORIES = {
 };
 export const IDEA_FORMATS = { genel: 'Genel', reels: 'Reels', post: 'Post', youtube: 'YouTube', story: 'Hikâye', linkedin: 'LinkedIn' };
 // Fikrin kullanıldığı yerler
-export const USE_PLACES = { takvim: 'Takvim', post: 'Post stüdyosu', prompt: 'Prompt Studio', reels: 'Reels', youtube: 'YouTube kapağı', linkedin: 'LinkedIn', elle: 'Elle işaretlendi' };
+export const USE_PLACES = { takvim: 'Takvim', post: 'Post stüdyosu', prompt: 'Prompt stüdyosu', reels: 'Reels', youtube: 'YouTube kapağı', linkedin: 'LinkedIn', elle: 'Elle işaretlendi' };
 const SIMILAR = 0.6;
 
 const fold = s => String(s || '').toLocaleLowerCase('tr-TR').normalize('NFKD').replace(/\p{M}/gu, '').replace(/ı/g, 'i').replace(/[^a-z0-9]+/g, ' ').trim();

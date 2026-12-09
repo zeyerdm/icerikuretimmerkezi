@@ -58,9 +58,9 @@ export function createAssistantService({ db, ai, brands, ideas, reels = null, po
       `- save_ideas: {ideas: [{title, description, category, format}]} içerik fikirlerini fikir havuzuna kaydeder. Kategoriler: ${categories}. Tür (format): ${Object.keys(IDEA_FORMATS).join(', ')} (istekte geçmiyorsa genel). En fazla ${MAX_IDEAS_PER_ACTION}.`,
       '- update_idea: {id, title, description} kayıtlı bir fikri değiştirir ("bu fikri daha eğlenceli yap" gibi).',
       `- add_reels_ideas: {ideas: [{text, category}]} fikir havuzuna Reels türünde kısa fikirler ekler ("haftaya 5 Reels fikri üret"). En fazla ${MAX_IDEAS_PER_ACTION}.`,
-      '- create_reels: {topic, scenes?: 1-6} Prompt Studio\'da konudan saniye saniye Reels senaryosu (plan + Google Flow sahne prompt\'ları) yazar (ayrı bir üretim; birkaç saniye sürer).',
+      '- create_reels: {topic, scenes?: 1-6} Prompt stüdyosunda konudan saniye saniye Reels senaryosu (plan + Google Flow sahne prompt\'ları) yazar (ayrı bir üretim; birkaç saniye sürer).',
       '- create_post: {topic, kind: "carousel"|"post"|"story"|"kapak"(Reels kapağı)|"reklam"|"grafik"(bilgi grafiği), slides: 3-10 (yalnız carousel), fromReelsId?} carousel/post tasarımı üretir; "bu senaryoya göre post tasarla" ise fromReelsId ver.',
-      `- create_prompt: {kind, brief} Prompt Studio'da prompt üretir. Türler: ${Object.entries(PROMPT_KINDS).map(([k, v]) => `${k} (${v.label})`).join(', ')}.`,
+      `- create_prompt: {kind, brief} Prompt stüdyosunda prompt üretir. Türler: ${Object.entries(PROMPT_KINDS).map(([k, v]) => `${k} (${v.label})`).join(', ')}.`,
       `- plan_content: {items: [{title, type, date: "YYYY-MM-DD", time?: "HH:MM", ideaId?}]} takvime içerik planlar. Türler: ${Object.keys(CONTENT_TYPES).join(', ')}.`,
       '- create_image: {prompt (İngilizce, ayrıntılı görsel tarifi), aspect: "1:1"|"4:5"|"9:16"|"16:9", useMascot: true|false} görsel modeliyle görsel üretir ve kütüphaneye kaydeder (görsel başına ücretlidir; yalnızca kullanıcı görsel isterse).',
       '- remember: {category: "urun"|"fiyat"|"iletisim"|"saat"|"kampanya"|"sss"|"hikaye"|"diger", title, content} kullanıcı "bunu hatırla / hafızaya kaydet" derse ya da kalıcı bir marka bilgisi (ürün, fiyat, adres, kampanya) verirse marka hafızasına bilgi kartı ekler.',
@@ -83,7 +83,7 @@ export function createAssistantService({ db, ai, brands, ideas, reels = null, po
     const short = t => String(t || '').replace(/\s+/g, ' ').slice(0, 110);
     const idList = ideas.list(brandId, { limit: 8 });
     if (idList.length) lines.push('Fikirler:', ...idList.map(i => `  [${i.id}] ${short(i.title)}: ${short(i.description)}`));
-    // Reels senaryoları artık Prompt Studio'da (planlı Reels prompt'ları)
+    // Reels senaryoları artık Prompt stüdyosunda (planlı Reels prompt'ları)
     if (prompts) { const r = prompts.list(brandId, { kind: 'reels' }).slice(0, 5); if (r.length) lines.push('Reels senaryoları:', ...r.map(x => `  [${x.id}] ${short(x.title)}`)); }
     if (posts) { const p = posts.list(brandId).slice(0, 5); if (p.length) lines.push('Post tasarımları:', ...p.map(x => `  [${x.id}] ${short(x.title)}`)); }
     return lines.length ? lines.join('\n') : '(henüz kayıt yok)';
@@ -188,9 +188,9 @@ export function createAssistantService({ db, ai, brands, ideas, reels = null, po
           } else if (a.type === 'create_post' && posts) {
             let topic = String(a.topic || '');
             if (a.fromReelsId) {
-              // Önce Prompt Studio'daki Reels (plan), yoksa eski Reels senaryosu
+              // Önce Prompt stüdyosundaki Reels (plan), yoksa eski Reels senaryosu
               let src = null;
-              try { const p = prompts && prompts.get(brandId, String(a.fromReelsId)); if (p) src = { title: p.title, script: p.plan ? [p.plan.punchline, ...p.plan.scenes.map(x => x.line)].filter(Boolean).join(' ') : p.text }; } catch { /* Prompt Studio'da yok */ }
+              try { const p = prompts && prompts.get(brandId, String(a.fromReelsId)); if (p) src = { title: p.title, script: p.plan ? [p.plan.punchline, ...p.plan.scenes.map(x => x.line)].filter(Boolean).join(' ') : p.text }; } catch { /* Prompt stüdyosunda yok */ }
               if (!src && reels) src = reels.get(brandId, String(a.fromReelsId));
               if (src) topic = `${topic ? topic + '\n' : ''}Şu Reels senaryosuna dayanarak: ${src.title}. ${String(src.script || '').slice(0, 700)}`;
             }

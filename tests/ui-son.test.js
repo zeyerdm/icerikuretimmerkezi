@@ -410,7 +410,7 @@ test('7.12 arayüz: prompt kimliğini tarif olarak kaydet, başka markada tarift
   } finally { await browser.close(); await srv.stop(); }
 });
 
-test('7.13 arayüz: prompt karşılaştırması kalite puanıyla gösterilir ve Prompt Studio\'ya kaydedilir', { skip }, async () => {
+test('7.13 arayüz: prompt karşılaştırması kalite puanıyla gösterilir ve Prompt stüdyosuna kaydedilir', { skip }, async () => {
   const good = 'Barista kafede latte art yapıyor, yakın plan çekim, sıcak altın saat ışığı, 50mm lens, sığ alan derinliği, krem ve kahve tonları, samimi his, gerçekçi fotoğraf stili, arka planda bulanık ahşap raflar ve yükselen buhar, tezgâhta seramik fincanlar ve taze kahve çekirdekleri, temiz kompozisyon, yazı yok, harf yok, kelime yok, filigran yok, logo yok, altyazı yok, arayüz öğesi yok';
   const json = body => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
   const fetchImpl = async (url, init = {}) => {
@@ -444,7 +444,7 @@ test('7.13 arayüz: prompt karşılaştırması kalite puanıyla gösterilir ve 
     assert.equal(await cols.count(), 2);
     assert.match(await cols.first().innerText(), /%100/);
     assert.match(await cols.nth(1).innerText(), /Eksik:/);
-    await cols.first().getByRole('button', { name: "Prompt Studio'ya kaydet" }).click();
+    await cols.first().getByRole('button', { name: "Prompt stüdyosuna kaydet" }).click();
     await page.waitForURL(/\/prompt\//);
     await page.locator('#pp-text').waitFor();
     assert.equal(await page.locator('#pp-text').inputValue(), good);
@@ -679,11 +679,11 @@ test('8.20 dairesel hızlı menü: Alt+Q imleçte açılır, ok/Enter ve 1–8, 
     await page.locator('.modal', { hasText: 'Not' }).waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.modal-backdrop').waitFor({ state: 'detached' });
-    // Düzenle: hepsini kaldır, Prompt Studio ve Görevler'i seç, sırayı değiştir
+    // Düzenle: hepsini kaldır, Prompt stüdyosu ve Görevler'i seç, sırayı değiştir
     await page.locator('.radial-fab').click();
     await page.locator('.radial-center').click();
     while (await page.locator('#rd-all input:checked').count()) await page.locator('#rd-all input:checked').first().uncheck();
-    await page.locator('#rd-all label', { hasText: 'Prompt Studio' }).locator('input').check();
+    await page.locator('#rd-all label', { hasText: 'Prompt stüdyosu' }).locator('input').check();
     await page.locator('#rd-all label', { hasText: /^ ?Görevler$/ }).first().locator('input').check();
     await page.locator('#rd-order [data-down="0"]').click();
     await page.locator('.modal [type=submit]').click();
@@ -692,7 +692,7 @@ test('8.20 dairesel hızlı menü: Alt+Q imleçte açılır, ok/Enter ve 1–8, 
     await page.locator('.radial-fab').waitFor();
     await page.mouse.click(700, 300, { button: 'middle' });
     await items.first().waitFor();
-    assert.deepEqual(await items.locator('span').allInnerTexts(), ['Görevler', 'Prompt Studio'], 'seçim ve sıra kalıcı');
+    assert.deepEqual(await items.locator('span').allInnerTexts(), ['Görevler', 'Prompt stüdyosu'], 'seçim ve sıra kalıcı');
     await page.keyboard.press('2');
     await page.waitForURL(/\/prompt$/);
     assert.deepEqual(problems, []);

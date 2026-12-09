@@ -51,7 +51,7 @@ export async function renderIdeas(view, brand) {
         ${i.used ? `<p class="xsmall muted">Kullanıldığı yer: ${esc(i.usedInLabels.join(', '))}</p>` : ''}
         <div class="ic-foot"><span class="small muted">${esc(SOURCE[i.source] || i.source)} · ${timeAgo(i.createdAt)}</span>
           <span class="row">
-            ${i.archived || !aiReady ? '' : `<button class="btn btn-sm btn-soft" data-make="post:${esc(i.id)}" title="Post stüdyosunda bu fikir seçili açılır: tasarımı ve sayfa sayısını seçip üretirsin">${icon('image')}Post üret</button><button class="btn btn-sm btn-soft" data-make="prompt:${esc(i.id)}" title="Prompt Studio'da bu fikir seçili açılır${i.format === 'reels' ? ' (Reels senaryosu)' : ''}">${icon('wand')}Prompt üret</button>`}
+            ${i.archived || !aiReady ? '' : `<button class="btn btn-sm btn-soft" data-make="post:${esc(i.id)}" title="Post stüdyosunda bu fikir seçili açılır: tasarımı ve sayfa sayısını seçip üretirsin">${icon('image')}Post üret</button><button class="btn btn-sm btn-soft" data-make="prompt:${esc(i.id)}" title="Prompt stüdyosunda bu fikir seçili açılır${i.format === 'reels' ? ' (Reels senaryosu)' : ''}">${icon('wand')}Prompt üret</button>`}
             ${i.archived ? '' : `<button class="btn btn-sm" data-plan="${esc(i.id)}">${icon('calendar')}Takvime ekle</button>`}
             <button class="btn btn-sm btn-ghost icon-btn" data-del="${esc(i.id)}" aria-label="${esc(i.title)} fikrini sil" title="Sil (çöp kutusuna)">${icon('trash')}</button>
             <button class="btn btn-sm btn-ghost icon-btn" data-more="${esc(i.id)}" aria-label="Diğer işlemler" aria-haspopup="menu" title="Diğer işlemler">⋯</button>
@@ -133,7 +133,7 @@ export async function renderIdeas(view, brand) {
   view.innerHTML = `
     ${pageHead({
       title: 'İçerik fikirleri',
-      desc: `${esc(brand.name)} içerik havuzu: bütün üretimin kaynağı. Fikirleri türüne göre ayır; Post stüdyosu, Prompt Studio ve Reels kendi türünden fikir çeker. Kullanılan fikir işaretlenir, tekrar seçilmez.`,
+      desc: `${esc(brand.name)} içerik havuzu: bütün üretimin kaynağı. Fikirleri türüne göre ayır; Post stüdyosu, Prompt stüdyosu ve Reels kendi türünden fikir çeker. Kullanılan fikir işaretlenir, tekrar seçilmez.`,
       actions: `<a class="btn btn-primary" href="#/m/${esc(brand.id)}">${icon('sparkle')}Asistandan fikir iste</a>`
     })}
     <nav class="tabs idea-formats" id="idea-formats" aria-label="Fikir türü"></nav>

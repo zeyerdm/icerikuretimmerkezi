@@ -20,7 +20,7 @@ function gemini() {
   return { impl, calls };
 }
 
-test('7.13 prompt karşılaştırması: aynı istem iki modele, kalite puanı, kayıt ve Prompt Studio\'ya kaydetme', async () => {
+test('7.13 prompt karşılaştırması: aynı istem iki modele, kalite puanı, kayıt ve Prompt stüdyosuna kaydetme', async () => {
   const g = gemini();
   const s = await startServer({ fetchImpl: g.impl });
   try {
@@ -47,7 +47,7 @@ test('7.13 prompt karşılaştırması: aynı istem iki modele, kalite puanı, k
     assert.ok(weak.quality.missing.some(m => /Örnek Kafe/.test(m)), 'marka adı denetlenir');
     assert.equal((await s.request('GET', '/api/ai/comparisons')).data.comparisons[0].results[0].quality.score, 100);
 
-    // Kazanan Prompt Studio'ya Türkçe prompt olarak kaydedilir
+    // Kazanan Prompt stüdyosuna Türkçe prompt olarak kaydedilir
     const saved = (await s.request('POST', `/api/brands/${b.id}/prompts`, { manual: true, kind: 'gorsel', title: good.title, text: good.text, lang: 'tr', brief: 'Latte' })).data.prompt;
     assert.equal(saved.lang, 'tr');
     assert.equal(saved.brief, 'Latte');

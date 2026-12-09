@@ -1,4 +1,4 @@
-// 7.2 Marka prompt kimliği: sihirbaz cevaplarının doğrulanması, saklanması ve Prompt Studio istemine girmesi.
+// 7.2 Marka prompt kimliği: sihirbaz cevaplarının doğrulanması, saklanması ve Prompt stüdyosu istemine girmesi.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, fakeProvider } from './helpers.js';
@@ -20,7 +20,7 @@ test('7.2 temizleme: geçersiz seçim reddedilir, listeler ayrılır, maskot yok
   assert.doesNotMatch(identityBlock(m, 'metin'), /Kahveci/, 'metin prompt\'larına maskot girmez');
 });
 
-test('7.2 API ve Prompt Studio: kimlik kaydedilir, başka markaya karışmaz, istemde görünür', async () => {
+test('7.2 API ve Prompt stüdyosu: kimlik kaydedilir, başka markaya karışmaz, istemde görünür', async () => {
   const provider = fakeProvider([{ title: 'T', prompt: 'A photorealistic cafe scene, clean composition, no text, no logo', promptTr: 'x' }]);
   const s = await startServer({ aiProvider: provider });
   try {

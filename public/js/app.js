@@ -127,7 +127,7 @@ export const BRAND_NAV = [
   { page: 'takvim', path: '/takvim', label: 'Takvim', icon: 'calendar', group: 'uretim' },
   { page: 'fikirler', path: '/fikirler', label: 'İçerik fikirleri', icon: 'idea', group: 'uretim' },
   { page: 'post', path: '/post', label: 'Post stüdyosu', icon: 'palette', group: 'uretim' },
-  { page: 'prompt', path: '/prompt', label: 'Prompt Studio', icon: 'wand', group: 'uretim' },
+  { page: 'prompt', path: '/prompt', label: 'Prompt stüdyosu', icon: 'wand', group: 'uretim' },
   { page: 'linkedin', path: '/linkedin', label: 'LinkedIn', icon: 'send', group: 'uretim' },
   // Reels ve video şimdilik kapalı (kullanıcı isteği); adresler çalışır, menüde görünmez
   { page: 'reels', path: '/reels', label: 'Reels ve video', icon: 'film', group: 'uretim', hidden: true },
@@ -322,7 +322,7 @@ export async function route() {
       else if (r.page === 'takvim') await renderCalendar(view, { brand });
       else if (r.page === 'arsiv') await renderArchive(view, brand);
       else if (r.page === 'analiz') await renderAnalytics(view, { brand });
-      // Reels tek akış: senaryo yazımı Prompt Studio'da. Eski liste/havuz/kalıp sayfaları Prompt Studio'ya yönlenir;
+      // Reels tek akış: senaryo yazımı Prompt stüdyosunda. Eski liste/havuz/kalıp sayfaları Prompt stüdyosuna yönlenir;
       // eski senaryoların kendi sayfası (seslendirme, video) açılmaya devam eder.
       else if (r.page === 'reels') { if (!r.sub || ['liste', 'kaliplar'].includes(r.sub)) { location.replace(`#/m/${encodeURIComponent(brand.id)}/prompt`); return; } await renderReels(view, brand, r.sub); }
       else if (r.page === 'post') await renderPosts(view, brand, r.sub);

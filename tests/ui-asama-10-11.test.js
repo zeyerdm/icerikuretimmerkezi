@@ -1,5 +1,5 @@
 // Aşama 9.1, 10 ve 11 arayüz testleri: yazı koruması, karşılama sohbeti, kütüphane galerisi, içerik havuzu menüsü,
-// Prompt Studio "havuzdan fikir çek", post düzenleyici (tüm slaytlara uygula, kısayollar, panodan görsel), menü sırası,
+// Prompt stüdyosu "havuzdan fikir çek", post düzenleyici (tüm slaytlara uygula, kısayollar, panodan görsel), menü sırası,
 // YouTube kapağı (çekim seçimi), hazır seçenek çipleri, şeffaf logo. Playwright kurulu değilse atlanır.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -163,7 +163,7 @@ test('10.4–10.5 içerik havuzu arayüzü: tür sekmeleri, ⋯ menüsü (kullan
   } finally { await browser.close(); await srv.stop(); }
 });
 
-test('10.7 Prompt Studio: havuzdan fikir çek isteği doldurur, "Başka fikir" yenisini getirir, havuz bitince söyler', { skip }, async () => {
+test('10.7 Prompt stüdyosu: havuzdan fikir çek isteği doldurur, "Başka fikir" yenisini getirir, havuz bitince söyler', { skip }, async () => {
   const { fakeProvider } = await import('./helpers.js');
   const srv = await startServer({ aiProvider: fakeProvider([{ reply: 'x' }]) });
   const b = (await srv.request('POST', '/api/brands', { name: 'Prompt UI' })).data.brand;
@@ -241,7 +241,7 @@ test('10.3b menü sırası; 10.9 YouTube kapağı çekim seçimi (en çok 3); 11
     await page.goto(`${srv.base}/#/m/${b.id}/youtube`);
     await page.locator('[data-pick-shot]').first().waitFor();
     const labels = await page.locator('.sidebar [data-nav-group="uretim"] ~ * a, .sidebar a').allInnerTexts();
-    const order = ['Takvim', 'İçerik fikirleri', 'Post stüdyosu', 'Prompt Studio', 'YouTube kapağı', 'Kampanya kanvası', 'Arşiv'];
+    const order = ['Takvim', 'İçerik fikirleri', 'Post stüdyosu', 'Prompt stüdyosu', 'YouTube kapağı', 'Kampanya kanvası', 'Arşiv'];
     const idx = order.map(o => labels.findIndex(l => l.trim() === o));
     assert.ok(idx.every((v, i) => v >= 0 && (i === 0 || v > idx[i - 1])), `menü sırası: ${labels.join(', ')}`);
     const boxes = page.locator('[data-pick-shot]');
@@ -573,7 +573,7 @@ test('Reels Yayın paketi: planı olmayan Reels\'te de açıklama ve hashtag yaz
   } finally { await browser.close(); await srv.stop(); }
 });
 
-test('Prompt Studio: havuzdan çekilen fikir "Sil" ile havuzdan gider; fikirden prompt üretilince "Havuzdan silelim mi?" önerisi', { skip }, async () => {
+test('Prompt stüdyosu: havuzdan çekilen fikir "Sil" ile havuzdan gider; fikirden prompt üretilince "Havuzdan silelim mi?" önerisi', { skip }, async () => {
   const { fakeProvider } = await import('./helpers.js');
   const provider = fakeProvider([() => ({ title: 'Latte kartı', prompt: 'Ahşap masada latte, yumuşak sabah ışığı, yakın plan' })]);
   const srv = await startServer({ aiProvider: provider });

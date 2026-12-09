@@ -296,8 +296,8 @@ export function mountLinkedinIntel(root, brand, models = null) {
                   ${o.ideaId
                     ? '<span class="badge">Havuzda ✓</span>'
                     : `<button type="button" class="btn btn-sm" data-opp-pool="${esc(o.id)}">Fikir Havuzuna Aktar</button>`}
-                  <button type="button" class="btn btn-sm" data-opp-studio="${esc(o.id)}" data-target="post">Post Studio</button>
-                  <button type="button" class="btn btn-sm" data-opp-studio="${esc(o.id)}" data-target="prompt">Prompt Studio</button>
+                  <button type="button" class="btn btn-sm" data-opp-studio="${esc(o.id)}" data-target="post">Post stüdyosu</button>
+                  <button type="button" class="btn btn-sm" data-opp-studio="${esc(o.id)}" data-target="prompt">Prompt stüdyosu</button>
                   ${o.contentId
                     ? '<span class="badge">Planda ✓</span>'
                     : `<button type="button" class="btn btn-sm" data-opp-plan="${esc(o.id)}">Yayın Planına Ekle</button>`}
@@ -654,7 +654,7 @@ export function mountLinkedinIntel(root, brand, models = null) {
         const r = await api.liIntelToStudio(brand.id, studioBtn.dataset.oppStudio, target);
         await loadData();
         render();
-        toast(`İçerik ${target === 'prompt' ? 'Prompt Studio' : 'Post Studio'} akışına hazırlandı.`, 'success');
+        toast(`İçerik ${target === 'prompt' ? 'Prompt stüdyosu' : 'Post stüdyosu'} akışına hazırlandı.`, 'success');
         if (r.route) location.hash = r.route;
       } catch (err) { toast(err.message, 'error'); }
       return;

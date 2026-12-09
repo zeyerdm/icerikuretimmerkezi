@@ -144,7 +144,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const sources = createSourceService({ db, brands, siteReader });
   if (queueAutostart) sources.startWeeklySync();
   const posts = createPostService({ db, ai, brands, assets, workspace, sources, settings });
-  let promptsRef = null; // Prompt Studio aşağıda kurulur; toplu Reels işleri ona buradan ulaşır
+  let promptsRef = null; // Prompt stüdyosu aşağıda kurulur; toplu Reels işleri ona buradan ulaşır
   const queue = createGenQueue({ db, brands, posts, ideas, getPrompts: () => promptsRef, autostart: queueAutostart });
   const elements = createElementService(db, path.join(dataDir, 'uploads', 'elements'));
   const perf = createPerfService({ db, ai, brands, assets });
@@ -970,7 +970,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     const b = req.body || {};
     res.json(await linkedinIntel.reviseOpportunityDraft(req.brand.id, req.params.oid, { instruction: b.instruction, mode: b.mode || 'revise', draftTitle: b.draftTitle, draftText: b.draftText, hashtags: b.hashtags, modelRef: mr(b) }));
   }));
-  // LinkedIn İçerik İstihbaratı (Faz 4: Fikir Havuzu, Prompt Studio, Post Studio entegrasyonu)
+  // LinkedIn İçerik İstihbaratı (Faz 4: Fikir Havuzu, Prompt stüdyosu, Post stüdyosu entegrasyonu)
   api.post('/brands/:brandId/linkedin-intel/opportunities/:oid/to-pool', (req, res) => res.status(201).json(linkedinIntel.transferToIdeaPool(req.brand.id, req.params.oid)));
   api.post('/brands/:brandId/linkedin-intel/opportunities/:oid/to-studio', (req, res) => res.json(linkedinIntel.sendToStudio(req.brand.id, req.params.oid, (req.body || {}).target || 'post')));
   // LinkedIn İçerik İstihbaratı (Faz 5: Yayın Planı, Performans Takibi ve Onaylı Öğrenme)
@@ -1012,7 +1012,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     res.status(201).json(await designRef.analyze(req.brand.id, { assetId: b.assetId, assetIds: b.assetIds, modelRef: mr(b), name: b.name, type: b.type || null, combine: b.combine !== false }));
   }));
 
-  // --- Prompt Studio ---
+  // --- Prompt stüdyosu ---
   api.get('/brands/:brandId/prompts', (req, res) => res.json({ prompts: prompts.list(req.brand.id, { kind: req.query.kind || null, q: req.query.q || '' }) }));
   api.post('/brands/:brandId/prompts', route(async (req, res) => {
     const b = req.body || {};

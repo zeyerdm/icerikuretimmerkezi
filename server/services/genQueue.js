@@ -49,10 +49,10 @@ export function createGenQueue({ db, brands, posts, ideas, getPrompts = () => nu
           db.prepare(`UPDATE ai_usage SET ref = ? WHERE ref IS NULL AND id IN (${ids.map(() => '?').join(',')})`).run(ref, ...ids);
         };
         try {
-          // Toplu Reels: fikirden senaryo planı + Flow şablonuna dökülen sahneler (Prompt Studio'da kaydedilir); fikir "kullanıldı" olur
+          // Toplu Reels: fikirden senaryo planı + Flow şablonuna dökülen sahneler (Prompt stüdyosunda kaydedilir); fikir "kullanıldı" olur
           if (o.type === 'reels') {
             const prompts = getPrompts();
-            if (!prompts) throw new Error('Prompt Studio kullanılamıyor.');
+            if (!prompts) throw new Error('Prompt stüdyosu kullanılamıyor.');
             const idea = db.prepare('SELECT title, description FROM ideas WHERE id = ?').get(r.idea_id);
             if (!idea) throw new Error('Fikir bulunamadı.');
             const brief = idea.title + (idea.description ? `\n${idea.description}` : '');
@@ -116,7 +116,7 @@ export function createGenQueue({ db, brands, posts, ideas, getPrompts = () => nu
       if (added.length) { brands.logActivity(b.id, 'queue.created', `${added.length} fikir toplu ${reels ? 'Reels' : 'üretim'} kuyruğuna alındı`); kick(); }
       return { batchId, added, skipped };
     },
-    // type: 'post' (Post stüdyosu) ya da 'reels' (Prompt Studio); her ekran yalnız kendi işlerini görür
+    // type: 'post' (Post stüdyosu) ya da 'reels' (Prompt stüdyosu); her ekran yalnız kendi işlerini görür
     list(brandId, { batchId = null, type = 'post' } = {}) {
       const b = brands.get(brandId);
       const rows = batchId ? db.prepare(`SELECT * FROM gen_jobs WHERE brand_id = ? AND batch_id = ? AND ${TYPE_SQL} = ? ORDER BY created_at, rowid`).all(b.id, String(batchId), typeOf(type))

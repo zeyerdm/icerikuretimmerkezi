@@ -1,4 +1,4 @@
-// Prompt Studio Reels senaryo planı: önce espri, akış, süreler ve replikler (eski Reels kuralları ve süre ölçümü);
+// Prompt stüdyosu Reels senaryo planı: önce espri, akış, süreler ve replikler (eski Reels kuralları ve süre ölçümü);
 // onaylanan plan Flow şablonuna dökülür, replikler birebir kalır, kapak yazısı yalnız ilk sahnede.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
