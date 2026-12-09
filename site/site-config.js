@@ -4,9 +4,9 @@
  */
 window.KH_HERO_MEDIA = {
   // 12 sn döngülü logo işareti animasyonu (1080p, isim yazısı yok).
-  videoMp4: 'assets/hero-video.mp4?v=20261209',
+  videoMp4: 'assets/hero-video.mp4?v=20261209b',
   videoWebm: '',
-  poster: 'assets/hero-poster.jpg?v=20261209',
+  poster: 'assets/hero-poster.jpg?v=20261209b',
   slogan: 'Bir kez kur, yüzlerce kez üret.',
   // Ziyaretçiye "örnek video" notu göstermek için doldurun (boş = gizli)
   sampleLabel: ''
