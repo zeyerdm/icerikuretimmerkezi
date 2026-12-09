@@ -103,3 +103,33 @@ test('Arayüz: LinkedIn sayfası — yaz, önizle, kopyala, takvime kaydet; fiki
     assert.deepEqual(problems, []);
   } finally { await browser.close(); await s.stop(); }
 });
+
+test('Arayüz: LinkedIn sekmeleri adreste tutulur; Yazılarım gruplu, boşken yeni yazı çağrısı', { skip: !chromium && 'Playwright yok' }, async () => {
+  const s = await startServer();
+  const b = (await s.request('POST', '/api/brands', { name: 'Lexonomi' })).data.brand;
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1300, height: 950 } });
+  const problems = []; page.on('pageerror', e => problems.push(e.message));
+  try {
+    await page.goto(`${s.base}/#/m/${b.id}/linkedin/yazilar`);
+    await page.locator('[role=tab][data-li-tab="yazilar"][aria-selected="true"]').waitFor();
+    await page.locator('#li-pane-yazilar .empty', { hasText: 'Henüz LinkedIn yazısı yok' }).waitFor();
+    await page.locator('#li-pane-yazilar [data-li-tab="yeni"]').click();
+    await page.locator('#li-write').waitFor();
+    assert.match(page.url(), /\/linkedin\/hizli$/);
+    await page.locator('[role=tab][data-li-tab="istihbarat"]').click();
+    assert.match(page.url(), /\/linkedin\/istihbarat$/);
+    await page.locator('[data-lii-tab="sources"]', { hasText: 'Takip edilen kaynaklar' }).waitFor();
+    await page.reload();
+    await page.locator('[role=tab][data-li-tab="istihbarat"][aria-selected="true"]').waitFor();
+
+    await s.request('POST', `/api/brands/${b.id}/linkedin/save`, { title: 'Taslak yazı', text: 'Metin', hashtags: [] });
+    await s.request('POST', `/api/brands/${b.id}/linkedin/save`, { title: 'Planlı yazı', text: 'Metin', hashtags: [], scheduledAt: new Date(Date.now() + 3 * 864e5).toISOString() });
+    await page.goto(`${s.base}/#/m/${b.id}/linkedin/yazilar`);
+    await page.locator('.li-group').first().waitFor();
+    assert.deepEqual((await page.locator('.li-group').allInnerTexts()).map(x => x.replace(/\s+\d+$/, '').trim()), ['Yaklaşan', 'Tarihsiz taslaklar']);
+    await page.locator('.li-item', { hasText: 'Planlı yazı' }).click();
+    assert.equal(await page.locator('#li-title').inputValue(), 'Planlı yazı');
+    assert.deepEqual(problems, []);
+  } finally { await browser.close(); await s.stop(); }
+});
