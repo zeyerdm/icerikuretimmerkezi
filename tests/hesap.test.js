@@ -282,3 +282,11 @@ test('alan adıyla (vekil sunucu arkasından) gelen istek 403 almaz', async () =
   assert.equal((await call('GET', '/api/brands')).status, 200);
   assert.equal((await call('POST', '/api/brands', { name: 'Alan Adı Markası' })).status, 201);
 });
+
+test('giriş ve çıkış tarayıcı önbelleğini temizletir (güncelleme sonrası eski dosya kalmaz)', async () => {
+  const r = await register('onbellek@ornek.com');
+  assert.equal(r.headers.get('clear-site-data'), '"cache"');
+  const out = await req('POST', '/hesap/cikis', { cookie: r.cookie });
+  assert.equal(out.status, 303);
+  assert.equal(out.headers.get('clear-site-data'), '"cache"');
+});

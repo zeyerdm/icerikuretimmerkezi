@@ -58,6 +58,13 @@ export async function showVersion() {
     const s = await api.system();
     const el = document.getElementById('app-version');
     if (el) el.textContent = 'Sürüm ' + s.version + (s.sha ? ' · ' + s.sha.slice(0, 7) : '');
+    // Çevrimiçi sürümde kenar çubuğunun altında çıkış düğmesi
+    const out = document.getElementById('side-logout');
+    if (out && s.hosted) {
+      out.hidden = false;
+      const who = s.account && s.account.email;
+      if (who) out.querySelector('button').title = `${who} hesabından çık`;
+    }
   } catch { /* sürüm bilgisi alınamazsa gizli kalır */ }
 }
 

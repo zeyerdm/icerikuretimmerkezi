@@ -113,8 +113,10 @@ export function createGateway({
     return t;
   }
 
-  const setSession = (res, s) => res.setHeader('Set-Cookie', `${COOKIE}=${s.token}; Path=/; Max-Age=${s.maxAge}; HttpOnly; SameSite=Lax${secureCookie ? '; Secure' : ''}`);
-  const clearSession = res => res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secureCookie ? '; Secure' : ''}`);
+  // Giriş ve çıkışta tarayıcı önbelleği temizlenir: güncellemeden sonra eski uygulama dosyaları kalmaz
+  const freshCache = res => res.setHeader('Clear-Site-Data', '"cache"');
+  const setSession = (res, s) => { freshCache(res); res.setHeader('Set-Cookie', `${COOKIE}=${s.token}; Path=/; Max-Age=${s.maxAge}; HttpOnly; SameSite=Lax${secureCookie ? '; Secure' : ''}`); };
+  const clearSession = res => { freshCache(res); res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secureCookie ? '; Secure' : ''}`); };
   const ip = req => String(req.ip || req.socket.remoteAddress || '');
   const html = (res, body, status = 200) => { pageHeaders(res); res.status(status).type('html').send(body); };
 
