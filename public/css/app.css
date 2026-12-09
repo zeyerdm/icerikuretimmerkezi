@@ -2933,3 +2933,58 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 }
 html[data-theme="dark"] .wl-role { background: #2a2f45; color: #dfe3f5; }
 html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
+
+/* Haftalık kılavuz: video / post geri bildirimi (sol medya, sağ notlar) */
+.bb-reviews { display: grid; gap: 16px; margin-bottom: 14px; }
+.bb-review { display: grid; grid-template-columns: minmax(220px, 340px) 1fr; border: 1px solid #ecebe6; border-radius: 14px; overflow: hidden; background: #faf9f6; }
+.bb-review-media { background: #0B1020; display: flex; align-items: center; justify-content: center; min-height: 240px; }
+.bb-review-media video, .bb-review-media img { width: 100%; max-height: 520px; object-fit: contain; display: block; }
+.bb-review-missing { color: #c9cbd6; font-size: 13px; padding: 24px; text-align: center; }
+.bb-review-panel { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; min-width: 0; font-family: var(--font); }
+.bb-review-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.bb-review-head b { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.bb-review-head p { margin: 4px 0 0; font-size: 13px; color: #50535f; }
+.bb-review-tools { display: flex; gap: 2px; flex: none; }
+.bb-decision { display: flex; flex-wrap: wrap; gap: 6px; }
+.bb-dec { height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid #dcdad2; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: #50535f; cursor: pointer; }
+.bb-dec:hover { border-color: #b9b6ab; }
+.bb-dec-onay.active { background: var(--teal-soft); border-color: var(--teal); color: var(--teal-ink); }
+.bb-dec-duzelt.active { background: var(--amber-soft); border-color: var(--amber); color: var(--amber-ink); }
+.bb-dec-paylasma.active { background: var(--rose-soft); border-color: var(--rose); color: var(--rose-ink); }
+.bb-fb { display: grid; gap: 8px; }
+.bb-fb-h { margin: 0; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; color: #6b6e7a; }
+.bb-fb-empty { margin: 0; font-size: 13px; }
+.bb-fb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bb-fb-list li { position: relative; display: grid; gap: 2px; padding: 8px 30px 8px 12px; background: #fff; border: 1px solid #ecebe6; border-radius: 10px; font-size: 14px; }
+.bb-fb-list small { font-size: 11px; color: #8a8c96; }
+.bb-fb-list .bb-del { position: absolute; top: 6px; right: 6px; }
+.bb-fb-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bb-fb-form { display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; }
+.bb-post-add { display: grid; gap: 8px; margin-top: 10px; padding: 12px; border: 1px dashed #d9d6cc; border-radius: 12px; background: #faf9f6; }
+.bb-post-pick, .bb-post-upload { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.bb-post-upload { grid-template-columns: 1fr auto auto; }
+.bb-carried { margin-left: 8px; font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #f1efe8; color: #6b6e7a; }
+.bb-brandlevel { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin: 8px 0 18px; border-radius: 12px; background: var(--amber-soft); color: #6f4b00; font-size: 13px; font-family: var(--font); }
+.bb-brandlevel svg { width: 18px; height: 18px; flex: none; }
+.bb-brandlevel .btn { margin-left: auto; flex: none; }
+.bb-pick-sub { margin-top: 14px; }
+@media (max-width: 780px) {
+  .bb-review { grid-template-columns: 1fr; }
+  .bb-fb-form, .bb-post-pick, .bb-post-upload { grid-template-columns: 1fr; }
+  .bb-brandlevel { flex-wrap: wrap; }
+}
+@media print { .bb-review { break-inside: avoid; grid-template-columns: 240px 1fr; } }
+.bb-progress-row button.link { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+
+/* Kenar çubuğu: çıkış düğmesi menü satırlarıyla aynı hizada, sade */
+.side-logout[hidden] { display: none; }
+.side-logout { margin: 0; }
+.side-logout button { display: flex; align-items: center; gap: var(--s-3); width: 100%; height: var(--h-control); padding: 0 var(--s-3); border: 1px solid rgba(255, 255, 255, .22); border-radius: var(--r-sm); background: rgba(255, 255, 255, .08); color: inherit; font: inherit; font-weight: 700; font-size: var(--t-md); cursor: pointer; opacity: .9; transition: background .15s, opacity .15s; }
+.side-logout button:hover { background: rgba(255, 255, 255, .18); opacity: 1; }
+.side-logout button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.side-logout svg { width: var(--icon); height: var(--icon); flex: none; }
+@media (max-width: 1100px) {
+  .side-logout button { width: var(--h-control); justify-content: center; padding: 0; }
+  .side-logout span { display: none; }
+}
+@media (max-width: 760px) { .side-logout button { border: 0; background: none; } }

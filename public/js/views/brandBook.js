@@ -35,15 +35,16 @@ const SECTION_META = [
   { key: 'agenda', label: 'Toplantı gündem maddeleri', desc: 'Konuşulacakları ekle, toplantıda tik at' },
   { key: 'todos', label: 'Yapılacaklar listesi', desc: 'Görev ekle, tik at veya marka görevlerinden çek' },
   { key: 'notes', label: 'Toplantı notları', desc: 'Toplantı notları tut veya marka notlarından aktar' },
-  { key: 'videos', label: 'Editlenen videolar', desc: 'Videoları kılavuza yükle ve toplantıda izlet' },
+  { key: 'videos', label: 'Editlenen videolar', desc: 'Videoları yükle, toplantıda izlet; her videoya not ve karar ekle' },
+  { key: 'posts', label: 'Haftanın postları', desc: 'Post stüdyosundan seç ya da görsel yükle; her posta not ve karar ekle' },
   { key: 'worklists', label: 'İş listeleri durumu', desc: 'SEO, kurulum gibi kalıcı listelerin ilerlemesi ve açık kritik maddeler' },
-  { key: 'identity', label: 'Marka kimliği ve ses', desc: 'Logo, renk paleti, yazı tipleri, ses ve dil' },
-  { key: 'social', label: 'Sosyal medya planı ve örnekler', desc: 'Kanallar, içerik başlıkları ve tasarım örnekleri' },
-  { key: 'reels', label: 'Reels senaryo örnekleri', desc: 'Kayıtlı Reels sahne planları' }
+  { key: 'identity', brandLevel: true, label: 'Marka kimliği ve ses', desc: 'Logo, renk paleti, yazı tipleri, ses ve dil' },
+  { key: 'social', brandLevel: true, label: 'Sosyal medya planı ve örnekler', desc: 'Kanallar, içerik başlıkları ve tasarım örnekleri' },
+  { key: 'reels', brandLevel: true, label: 'Reels senaryo örnekleri', desc: 'Kayıtlı Reels sahne planları' }
 ];
 
 const DEFAULT_SECTIONS = {
-  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true, worklists: true,
+  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true, posts: true, worklists: true,
   identity: false, social: false, reels: false
 };
 
@@ -149,6 +150,46 @@ export function renderWeeklyGuides(view, brand, sub = null) { return renderBook(
 // Kart ve araç çubuğundaki ikincil işlemler: tek "Diğer" menüsünde (Sil en altta, kırmızı)
 const moreMenu = (items, label = 'Diğer işlemler') => `<details class="bb-more no-print"><summary class="btn btn-sm" aria-label="${esc(label)}" title="${esc(label)}">⋯</summary><div class="bb-menu" role="menu">${items.join('')}</div></details>`;
 
+// Video / post geri bildirimi: karar seçenekleri
+const DECISIONS = [['onay', 'Onaylandı'], ['duzelt', 'Düzeltilecek'], ['paylasma', 'Paylaşılmayacak']];
+const decisionLabel = k => (DECISIONS.find(d => d[0] === k) || [null, ''])[1];
+const WHO_KEY = 'zv.bb.who';
+const lastWho = () => { try { return localStorage.getItem(WHO_KEY) || ''; } catch { return ''; } };
+const fbDate = iso => (iso ? new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : '');
+
+// Sol: medya, sağ: başlık, karar ve toplantı notları
+function reviewCard(item, kind, media, presentMode) {
+  const key = `${kind}:${esc(item.id)}`;
+  return `
+    <article class="bb-review" data-review="${key}">
+      <div class="bb-review-media">${media}</div>
+      <div class="bb-review-panel">
+        <div class="bb-review-head">
+          <div><b>${esc(item.title)}</b>${item.note ? `<p>${esc(item.note)}</p>` : ''}</div>
+          ${!presentMode ? `<div class="bb-review-tools no-print">
+            <button type="button" class="btn btn-sm btn-ghost icon-btn" data-bb-rv-rename="${key}" title="Başlığı değiştir" aria-label="Başlığı değiştir">${icon('edit')}</button>
+            <button type="button" class="btn btn-sm btn-ghost icon-btn" data-bb-rv-del="${key}" title="Kaldır" aria-label="${esc(item.title)} kaldır">${icon('trash')}</button>
+          </div>` : ''}
+        </div>
+        <div class="bb-decision" role="group" aria-label="Karar">
+          ${DECISIONS.map(([k, l]) => `<button type="button" class="bb-dec bb-dec-${k}${item.decision === k ? ' active' : ''}" aria-pressed="${item.decision === k}" data-bb-rv-dec="${key}:${k}">${l}</button>`).join('')}
+        </div>
+        <div class="bb-fb">
+          <p class="bb-fb-h">Notlar${item.feedback.length ? ` (${item.feedback.length})` : ''}</p>
+          ${item.feedback.length ? `<ul class="bb-fb-list">${item.feedback.map(f => `
+            <li><span class="bb-fb-text">${esc(f.text)}</span><small>${f.who ? esc(f.who) + ' · ' : ''}${esc(fbDate(f.createdAt))}</small>
+              <button type="button" class="bb-del no-print" data-bb-fb-del="${key}:${esc(f.id)}" title="Notu sil" aria-label="Notu sil">✕</button></li>`).join('')}</ul>`
+            : '<p class="muted bb-fb-empty">Henüz not yok. Ör. “Bu güzel olmuş, bunun gibi olsun” ya da “Bunu paylaşmayalım”.</p>'}
+          <form class="bb-fb-form no-print" data-bb-fb-form="${key}">
+            <input class="input" name="text" required maxlength="600" placeholder="Not ekle…" aria-label="Not">
+            <input class="input" name="who" maxlength="60" placeholder="Kim?" aria-label="Notu yazan" value="${esc(lastWho())}">
+            <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Ekle</button>
+          </form>
+        </div>
+      </div>
+    </article>`;
+}
+
 async function renderBook(view, brand, mode, sub = null) {
   const weeklyMode = mode === 'weekly';
   view.innerHTML = `<p class="muted">${weeklyMode ? 'Haftalık kılavuz' : 'Kimlik kılavuzu'} hazırlanıyor…</p>`;
@@ -236,6 +277,7 @@ async function renderBook(view, brand, mode, sub = null) {
     // Haftalık oluşturma modalı / paneli
     const wk = currentWeekRange();
     const nextNum = guides.length + 1;
+    const carryCount = guides[0] ? guides[0].agenda.filter(x => !x.done).length + guides[0].todos.filter(x => !x.done).length : 0;
     const createModalHtml = showCreateModal ? `
       <div class="bb-modal-backdrop no-print" data-bb-modal-bg>
         <div class="bb-modal" role="dialog" aria-modal="true" aria-label="Yeni hafta başlat">
@@ -258,9 +300,18 @@ async function renderBook(view, brand, mode, sub = null) {
             <div class="bb-sec-pick">
               <p class="bb-pick-title">Bu kılavuzda hangileri olsun?</p>
               <div class="bb-pick-grid">
-                ${SECTION_META.map(s => `
+                ${SECTION_META.filter(s => !s.brandLevel).map(s => `
                   <label class="bb-pick-item">
                     <input type="checkbox" name="sec_${s.key}" ${DEFAULT_SECTIONS[s.key] ? 'checked' : ''}>
+                    <span><b>${esc(s.label)}</b><small>${esc(s.desc)}</small></span>
+                  </label>
+                `).join('')}
+              </div>
+              <p class="bb-pick-title bb-pick-sub">Her hafta aynı kalan marka bilgileri <small class="muted">(yalnız gerektiğinde aç; kapak logosu her zaman görünür)</small></p>
+              <div class="bb-pick-grid">
+                ${SECTION_META.filter(s => s.brandLevel).map(s => `
+                  <label class="bb-pick-item">
+                    <input type="checkbox" name="sec_${s.key}">
                     <span><b>${esc(s.label)}</b><small>${esc(s.desc)}</small></span>
                   </label>
                 `).join('')}
@@ -268,8 +319,8 @@ async function renderBook(view, brand, mode, sub = null) {
             </div>
             ${guides.length ? `
               <label class="check bb-carry">
-                <input type="checkbox" name="carryOver" checked>
-                <span>Önceki kılavuzdan (<b>${esc(guides[0].title)}</b>) tamamlanmayan gündem ve yapılacakları aktar</span>
+                <input type="checkbox" name="carryOver">
+                <span>Önceki haftadan (<b>${esc(guides[0].title)}</b>) tamamlanmayan ${carryCount} maddeyi bu haftaya taşı <small class="muted">(işaretlemezsen yeni hafta boş başlar; eski hafta Geçmiş haftalar'da olduğu gibi kalır)</small></span>
               </label>
             ` : ''}
             <div class="bb-modal-foot">
@@ -341,6 +392,7 @@ async function renderBook(view, brand, mode, sub = null) {
     const agendaHtml = isWeekly && secEnabled('agenda') ? S('Toplantı gündem maddeleri', `
       <div class="bb-progress-row">
         <span>${agendaDone} / ${g.agenda.length} madde konuşuldu</span>
+        ${!presentMode && g.agenda.some(x => x.carried) ? `<button type="button" class="link no-print" data-bb-clear-carried="agenda">Geçen haftadan gelenleri kaldır</button>` : ''}
         ${g.agenda.length ? `<div class="bb-progress"><i style="width:${Math.round((agendaDone / g.agenda.length) * 100)}%"></i></div>` : ''}
       </div>
       ${g.agenda.length ? `
@@ -349,7 +401,7 @@ async function renderBook(view, brand, mode, sub = null) {
             <li class="${item.done ? 'is-done' : ''}">
               <label class="bb-chk-main">
                 <input type="checkbox" data-bb-agenda-chk="${idx}" ${item.done ? 'checked' : ''} ${presentMode ? 'disabled' : ''}>
-                <span>${esc(item.text)}</span>
+                <span>${esc(item.text)}</span>${item.carried ? '<em class="bb-carried">geçen haftadan</em>' : ''}
               </label>
               ${item.note ? `<p class="bb-chk-note">${esc(item.note)}</p>` : ''}
               ${!presentMode ? `<button type="button" class="bb-del no-print" data-bb-agenda-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
@@ -370,6 +422,7 @@ async function renderBook(view, brand, mode, sub = null) {
     const todosHtml = isWeekly && secEnabled('todos') ? S('Yapılacaklar listesi', `
       <div class="bb-progress-row">
         <span>${todosDone} / ${g.todos.length} tamamlandı</span>
+        ${!presentMode && g.todos.some(x => x.carried) ? `<button type="button" class="link no-print" data-bb-clear-carried="todos">Geçen haftadan gelenleri kaldır</button>` : ''}
         ${!presentMode ? `<button type="button" class="btn btn-sm no-print" data-bb-pull-tasks>Marka görevlerinden çek</button>` : ''}
       </div>
       ${g.todos.length ? `
@@ -378,7 +431,7 @@ async function renderBook(view, brand, mode, sub = null) {
             <li class="${item.done ? 'is-done' : ''}">
               <label class="bb-chk-main">
                 <input type="checkbox" data-bb-todo-chk="${idx}" ${item.done ? 'checked' : ''} ${presentMode ? 'disabled' : ''}>
-                <span>${esc(item.text)}</span>
+                <span>${esc(item.text)}</span>${item.carried ? '<em class="bb-carried">geçen haftadan</em>' : ''}
                 ${item.owner ? `<em class="bb-owner">${esc(item.owner)}</em>` : ''}
               </label>
               ${!presentMode ? `<button type="button" class="bb-del no-print" data-bb-todo-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
@@ -426,22 +479,8 @@ async function renderBook(view, brand, mode, sub = null) {
     `) : '';
 
     const videosHtml = isWeekly && secEnabled('videos') ? S('Editlenen videolar', `
-      ${g.videos.length ? `
-        <div class="bb-videos">
-          ${g.videos.map(v => `
-            <article class="bb-video-card">
-              <video controls preload="metadata" src="${esc(v.url)}"></video>
-              <div class="bb-video-info">
-                <div>
-                  <b>${esc(v.title)}</b>
-                  ${v.note ? `<p>${esc(v.note)}</p>` : ''}
-                </div>
-                ${!presentMode ? `<button type="button" class="btn btn-sm btn-ghost no-print" data-bb-video-del="${esc(v.id)}" aria-label="${esc(v.title)} videosunu sil">${icon('trash')}Sil</button>` : ''}
-              </div>
-            </article>
-          `).join('')}
-        </div>
-      ` : '<p class="muted">Bu kılavuza henüz video eklenmedi.</p>'}
+      ${g.videos.length ? `<div class="bb-reviews">${g.videos.map(v => reviewCard(v, 'videos', `<video controls preload="metadata" src="${esc(v.url)}"></video>`, presentMode)).join('')}</div>`
+        : '<p class="muted">Bu kılavuza henüz video eklenmedi.</p>'}
       ${!presentMode ? `
         <form class="bb-video-upload no-print" data-bb-upload-video>
           <input class="input" type="text" name="title" placeholder="Video başlığı (ör. Reels kurgu v2)" aria-label="Video başlığı" maxlength="120">
@@ -449,6 +488,32 @@ async function renderBook(view, brand, mode, sub = null) {
           <input type="file" name="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" required>
           <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Videoyu ekle</button>
         </form>
+      ` : ''}
+    `) : '';
+
+    const allPosts = data.allPosts || [];
+    const postMedia = item => {
+      if (item.url) return /^video\//.test(item.mime || '') ? `<video controls preload="metadata" src="${esc(item.url)}"></video>` : `<img src="${esc(item.url)}" alt="${esc(item.title)}" loading="lazy">`;
+      return allPosts.some(p => p.id === item.postId) ? `<img data-bb-apost="${esc(item.postId)}" alt="${esc(item.title)}">` : '<div class="bb-review-missing">Bu tasarım Post stüdyosundan silinmiş.</div>';
+    };
+    const addable = allPosts.filter(p => !g?.posts?.some(x => x.postId === p.id));
+    const postsHtml = isWeekly && secEnabled('posts') ? S('Haftanın postları', `
+      ${g.posts.length ? `<div class="bb-reviews">${g.posts.map(pt => reviewCard(pt, 'posts', postMedia(pt), presentMode)).join('')}</div>`
+        : '<p class="muted">Bu haftaya henüz post eklenmedi. Post stüdyosundaki bir tasarımı seç ya da görselini yükle.</p>'}
+      ${!presentMode ? `
+        <div class="bb-post-add no-print">
+          <form class="bb-post-pick" data-bb-add-post>
+            <select class="select" name="postId" aria-label="Post stüdyosundan tasarım" ${addable.length ? '' : 'disabled'}>
+              ${addable.length ? addable.map(p => `<option value="${esc(p.id)}">${esc(clip(p.title, 70))} · ${esc(p.kindLabel)}</option>`).join('') : '<option>Post stüdyosunda eklenecek tasarım yok</option>'}
+            </select>
+            <button type="submit" class="btn btn-sm btn-primary" ${addable.length ? '' : 'disabled'}>${icon('plus')}Stüdyodan ekle</button>
+          </form>
+          <form class="bb-post-upload" data-bb-upload-post>
+            <input class="input" type="text" name="title" placeholder="Post başlığı" aria-label="Post başlığı" maxlength="120">
+            <input type="file" name="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/webm" required aria-label="Post görseli">
+            <button type="submit" class="btn btn-sm">${icon('upload')}Görsel yükle</button>
+          </form>
+        </div>
       ` : ''}
     `) : '';
 
@@ -510,6 +575,8 @@ async function renderBook(view, brand, mode, sub = null) {
         ${worklistsHtml}
         ${notesHtml}
         ${videosHtml}
+        ${postsHtml}
+        ${isWeekly && (identityHtml || socialHtml || reelsHtml) && !presentMode ? `<div class="bb-brandlevel no-print">${icon('alert')}<span>Aşağıdaki marka bilgileri her hafta aynıdır; toplantıda tekrar konuşmayacaksan bu haftadan kaldır. Kapaktaki logo kalır.</span><button type="button" class="btn btn-sm" data-bb-hide-brandlevel>Bu haftadan kaldır</button></div>` : ''}
         ${identityHtml}
         ${socialHtml}
         ${reelsHtml}
@@ -613,6 +680,7 @@ async function renderBook(view, brand, mode, sub = null) {
     `;
 
     try { loadFonts([b.fonts.heading, b.fonts.body].filter(Boolean)); } catch { /* yedek */ }
+    drawPostThumbs();
     if (secEnabled('social')) {
       const meta = state.meta.posts;
       shownPosts.forEach(async p => {
@@ -628,6 +696,27 @@ async function renderBook(view, brand, mode, sub = null) {
 
   let withNotes = true;
   let mdArgs = null;
+  const thumbCache = new Map();
+  // Haftanın postları: Post stüdyosu tasarımlarının ilk sayfası küçük resim olarak çizilir
+  function drawPostThumbs() {
+    view.querySelectorAll('img[data-bb-apost]').forEach(async img => {
+      const id = img.dataset.bbApost;
+      try {
+        if (!thumbCache.has(id)) {
+          const p = (data.allPosts || []).find(x => x.id === id);
+          if (!p) return;
+          thumbCache.set(id, (async () => {
+            const s = p.data.slides[0];
+            await prepareSlide(s);
+            const blob = await slideBlob(s, state.meta.posts.formats[p.data.format]);
+            return blob ? URL.createObjectURL(blob) : '';
+          })());
+        }
+        const url = await thumbCache.get(id);
+        if (url) img.src = url;
+      } catch { /* önizleme çizilemezse boş kalır */ }
+    });
+  }
 
   view.oninput = e => {
     if (e.target.matches('[data-bb-hist-q]')) {
@@ -724,6 +813,47 @@ async function renderBook(view, brand, mode, sub = null) {
       return;
     }
 
+    if (form.matches('[data-bb-fb-form]')) {
+      e.preventDefault();
+      const [kind, id] = form.dataset.bbFbForm.split(':');
+      const fd = new FormData(form);
+      const txt = String(fd.get('text') || '').trim();
+      const who = String(fd.get('who') || '').trim();
+      if (!txt) return;
+      try { localStorage.setItem(WHO_KEY, who); } catch { /* yok */ }
+      const next = g[kind].map(v => (v.id === id ? { ...v, feedback: [...v.feedback, { id: uid(), text: txt, who, createdAt: new Date().toISOString() }] } : v));
+      if (await saveGuidePatch(g.id, { [kind]: next }, true)) {
+        render();
+        view.querySelector(`[data-bb-fb-form="${kind}:${id}"] input[name=text]`)?.focus();
+      }
+      return;
+    }
+    if (form.matches('[data-bb-add-post]')) {
+      e.preventDefault();
+      const postId = String(new FormData(form).get('postId') || '');
+      const p = (data.allPosts || []).find(x => x.id === postId);
+      if (!p) return;
+      if (await saveGuidePatch(g.id, { posts: [...g.posts, { postId, title: p.title }] }, true)) { toast('Post haftaya eklendi.', 'ok', 1800); render(); }
+      return;
+    }
+    if (form.matches('[data-bb-upload-post]')) {
+      e.preventDefault();
+      const file = form.querySelector('input[type="file"]')?.files?.[0];
+      if (!file) return;
+      const title = String(new FormData(form).get('title') || file.name.replace(/\.[^.]+$/, '')).trim();
+      const btn = form.querySelector('button[type="submit"]');
+      if (btn) { btn.disabled = true; btn.textContent = 'Yükleniyor…'; }
+      try {
+        const res = await api.uploadBrandGuideVideo(brand.id, g.id, file, title, '', 'post');
+        guides = guides.map(x => (x.id === g.id ? res.guide : x));
+        toast('Post haftaya eklendi.', 'ok');
+        render();
+      } catch (err) {
+        toast(err.message, 'error');
+        if (btn) { btn.disabled = false; btn.textContent = 'Görsel yükle'; }
+      }
+      return;
+    }
     if (form.matches('[data-bb-upload-video]')) {
       e.preventDefault();
       const file = form.querySelector('input[type="file"]')?.files?.[0];
@@ -874,6 +1004,46 @@ async function renderBook(view, brand, mode, sub = null) {
       if (await saveGuidePatch(g.id, { todos: next }, true)) render();
       return;
     }
+    if (t.closest('[data-bb-clear-carried]')) {
+      const key = t.closest('[data-bb-clear-carried]').dataset.bbClearCarried;
+      const n = g[key].filter(x => x.carried).length;
+      if (!confirm(`Geçen haftadan gelen ${n} madde bu haftadan kaldırılsın mı? Geçen haftanın kılavuzunda oldukları gibi kalırlar.`)) return;
+      if (await saveGuidePatch(g.id, { [key]: g[key].filter(x => !x.carried) }, true)) { toast(`${n} madde kaldırıldı.`, 'ok', 1800); render(); }
+      return;
+    }
+    if (t.closest('[data-bb-hide-brandlevel]')) {
+      if (await saveGuidePatch(g.id, { sections: { ...g.sections, identity: false, social: false, reels: false } }, true)) { toast('Marka bilgileri bu haftadan kaldırıldı. Gerekirse ⋯ > Bölümleri seç ile geri açabilirsin.', 'ok'); render(); }
+      return;
+    }
+    const rv = el => el.split(':');
+    if (t.closest('[data-bb-rv-dec]')) {
+      const [kind, id, dec] = rv(t.closest('[data-bb-rv-dec]').dataset.bbRvDec);
+      const next = g[kind].map(v => (v.id === id ? { ...v, decision: v.decision === dec ? '' : dec } : v));
+      if (await saveGuidePatch(g.id, { [kind]: next }, true)) render();
+      return;
+    }
+    if (t.closest('[data-bb-fb-del]')) {
+      const [kind, id, fid] = rv(t.closest('[data-bb-fb-del]').dataset.bbFbDel);
+      const next = g[kind].map(v => (v.id === id ? { ...v, feedback: v.feedback.filter(f => f.id !== fid) } : v));
+      if (await saveGuidePatch(g.id, { [kind]: next }, true)) render();
+      return;
+    }
+    if (t.closest('[data-bb-rv-rename]')) {
+      const [kind, id] = rv(t.closest('[data-bb-rv-rename]').dataset.bbRvRename);
+      const cur = g[kind].find(v => v.id === id);
+      const title = prompt('Yeni başlık', cur?.title || '');
+      if (!title || !title.trim()) return;
+      const next = g[kind].map(v => (v.id === id ? { ...v, title: title.trim() } : v));
+      if (await saveGuidePatch(g.id, { [kind]: next }, true)) render();
+      return;
+    }
+    if (t.closest('[data-bb-rv-del]')) {
+      const [kind, id] = rv(t.closest('[data-bb-rv-del]').dataset.bbRvDel);
+      const cur = g[kind].find(v => v.id === id);
+      if (!confirm(`“${cur?.title || ''}” bu haftadan kaldırılsın mı?${cur?.feedback?.length ? ' Notları da silinir.' : ''}`)) return;
+      if (await saveGuidePatch(g.id, { [kind]: g[kind].filter(v => v.id !== id) }, true)) { toast('Kaldırıldı.', 'ok', 1600); render(); }
+      return;
+    }
     if (t.closest('[data-bb-video-del]')) {
       const vid = t.closest('[data-bb-video-del]').dataset.bbVideoDel;
       try {
@@ -904,6 +1074,11 @@ async function renderBook(view, brand, mode, sub = null) {
   render();
 }
 
+function reviewMd(L, v) {
+  L.push(`- **${v.title}**${v.decision ? ` — ${decisionLabel(v.decision)}` : ''}${v.note ? `: ${v.note}` : ''}`);
+  (v.feedback || []).forEach(f => L.push(`  - ${f.text}${f.who ? ` (${f.who})` : ''}`));
+}
+
 function guideToMarkdown(data, g) {
   const b = data.d.brand;
   const stats = computeWeeklyStats(data, g);
@@ -925,7 +1100,12 @@ function guideToMarkdown(data, g) {
   if (g.sections.notes && g.notes) L.push('## Toplantı notları', '', g.notes, '');
   if (g.sections.videos && g.videos.length) {
     L.push('## Editlenen videolar', '');
-    g.videos.forEach(v => L.push(`- **${v.title}**${v.note ? `: ${v.note}` : ''}`));
+    g.videos.forEach(v => reviewMd(L, v));
+    L.push('');
+  }
+  if (g.sections.posts && (g.posts || []).length) {
+    L.push('## Haftanın postları', '');
+    g.posts.forEach(v => reviewMd(L, v));
     L.push('');
   }
   return L.join('\n');

@@ -768,7 +768,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.post('/brands/:brandId/guides/:id/videos', express.raw({ type: () => true, limit: MAX_GUIDE_VIDEO_BYTES + 1024 * 1024 }), (req, res) => {
     const title = req.query.title ? String(req.query.title) : '';
     const note = req.query.note ? String(req.query.note) : '';
-    const guide = brandGuides.uploadVideo(req.brand.id, req.params.id, { buffer: req.body, title, note });
+    const guide = brandGuides.uploadVideo(req.brand.id, req.params.id, { buffer: req.body, title, note, kind: req.query.kind === 'post' ? 'post' : 'video' });
     res.status(201).json({ guide });
   });
   api.delete('/brands/:brandId/guides/:id/videos/:vid', (req, res) => res.json({ guide: brandGuides.removeVideo(req.brand.id, req.params.id, req.params.vid) }));

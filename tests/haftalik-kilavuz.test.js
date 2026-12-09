@@ -86,6 +86,77 @@ test('kılavuz videoları: yalnız video kabul edilir, parça parça izlenir, ye
   } finally { await s.stop(); }
 });
 
+const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
+
+test('video ve post geri bildirimi: notlar ve karar kaydedilir, dosya bilgisi istemciden değiştirilemez, postlar stüdyodan ya da görselle eklenir', async () => {
+  const s = await startServer();
+  try {
+    const a = await brand(s, 'Hukuk Yazılımı');
+    const base = `/api/brands/${a.id}/guides`;
+    const g = (await s.request('POST', base, { title: '2. Hafta' })).data.guide;
+    assert.deepEqual(g.posts, []);
+    assert.equal(g.sections.posts, true);
+    const v = (await s.request('POST', `${base}/${g.id}/videos?title=Tanıtım`, MP4, { 'Content-Type': 'video/mp4' })).data.guide.videos[0];
+    assert.equal(v.kind, 'video');
+    assert.deepEqual(v.feedback, []);
+
+    // Not + karar; istemcinin gönderdiği dosya adı yok sayılır, bilinmeyen yeni video eklenemez
+    const up = await s.request('PATCH', `${base}/${g.id}`, { videos: [
+      { ...v, file: '../../evil.mp4', decision: 'onay', feedback: [{ text: 'Bu güzel olmuş, bunun gibi olsun', who: 'Ayşe' }, { text: '' }] },
+      { id: 'uydurma', title: 'x', file: 'a.mp4' }
+    ] });
+    assert.equal(up.status, 200, JSON.stringify(up.data));
+    const v2 = up.data.guide.videos;
+    assert.equal(v2.length, 1);
+    assert.equal(v2[0].file, v.file);
+    assert.equal(v2[0].decision, 'onay');
+    assert.deepEqual(v2[0].feedback.map(f => [f.text, f.who]), [['Bu güzel olmuş, bunun gibi olsun', 'Ayşe']]);
+    assert.ok(v2[0].feedback[0].id && v2[0].feedback[0].createdAt);
+    assert.equal((await s.request('GET', v2[0].url)).status, 200, 'video hâlâ izlenir');
+    assert.equal((await s.request('PATCH', `${base}/${g.id}`, { videos: [{ ...v, decision: 'belki' }] })).status, 400);
+
+    // Postlar: stüdyodan (postId) ya da görsel yükleyerek; video olmayan dosya reddedilir
+    const post = await s.request('PATCH', `${base}/${g.id}`, { posts: [{ postId: 'p-123', title: 'Fatura postu', feedback: [{ text: 'Bunu paylaşma' }], decision: 'paylasma' }] });
+    assert.equal(post.data.guide.posts.length, 1);
+    assert.equal(post.data.guide.posts[0].postId, 'p-123');
+    assert.equal(post.data.guide.posts[0].decision, 'paylasma');
+    assert.equal(post.data.guide.videos.length, 1, 'post eklemek videolara dokunmaz');
+    assert.equal((await s.request('POST', `${base}/${g.id}/videos?kind=post`, Buffer.from('metin'), { 'Content-Type': 'image/png' })).status, 400);
+    const img = await s.request('POST', `${base}/${g.id}/videos?kind=post&title=Afiş`, PNG, { 'Content-Type': 'image/png' });
+    assert.equal(img.status, 201);
+    const ip = img.data.guide.posts.find(x => x.title === 'Afiş');
+    assert.equal(ip.mime, 'image/png');
+    assert.equal((await s.request('GET', ip.url)).status, 200);
+    // Görsel post yedeğe girer
+    const { data: { backup } } = await s.request('POST', '/api/backups');
+    const zip = readZip((await s.request('GET', '/api/backups/' + backup.name)).data);
+    assert.ok(zip.some(e => e.name === `uploads/brand-guides/${a.id}/${ip.file}`));
+
+    // Listeden çıkarılan görselin dosyası da silinir
+    const after = await s.request('PATCH', `${base}/${g.id}`, { posts: post.data.guide.posts });
+    assert.equal(after.data.guide.posts.length, 1);
+    assert.ok(!fs.existsSync(path.join(s.dataDir, 'uploads', 'brand-guides', a.id, ip.file)));
+  } finally { await s.stop(); }
+});
+
+test('yeni hafta: geçen haftanın maddeleri istenirse "geçen haftadan" işaretiyle gelir, marka kimliği bölümleri taşınmaz', async () => {
+  const s = await startServer();
+  try {
+    const a = await brand(s, 'Hukuk Yazılımı');
+    const base = `/api/brands/${a.id}/guides`;
+    const one = (await s.request('POST', base, { title: '1. Hafta', sections: { identity: true, social: true }, agenda: [{ text: 'Renkler' }] })).data.guide;
+    assert.equal(one.sections.identity, true);
+    const two = (await s.request('POST', base, { title: '2. Hafta', carryOverFromId: one.id })).data.guide;
+    assert.equal(two.sections.identity, false);
+    assert.equal(two.sections.social, false);
+    assert.deepEqual(two.agenda.map(x => [x.text, x.carried]), [['Renkler', true]]);
+    // İstemci "carried" işaretini korur; temizlenince geçen hafta olduğu gibi kalır
+    const cleared = (await s.request('PATCH', `${base}/${two.id}`, { agenda: two.agenda.filter(x => !x.carried) })).data.guide;
+    assert.deepEqual(cleared.agenda, []);
+    assert.equal((await s.request('GET', `${base}/${one.id}`)).data.guide.agenda.length, 1);
+  } finally { await s.stop(); }
+});
+
 test('arayüz: Haftalık kılavuz ayrı menüde; hafta başlatılır, gündeme madde eklenir, geçmiş haftalar ve ⋯ menüsü', { skip }, async () => {
   const s = await startServer();
   const browser = await chromium.launch();
@@ -116,6 +187,24 @@ test('arayüz: Haftalık kılavuz ayrı menüde; hafta başlatılır, gündeme m
     await page.locator('.bb-checklist li', { hasText: 'Aralık kampanyası' }).waitFor();
     const saved = (await s.request('GET', `/api/brands/${a.id}/guides`)).data.guides[0];
     assert.deepEqual(saved.agenda.map(x => x.text), ['Aralık kampanyası']);
+
+    // Video: solda video, sağda notlar; not ve karar kaydedilir
+    await s.request('POST', `/api/brands/${a.id}/guides/${saved.id}/videos?title=${encodeURIComponent('Tanıtım videosu')}`, MP4, { 'Content-Type': 'video/mp4' });
+    await page.reload();
+    const vcard = page.locator('.bb-review', { hasText: 'Tanıtım videosu' });
+    await vcard.locator('video').waitFor();
+    const [mediaBox, panelBox] = [await vcard.locator('.bb-review-media').boundingBox(), await vcard.locator('.bb-review-panel').boundingBox()];
+    assert.ok(mediaBox.x + mediaBox.width <= panelBox.x + 1, 'video solda, notlar sağda');
+    await vcard.locator('.bb-fb-form input[name=text]').fill('Bu güzel olmuş, bunun gibi olsun');
+    await vcard.locator('.bb-fb-form input[name=who]').fill('Ayşe');
+    await vcard.locator('.bb-fb-form button[type=submit]').click();
+    await page.locator('.bb-review .bb-fb-list li', { hasText: 'Bu güzel olmuş' }).waitFor();
+    await page.locator('.bb-review [data-bb-rv-dec$=":duzelt"]').click();
+    await page.locator('.bb-review .bb-dec-duzelt.active').waitFor();
+    const fbSaved = (await s.request('GET', `/api/brands/${a.id}/guides/${saved.id}`)).data.guide.videos[0];
+    assert.equal(fbSaved.decision, 'duzelt');
+    assert.deepEqual(fbSaved.feedback.map(f => [f.text, f.who]), [['Bu güzel olmuş, bunun gibi olsun', 'Ayşe']]);
+    await page.locator('.bb-sec h2', { hasText: 'Haftanın postları' }).waitFor();
 
     // İkincil işlemler ⋯ menüsünde; Sil en altta ve kırmızı
     await page.locator('.bb-bar .bb-more > summary').click();
