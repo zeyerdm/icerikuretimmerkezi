@@ -1,9 +1,9 @@
-// Haftalık Marka Kılavuzu ve Toplantı Çalışma Alanı:
-// Her hafta için ayrı kılavuz ("1. Hafta Kılavuzu", "2. Hafta Kılavuzu"...), seçilebilir bölümler,
-// tik atılabilir toplantı gündemi, yapılacaklar, bu hafta yapılanlar & içerik sayıları, toplantı notları,
-// editlenen video yükleme/izletme, ayrıca klasik marka kimliği + PDF / Markdown çıktısı.
+// İki sayfa aynı belge motorunu kullanır:
+// - Kimlik kılavuzu (#/m/<id>/kimlik/kilavuz): müşteriye sunulan marka kimliği belgesi (PDF / metin)
+// - Haftalık kılavuz (#/m/<id>/haftalik): her hafta için ayrı toplantı kılavuzu; seçilebilir bölümler,
+//   tik atılabilir gündem, yapılacaklar, haftanın içerik sayıları, toplantı notları, editlenen videolar.
 import { api } from '../api.js';
-import { esc, icon, toast, loadFonts } from '../ui.js';
+import { esc, icon, toast, loadFonts, pageHead, emptyState } from '../ui.js';
 import { state } from '../app.js';
 import { prepareSlide, slideBlob } from '../postCanvas.js';
 import { downloadBlob, safeName } from '../titlePng.js';
@@ -140,13 +140,22 @@ function channelsOf(d) {
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2, 10));
 
-export async function renderBrandBook(view, brand) {
-  view.innerHTML = '<p class="muted">Marka kılavuzu hazırlanıyor…</p>';
+export function renderBrandBook(view, brand) { return renderBook(view, brand, 'classic'); }
+export function renderWeeklyGuides(view, brand, sub = null) { return renderBook(view, brand, 'weekly', sub); }
+
+// Kart ve araç çubuğundaki ikincil işlemler: tek "Diğer" menüsünde (Sil en altta, kırmızı)
+const moreMenu = (items, label = 'Diğer işlemler') => `<details class="bb-more no-print"><summary class="btn btn-sm" aria-label="${esc(label)}" title="${esc(label)}">⋯</summary><div class="bb-menu" role="menu">${items.join('')}</div></details>`;
+
+async function renderBook(view, brand, mode, sub = null) {
+  const weeklyMode = mode === 'weekly';
+  view.innerHTML = `<p class="muted">${weeklyMode ? 'Haftalık kılavuz' : 'Kimlik kılavuzu'} hazırlanıyor…</p>`;
   let data;
   try { data = await collect(brand); } catch (err) { view.innerHTML = `<div class="notice"><div>${esc(err.message)}</div></div>`; return; }
 
   let guides = data.guides || [];
-  let selectedId = guides[0]?.id || 'classic';
+  let selectedId = !weeklyMode ? 'classic'
+    : sub === 'gecmis' ? 'history'
+      : (sub && guides.some(x => x.id === sub) ? sub : (guides[0]?.id || 'history'));
   let presentMode = false;
   let showCreateModal = false;
   let showSectionsEditor = false;
@@ -218,21 +227,21 @@ export async function renderBrandBook(view, brand) {
     const nextNum = guides.length + 1;
     const createModalHtml = showCreateModal ? `
       <div class="bb-modal-backdrop no-print" data-bb-modal-bg>
-        <div class="bb-modal" role="dialog" aria-modal="true" aria-label="Yeni marka kılavuzu oluştur">
+        <div class="bb-modal" role="dialog" aria-modal="true" aria-label="Yeni hafta başlat">
           <div class="bb-modal-head">
-            <h3>Yeni haftalık marka kılavuzu</h3>
-            <button type="button" class="btn btn-sm" data-bb-close-modal aria-label="Kapat">✕</button>
+            <h3>Yeni hafta başlat</h3>
+            <button type="button" class="btn btn-sm btn-ghost icon-btn" data-bb-close-modal aria-label="Kapat">${icon('x')}</button>
           </div>
           <form class="bb-create-form" data-bb-create-form>
             <div class="bb-form-grid">
               <label>Kılavuz başlığı
-                <input type="text" name="title" value="${esc(`${nextNum}. Hafta Kılavuzu`)}" required maxlength="140">
+                <input class="input" type="text" name="title" value="${esc(`${nextNum}. Hafta Kılavuzu`)}" required maxlength="140">
               </label>
               <label>Başlangıç tarihi
-                <input type="date" name="weekStart" value="${esc(wk.start)}">
+                <input class="input" type="date" name="weekStart" value="${esc(wk.start)}">
               </label>
               <label>Bitiş tarihi
-                <input type="date" name="weekEnd" value="${esc(wk.end)}">
+                <input class="input" type="date" name="weekEnd" value="${esc(wk.end)}">
               </label>
             </div>
             <div class="bb-sec-pick">
@@ -254,7 +263,7 @@ export async function renderBrandBook(view, brand) {
             ` : ''}
             <div class="bb-modal-foot">
               <button type="button" class="btn" data-bb-close-modal>Vazgeç</button>
-              <button type="submit" class="btn btn-primary">${icon('plus')}Kılavuzu oluştur</button>
+              <button type="submit" class="btn btn-primary">${icon('plus')}Haftayı başlat</button>
             </div>
           </form>
         </div>
@@ -277,25 +286,22 @@ export async function renderBrandBook(view, brand) {
         </div>
       </div>` : '';
 
-    // Kılavuz sekmeleri (son 4 hafta, Geçmiş haftalar sayfası, Klasik)
-    const tabsHtml = `
-      <div class="bb-tabs no-print">
-        <div class="bb-tab-list">
-          ${guides.slice(0, 4).map(item => `
-            <button type="button" class="bb-tab ${selectedId === item.id ? 'is-active' : ''}" data-bb-select="${esc(item.id)}">
-              <span>${esc(item.title)}</span>
-              ${item.status === 'tamamlandi' ? '<em class="bb-badge-done">✓</em>' : ''}
-            </button>
-          `).join('')}
-          <button type="button" class="bb-tab ${selectedId === 'history' ? 'is-active' : ''}" data-bb-select="history">
-            <span>Geçmiş haftalar (${guides.length})</span>
-          </button>
-          <button type="button" class="bb-tab ${selectedId === 'classic' ? 'is-active' : ''}" data-bb-select="classic">
-            <span>Klasik Kimlik Kılavuzu</span>
-          </button>
-        </div>
-        <button type="button" class="btn btn-sm btn-primary" data-bb-open-create>${icon('plus')}Yeni kılavuz oluştur</button>
-      </div>`;
+    // Haftalık sayfada iki sekme: Bu hafta (en yeni kılavuz) ve Geçmiş haftalar. Eski bir hafta açıksa geri dönüş bağlantısı.
+    const latest = guides[0] || null;
+    const onHistory = selectedId === 'history' || (g && latest && g.id !== latest.id);
+    const tabsHtml = weeklyMode && guides.length ? `
+      <nav class="tabs bb-week-tabs no-print" aria-label="Haftalar">
+        <button type="button" class="${!onHistory ? 'active' : ''}" ${!onHistory ? 'aria-current="page"' : ''} data-bb-select="${esc(latest.id)}">Bu hafta</button>
+        <button type="button" class="${onHistory ? 'active' : ''}" ${onHistory ? 'aria-current="page"' : ''} data-bb-select="history">Geçmiş haftalar (${guides.length})</button>
+      </nav>
+      ${g && latest && g.id !== latest.id ? `<p class="bb-back no-print"><button type="button" class="link" data-bb-select="history">${icon('back')}Geçmiş haftalara dön</button></p>` : ''}` : '';
+    const headHtml = weeklyMode
+      ? pageHead({
+        title: 'Haftalık kılavuz',
+        desc: `${esc(b.name)} için her haftanın toplantı kılavuzu: gündem, yapılacaklar, haftanın içerikleri, notlar ve editlenen videolar.`,
+        actions: `<button type="button" class="btn btn-primary" data-bb-open-create>${icon('plus')}Yeni hafta başlat</button>`
+      })
+      : identityHead(brand, 'kilavuz', 'Müşteriye sunulacak marka kimliği kılavuzu. Eksik bölümler Marka kimliğinde doldurulunca burada kendiliğinden görünür.');
 
     // Haftalık bölümler
     const weeklySummaryHtml = isWeekly && secEnabled('weeklySummary') ? S('Bu hafta neler yaptık?', `
@@ -335,15 +341,15 @@ export async function renderBrandBook(view, brand) {
                 <span>${esc(item.text)}</span>
               </label>
               ${item.note ? `<p class="bb-chk-note">${esc(item.note)}</p>` : ''}
-              ${!presentMode ? `<button type="button" class="bb-del no-print" data-bb-agenda-del="${idx}" title="Sil">✕</button>` : ''}
+              ${!presentMode ? `<button type="button" class="bb-del no-print" data-bb-agenda-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
             </li>
           `).join('')}
         </ul>
       ` : '<p class="muted">Henüz gündem maddesi eklenmedi.</p>'}
       ${!presentMode ? `
         <form class="bb-inline-add no-print" data-bb-add-agenda>
-          <input type="text" name="text" placeholder="Yeni gündem maddesi ekle..." required maxlength="350">
-          <input type="text" name="note" placeholder="Kısa not (isteğe bağlı)" maxlength="400">
+          <input class="input" type="text" name="text" placeholder="Yeni gündem maddesi…" aria-label="Gündem maddesi" required maxlength="350">
+          <input class="input" type="text" name="note" placeholder="Kısa not (isteğe bağlı)" aria-label="Kısa not" maxlength="400">
           <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Ekle</button>
         </form>
       ` : ''}
@@ -363,15 +369,15 @@ export async function renderBrandBook(view, brand) {
                 <span>${esc(item.text)}</span>
                 ${item.owner ? `<em class="bb-owner">${esc(item.owner)}</em>` : ''}
               </label>
-              ${!presentMode ? `<button type="button" class="bb-del no-print" data-bb-todo-del="${idx}" title="Sil">✕</button>` : ''}
+              ${!presentMode ? `<button type="button" class="bb-del no-print" data-bb-todo-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
             </li>
           `).join('')}
         </ul>
       ` : '<p class="muted">Henüz yapılacak madde eklenmedi.</p>'}
       ${!presentMode ? `
         <form class="bb-inline-add no-print" data-bb-add-todo>
-          <input type="text" name="text" placeholder="Yeni yapılacak görev ekle..." required maxlength="350">
-          <input type="text" name="owner" placeholder="Sorumlu (ör. Zeynep)" maxlength="60">
+          <input class="input" type="text" name="text" placeholder="Yeni yapılacak…" aria-label="Yapılacak" required maxlength="350">
+          <input class="input" type="text" name="owner" placeholder="Sorumlu (ör. Zeynep)" aria-label="Sorumlu" maxlength="60">
           <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Ekle</button>
         </form>
       ` : ''}
@@ -401,7 +407,7 @@ export async function renderBrandBook(view, brand) {
                   <b>${esc(v.title)}</b>
                   ${v.note ? `<p>${esc(v.note)}</p>` : ''}
                 </div>
-                ${!presentMode ? `<button type="button" class="btn btn-sm no-print" data-bb-video-del="${esc(v.id)}">Sil</button>` : ''}
+                ${!presentMode ? `<button type="button" class="btn btn-sm btn-ghost no-print" data-bb-video-del="${esc(v.id)}" aria-label="${esc(v.title)} videosunu sil">${icon('trash')}Sil</button>` : ''}
               </div>
             </article>
           `).join('')}
@@ -409,8 +415,8 @@ export async function renderBrandBook(view, brand) {
       ` : '<p class="muted">Bu kılavuza henüz video eklenmedi.</p>'}
       ${!presentMode ? `
         <form class="bb-video-upload no-print" data-bb-upload-video>
-          <input type="text" name="title" placeholder="Video başlığı (ör. Reels Kurgu v2)" maxlength="120">
-          <input type="text" name="note" placeholder="Kısa açıklama / izletme notu" maxlength="300">
+          <input class="input" type="text" name="title" placeholder="Video başlığı (ör. Reels kurgu v2)" aria-label="Video başlığı" maxlength="120">
+          <input class="input" type="text" name="note" placeholder="Kısa açıklama / izletme notu" aria-label="Video notu" maxlength="300">
           <input type="file" name="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" required>
           <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Videoyu ekle</button>
         </form>
@@ -450,13 +456,15 @@ export async function renderBrandBook(view, brand) {
       ${has(r.plan.punchline) ? `<p class="bb-punch">Asıl espri: ${esc(r.plan.punchline)}</p>` : ''}
       <ol>${(r.plan.scenes || []).map((sc, i) => `<li><b>Sahne ${i + 1} · ${esc(String(sc.duration))} sn</b>${sc.line ? ` — “${esc(sc.line)}”` : ''}</li>`).join('')}</ol></div>`).join('')) : '';
 
+    // Kimlik kılavuzunun metin çıktısı ekrandaki belgeyle aynı verileri kullanır (renkler, örnekler, hashtag'ler)
+    mdArgs = { channels, pillars, colors, hashtags, today, examples, shownPosts };
     const coverTitle = isWeekly ? g.title : b.name;
-    const coverKicker = isWeekly ? `${b.name} · Haftalık toplantı & marka kılavuzu` : 'Marka kimliği kılavuzu';
+    const coverKicker = isWeekly ? `${b.name} · Haftalık toplantı kılavuzu` : 'Marka kimliği kılavuzu';
 
     const doc = `
       <article class="bb-doc" id="bb-doc" style="--bb-brand:${esc(b.colors.primary || '#5b55e6')};--bb-head:'${esc(b.fonts.heading || 'inherit')}';--bb-body:'${esc(b.fonts.body || 'inherit')}'">
         <header class="bb-cover">
-          <div class="bb-maker"><img src="/img/logo.svg" alt="" class="bb-k-logo"><div><b>ZANVAS</b><span>Markanın içerik atölyesi</span></div></div>
+          <div class="bb-maker"><img src="/img/logo.svg" alt="" class="bb-k-logo"><div><b>Zanvas</b><span>Markanın içerik atölyesi</span></div></div>
           ${d.logo ? `<img class="bb-logo" src="${esc(d.logo.url)}" alt="${esc(b.name)} logosu">` : ''}
           <p class="bb-kicker">${esc(coverKicker)}</p>
           <h1>${esc(coverTitle)}</h1>
@@ -492,12 +500,12 @@ export async function renderBrandBook(view, brand) {
       const historyHtml = `
         <section class="bb-history">
           <div class="bb-hist-bar">
-            <div class="bb-hist-filters">
-              <button type="button" class="bb-tab ${historyFilter === 'hepsi' ? 'is-active' : ''}" data-bb-hist-filter="hepsi">Tümü (${guides.length})</button>
-              <button type="button" class="bb-tab ${historyFilter === 'aktif' ? 'is-active' : ''}" data-bb-hist-filter="aktif">Aktif (${guides.filter(x => x.status !== 'tamamlandi').length})</button>
-              <button type="button" class="bb-tab ${historyFilter === 'tamamlandi' ? 'is-active' : ''}" data-bb-hist-filter="tamamlandi">Tamamlandı (${guides.filter(x => x.status === 'tamamlandi').length})</button>
-            </div>
-            <input type="search" class="bb-hist-search" data-bb-hist-q value="${esc(historyQuery)}" placeholder="Hafta, gündem veya notlarda ara...">
+            ${guides.length > 5 ? `<div class="seg bb-hist-filters" role="group" aria-label="Durum">
+              <button type="button" class="${historyFilter === 'hepsi' ? 'active' : ''}" aria-pressed="${historyFilter === 'hepsi'}" data-bb-hist-filter="hepsi">Tümü (${guides.length})</button>
+              <button type="button" class="${historyFilter === 'aktif' ? 'active' : ''}" aria-pressed="${historyFilter === 'aktif'}" data-bb-hist-filter="aktif">Aktif (${guides.filter(x => x.status !== 'tamamlandi').length})</button>
+              <button type="button" class="${historyFilter === 'tamamlandi' ? 'active' : ''}" aria-pressed="${historyFilter === 'tamamlandi'}" data-bb-hist-filter="tamamlandi">Tamamlandı (${guides.filter(x => x.status === 'tamamlandi').length})</button>
+            </div>` : ''}
+            ${guides.length > 3 ? `<input type="search" class="input bb-hist-search" data-bb-hist-q value="${esc(historyQuery)}" placeholder="Hafta, gündem veya notlarda ara…" aria-label="Geçmiş haftalarda ara">` : ''}
           </div>
           ${filtered.length ? `
             <div class="bb-hist-grid">
@@ -508,37 +516,37 @@ export async function renderBrandBook(view, brand) {
                 const tTot = (item.todos || []).length;
                 const vTot = (item.videos || []).length;
                 const preview = clip(item.doneSummary || item.notes || '', 150);
+                const metrics = [aTot ? `Gündem <b>${aDone}/${aTot}</b>` : '', tTot ? `Yapılacak <b>${tDone}/${tTot}</b>` : '', vTot ? `Video <b>${vTot}</b>` : ''].filter(Boolean);
                 return `
                   <article class="bb-hist-card ${item.status === 'tamamlandi' ? 'is-done' : ''}">
                     <div class="bb-hist-head">
                       <div>
-                        <h3>${esc(item.title)}</h3>
-                        <small>${esc(item.weekLabel || dateTr(item.createdAt))}</small>
+                        <h3>${esc(item.weekLabel || dateTr(item.createdAt))}</h3>
+                        <small>${esc(item.title)}</small>
                       </div>
-                      <span class="bb-status-pill ${item.status === 'tamamlandi' ? 'is-done' : ''}">${item.status === 'tamamlandi' ? 'Tamamlandı' : 'Aktif'}</span>
+                      <span class="tag ${item.status === 'tamamlandi' ? 'tag-done' : ''}">${item.status === 'tamamlandi' ? 'Tamamlandı' : 'Aktif'}</span>
                     </div>
-                    <div class="bb-hist-metrics">
-                      <span>Gündem: <b>${aDone}/${aTot}</b></span>
-                      <span>Yapılacaklar: <b>${tDone}/${tTot}</b></span>
-                      <span>Video: <b>${vTot}</b></span>
-                    </div>
+                    ${metrics.length ? `<div class="bb-hist-metrics">${metrics.map(x => `<span>${x}</span>`).join('')}</div>` : '<p class="bb-hist-empty">Henüz gündem, yapılacak ya da video eklenmedi.</p>'}
                     ${preview ? `<p class="bb-hist-preview">${esc(preview)}</p>` : ''}
                     <div class="bb-hist-actions">
                       <button type="button" class="btn btn-sm btn-primary" data-bb-select="${esc(item.id)}">Aç</button>
-                      <button type="button" class="btn btn-sm" data-bb-open-present="${esc(item.id)}">Sunumda aç</button>
-                      <button type="button" class="btn btn-sm" data-bb-md-id="${esc(item.id)}">.md indir</button>
-                      <button type="button" class="btn btn-sm" data-bb-delete-id="${esc(item.id)}">Sil</button>
+                      ${moreMenu([
+                        `<button type="button" role="menuitem" data-bb-open-present="${esc(item.id)}">${icon('expand')}Sunumda aç</button>`,
+                        `<button type="button" role="menuitem" data-bb-md-id="${esc(item.id)}">${icon('download')}Metin olarak indir</button>`,
+                        `<button type="button" role="menuitem" class="danger" data-bb-delete-id="${esc(item.id)}">${icon('trash')}Sil</button>`
+                      ], `${item.title}: diğer işlemler`)}
                     </div>
                   </article>`;
               }).join('')}
             </div>
-          ` : `<div class="notice"><div>${guides.length ? 'Aramana uyan geçmiş hafta bulunamadı.' : 'Henüz haftalık marka kılavuzu oluşturulmadı. Yukarıdan "Yeni kılavuz oluştur" butonuna basarak ilk haftanı başlatabilirsin.'}</div></div>`}
+          ` : (guides.length ? '<p class="muted">Aramana uyan hafta bulunamadı.</p>' : '')}
         </section>`;
 
+      const empty = !guides.length ? emptyState({ icon: 'tasks', title: 'Henüz haftalık kılavuz yok', text: 'Her haftanın müşteri toplantısı için gündemi, yapılacakları, haftanın içeriklerini ve editlenen videoları tek belgede topla.', action: `<button type="button" class="btn btn-primary" data-bb-open-create>${icon('plus')}İlk haftayı başlat</button>`, card: true }) : '';
       view.innerHTML = `
-        ${identityHead(brand, 'kilavuz', 'Geçmiş haftaların toplantı kılavuzlarını incele, ara ve sun.')}
+        ${headHtml}
         ${tabsHtml}
-        ${historyHtml}
+        ${empty || historyHtml}
         ${createModalHtml}
       `;
       return;
@@ -547,20 +555,26 @@ export async function renderBrandBook(view, brand) {
     const toolbar = `
       <div class="bb-bar no-print">
         ${isWeekly ? `
-          <button type="button" class="btn btn-sm" data-bb-toggle-sections>Bölümleri seç</button>
-          <button type="button" class="btn btn-sm ${presentMode ? 'btn-primary' : ''}" data-bb-present>${presentMode ? 'Düzenlemeye dön' : 'Sunum modu'}</button>
-          <button type="button" class="btn btn-sm" data-bb-next-week>${icon('plus')}Gelecek haftayı başlat</button>
-          <button type="button" class="btn btn-sm" data-bb-toggle-status>${g.status === 'tamamlandi' ? 'Aktife al' : 'Haftayı tamamla'}</button>
-          <button type="button" class="btn btn-sm" data-bb-delete-guide title="Bu kılavuzu sil">Sil</button>
-        ` : `<span class="grow small muted">Klasik marka kimliği kılavuzu</span>`}
-        <span class="grow"></span>
-        ${!isWeekly && noteCount ? '<label class="check small"><input type="checkbox" data-bb-notes checked> Yönetici notları belgede</label>' : ''}
-        <button type="button" class="btn btn-sm" data-bb-md>${icon('download')}Metin (.md)</button>
-        <button type="button" class="btn btn-sm btn-primary" data-bb-pdf>${icon('download')}PDF olarak kaydet</button>
+          <span class="tag ${g.status === 'tamamlandi' ? 'tag-done' : ''}">${g.status === 'tamamlandi' ? 'Tamamlandı' : 'Aktif'}</span>
+          <b class="bb-bar-title">${esc(g.weekLabel || g.title)}</b>
+          <span class="grow"></span>
+          <button type="button" class="btn btn-sm ${presentMode ? 'btn-primary' : ''}" data-bb-present>${icon(presentMode ? 'edit' : 'expand')}${presentMode ? 'Düzenlemeye dön' : 'Sunum modu'}</button>
+          <button type="button" class="btn btn-sm" data-bb-toggle-status>${icon('check')}${g.status === 'tamamlandi' ? 'Yeniden aç' : 'Haftayı tamamla'}</button>
+          ${moreMenu([
+            `<button type="button" role="menuitem" data-bb-toggle-sections>${icon('layers')}Bölümleri seç</button>`,
+            `<button type="button" role="menuitem" data-bb-md>${icon('download')}Metin olarak indir</button>`,
+            `<button type="button" role="menuitem" data-bb-pdf>${icon('download')}PDF olarak kaydet</button>`,
+            `<button type="button" role="menuitem" class="danger" data-bb-delete-guide>${icon('trash')}Bu haftayı sil</button>`
+          ])}
+        ` : `
+          <span class="grow"></span>
+          ${noteCount ? '<label class="check small"><input type="checkbox" data-bb-notes checked> Yönetici notları belgede</label>' : ''}
+          <button type="button" class="btn btn-sm" data-bb-md>${icon('download')}Metin olarak indir</button>
+          <button type="button" class="btn btn-sm btn-primary" data-bb-pdf>${icon('download')}PDF olarak kaydet</button>`}
       </div>`;
 
     view.innerHTML = `
-      ${identityHead(brand, 'kilavuz', 'Haftalık toplantı kılavuzları oluştur, gündeme tik at, videolarını izlet ve sun.')}
+      ${headHtml}
       ${tabsHtml}
       ${toolbar}
       ${sectionsDrawerHtml}
@@ -583,6 +597,7 @@ export async function renderBrandBook(view, brand) {
   }
 
   let withNotes = true;
+  let mdArgs = null;
 
   view.oninput = e => {
     if (e.target.matches('[data-bb-hist-q]')) {
@@ -700,6 +715,8 @@ export async function renderBrandBook(view, brand) {
 
   view.onclick = async e => {
     const t = e.target;
+    // "Diğer" menüsü: bir işlem seçilince ya da dışarı tıklanınca kapanır
+    view.querySelectorAll('details.bb-more[open]').forEach(d => { if (!d.contains(t) || !t.closest('summary')) d.open = false; });
     if (t.closest('[data-bb-select]')) {
       selectedId = t.closest('[data-bb-select]').dataset.bbSelect;
       presentMode = false;
@@ -765,8 +782,8 @@ export async function renderBrandBook(view, brand) {
 
     const g = currentGuide();
     if (t.closest('[data-bb-md]')) {
-      const md = g ? guideToMarkdown(data, g) : toMarkdown(data, { channels: channelsOf(data.d), pillars: pillarsOf(data.ideas), colors: [], hashtags: [], today: dateTr(new Date().toISOString()), examples: [], shownPosts: [], withNotes });
-      downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${safeName(data.d.brand.name)}_${safeName(g ? g.title : 'marka_kilavuzu')}.md`);
+      const md = g ? guideToMarkdown(data, g) : toMarkdown(data, { ...mdArgs, withNotes });
+      downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `${safeName(data.d.brand.name)}_${g ? safeName(g.title) : 'marka_kilavuzu'}.md`);
       return;
     }
     if (!g) return;
@@ -830,7 +847,7 @@ export async function renderBrandBook(view, brand) {
       try {
         await api.deleteBrandGuide(brand.id, g.id);
         guides = guides.filter(x => x.id !== g.id);
-        selectedId = guides[0]?.id || 'classic';
+        selectedId = guides[0]?.id || 'history';
         toast('Kılavuz silindi.', 'ok');
         render();
       } catch (err) { toast(err.message, 'error'); }
@@ -870,7 +887,7 @@ function guideToMarkdown(data, g) {
 function toMarkdown({ d, reels, notes, profile }, { channels, pillars, colors, hashtags, today, examples, shownPosts, withNotes }) {
   const b = d.brand; const idt = d.identity || {}; const book = d.book || {}; const mem = d.memory || {}; const q = d.questions || [];
   const pools = b.textPools || {};
-  const L = [`# ${b.name} — Marka kimliği kılavuzu`, `_${[has(profile.managerName) ? `Hazırlayan: ${profile.managerName}${has(profile.managerTitle) ? ` (${profile.managerTitle})` : ''}` : '', today, 'ZANVAS'].filter(Boolean).join(' · ')}_`, ''];
+  const L = [`# ${b.name} — Marka kimliği kılavuzu`, `_${[has(profile.managerName) ? `Hazırlayan: ${profile.managerName}${has(profile.managerTitle) ? ` (${profile.managerTitle})` : ''}` : '', today, 'Zanvas'].filter(Boolean).join(' · ')}_`, ''];
   const kv = (k, v) => { if (has(v)) L.push(`- **${k}:** ${Array.isArray(v) ? v.join(', ') : v}`); };
   const h = t => L.push('', `## ${t}`, '');
   h('Marka'); kv('Marka adı', b.name); kv('Sektör', b.sector); kv('Slogan', b.slogan); if (has(b.description)) L.push('', b.description);

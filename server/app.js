@@ -677,6 +677,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.delete('/brands/:brandId', (req, res) => {
     brands.remove(req.brand.id);
     assets.removeBrandFiles(req.brand.id);
+    brandGuides.removeBrandFiles(req.brand.id);
     if (settings.get('ui.activeBrandId') === req.brand.id) settings.remove('ui.activeBrandId');
     res.status(204).end();
   });

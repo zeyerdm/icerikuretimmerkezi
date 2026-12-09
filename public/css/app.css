@@ -2470,8 +2470,8 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 
 /* ---- Marka kılavuzu (müşteriye sunulacak belge; yazdırınca yalnız belge çıkar) ---- */
 .bb-callout { display: flex; align-items: center; gap: 16px; padding: 16px 18px; flex-wrap: wrap; }
-.bb-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; background: var(--bg, #f6f4ef); }
-.bb-doc { max-width: 880px; margin: 8px auto 40px; background: #fff; color: #1b1f3b; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.08); padding: 56px 64px; font-family: var(--bb-body), Inter, system-ui, sans-serif; line-height: 1.55; }
+.bb-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0; background: var(--bg, #f6f4ef); max-width: 880px; }
+.bb-doc { max-width: 880px; margin: 8px 0 40px; background: #fff; color: #1b1f3b; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,.08); padding: 56px 64px; font-family: var(--bb-body), Inter, system-ui, sans-serif; line-height: 1.55; }
 .bb-doc h1, .bb-doc h2, .bb-doc h3 { font-family: var(--bb-head), var(--bb-body), system-ui, sans-serif; color: #1b1f3b; }
 .bb-cover { min-height: 520px; display: flex; flex-direction: column; justify-content: center; border-bottom: 6px solid var(--bb-brand); padding-bottom: 40px; margin-bottom: 24px; }
 .bb-logo { max-width: 220px; max-height: 120px; object-fit: contain; align-self: flex-start; margin-bottom: 40px; }
@@ -2784,13 +2784,7 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 .scene-insert > button svg { width: 14px; height: 14px; flex: 0 0 14px; }
 
 /* Haftalık marka kılavuzu ve toplantı çalışma alanı */
-.bb-tabs { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; max-width: 880px; margin: 0 auto 10px; }
-.bb-tab-list { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.bb-tab { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface, #fff); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
-.bb-tab:hover { border-color: var(--brand); }
-.bb-tab.is-active { background: var(--brand); color: #fff; border-color: var(--brand); }
-.bb-badge-done { font-style: normal; font-size: 11px; background: rgba(255,255,255,.22); border-radius: 999px; padding: 1px 6px; }
-.bb-drawer { max-width: 880px; margin: 0 auto 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.bb-drawer { max-width: 880px; margin: 0 0 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
 .bb-drawer-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .bb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
 .bb-stat { background: #f8f7f3; border: 1px solid #ecebe6; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
@@ -2806,7 +2800,7 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 .bb-chk-main { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-weight: 600; font-size: 14px; }
 .bb-chk-main input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--bb-brand); }
 .bb-chk-note { margin: 4px 0 0 26px; font-size: 13px; color: #50535f; }
-.bb-owner { margin-left: auto; font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--bb-brand) 12%, transparent); color: var(--bb-brand); }
+.bb-owner { margin-left: auto; font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #eef0f6; color: #2d3250; }
 .bb-del { position: absolute; right: 8px; top: 8px; border: 0; background: transparent; color: #8c90a0; cursor: pointer; font-size: 13px; padding: 4px 6px; border-radius: 6px; }
 .bb-del:hover { background: #fdecec; color: #a12b2b; }
 .bb-inline-add { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
@@ -2841,19 +2835,38 @@ html[data-theme="dark"] .cal-card .sp-day { filter: brightness(.9); }
 .bb-pick-item b { display: block; font-size: 13px; }
 .bb-pick-item small { display: block; font-size: 11px; color: #50535f; }
 .bb-modal-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-.bb-history { max-width: 880px; margin: 10px auto 40px; display: grid; gap: 14px; }
+.bb-history { margin: 0 0 40px; display: grid; gap: 14px; }
 .bb-hist-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .bb-hist-filters { display: flex; gap: 6px; flex-wrap: wrap; }
-.bb-hist-search { flex: 1 1 220px; max-width: 300px; }
+.bb-hist-search { flex: 0 1 300px; margin-left: auto; }
 .bb-hist-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .bb-hist-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
 .bb-hist-card.is-done { background: #fbfcfa; }
 .bb-hist-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .bb-hist-head h3 { margin: 0; font-size: 17px; }
 .bb-hist-head small { color: #50535f; font-size: 12px; }
-.bb-status-pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); white-space: nowrap; }
-.bb-status-pill.is-done { background: #e6f4ea; color: #1f7a4d; }
 .bb-hist-metrics { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: #50535f; }
 .bb-hist-metrics b { color: var(--ink); }
 .bb-hist-preview { margin: 0; font-size: 13px; color: #3a3f63; line-height: 1.45; }
 .bb-hist-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 4px; }
+
+/* Haftalık kılavuz sayfası: sekmeler, geri dönüş, Diğer menüsü, kart durumları (tema renkleriyle okunur) */
+.bb-week-tabs { margin-bottom: var(--s-4); }
+.bb-back { margin: calc(-1 * var(--s-2)) 0 var(--s-3); }
+.bb-back .link { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-weight: 700; color: var(--brand-ink); }
+.bb-back .link svg { width: 16px; height: 16px; }
+.bb-bar-title { font-size: var(--t-sm); }
+.tag.tag-done { background: #e6f4ea; color: #1f6b43; }
+.bb-hist-empty { margin: 0; font-size: 13px; color: var(--muted); }
+.bb-more { position: relative; }
+.bb-more > summary { list-style: none; min-width: 34px; justify-content: center; font-size: 18px; line-height: 1; }
+.bb-more > summary::-webkit-details-marker { display: none; }
+.bb-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; min-width: 210px; background: var(--surface, #fff); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(27, 31, 59, .16); padding: 6px; display: grid; }
+.bb-hist-actions .bb-menu { left: 0; right: auto; }
+.bb-menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 8px; font: inherit; font-size: var(--t-sm); font-weight: 600; color: var(--ink); cursor: pointer; }
+.bb-menu button svg { width: 16px; height: 16px; flex: none; }
+.bb-menu button:hover, .bb-menu button:focus-visible { background: var(--surface-3, #f1f0ec); }
+.bb-menu button.danger { color: #b42318; border-top: 1px solid var(--line); border-radius: 0 0 8px 8px; margin-top: 4px; }
+.bb-menu button.danger:hover { background: #fdecec; }
+.bb-hist-card .bb-hist-head h3 { font-size: 16px; }
+@media print { .bb-more { display: none !important; } }

@@ -4,7 +4,7 @@
 // Bir markanın teması yalnızca kendi çalışma alanında uygulanır; yönetim merkezine dönünce sabit renklere geçilir.
 import { api } from './api.js';
 import { esc, icon, toast, brandAvatar, applyBrandTheme, errorBox, emptyState, skeletonPage, initSuggest } from './ui.js';
-import { renderCenter } from './views/center.js?v=20261209b';
+import { renderCenter } from './views/center.js';
 import { renderHome } from './views/home.js';
 import { renderBrands } from './views/brands.js';
 import { renderSettings } from './views/settings.js';
@@ -36,6 +36,7 @@ import { renderVideo } from './views/video.js';
 import { renderCampaigns } from './views/campaigns.js';
 import { renderReport } from './views/report.js';
 import { renderYoutube } from './views/youtube.js';
+import { renderWeeklyGuides } from './views/brandBook.js';
 import { mountAssistant } from './assistantWidget.js';
 import { initFx } from './fx.js';
 import { initI18n } from './i18n.js';
@@ -125,6 +126,8 @@ export const BRAND_NAV = [
   { page: 'kimlik', path: '/kimlik', label: 'Marka kimliği', icon: 'identity', group: 'yonetim' },
   // İçerik üretimi (kullanıcının sırası, 10.3b): Takvim, fikirler, Post, Prompt, Reels, … Kampanya kanvası, Arşiv (en sonda)
   { page: 'takvim', path: '/takvim', label: 'Takvim', icon: 'calendar', group: 'uretim' },
+  // Haftalık müşteri toplantısı kılavuzu (gündem, yapılacaklar, haftanın içerikleri, videolar)
+  { page: 'haftalik', path: '/haftalik', label: 'Haftalık kılavuz', icon: 'tasks', group: 'uretim' },
   { page: 'fikirler', path: '/fikirler', label: 'İçerik fikirleri', icon: 'idea', group: 'uretim' },
   { page: 'post', path: '/post', label: 'Post stüdyosu', icon: 'palette', group: 'uretim' },
   { page: 'prompt', path: '/prompt', label: 'Prompt stüdyosu', icon: 'wand', group: 'uretim' },
@@ -166,6 +169,7 @@ export function parseRoute(hash = location.hash || '#/') {
     let mm;
     if ((mm = rest.match(/^\/reels(?:\/(liste|kaliplar|[A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'reels', brandId: id, sub: mm[1] || null };
     if ((mm = rest.match(/^\/post(?:\/(izgara|yeni|[A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'post', brandId: id, sub: mm[1] || null };
+    if ((mm = rest.match(/^\/haftalik(?:\/(gecmis|[A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'haftalik', brandId: id, sub: mm[1] || null };
     if ((mm = rest.match(/^\/kampanya(?:\/([A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'kampanya', brandId: id, sub: mm[1] || null };
     if ((mm = rest.match(/^\/prompt(?:\/([A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'prompt', brandId: id, sub: mm[1] || null };
     if ((mm = rest.match(/^\/linkedin(?:\/((?:post|prompt|content|idea)-[A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'linkedin', brandId: id, sub: mm[1] || null };
@@ -231,7 +235,7 @@ export function renderChrome() {
     foot.innerHTML = '';
   } else {
     nav.onclick = null;
-    head.innerHTML = '<div class="logo" style="padding:0;"><div style="width:100%;display:flex;align-items:center;justify-content:center;background:#fff;padding:10px 14px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,0.12);"><img src="/img/logo-full.svg?v=20261209e" alt="Zanvas" style="height:36px;width:auto;display:block;"></div></div>';
+    head.innerHTML = '<div class="logo"><img class="logo-mark" src="/img/logo.svg" alt=""><div>Zanvas<small>Markanın içerik atölyesi</small></div></div>';
     // Görev/not tam sayfaları Çalışma masası, Yapay zekâ sayfaları Ayarlar altında sayılır
     const owner = { newBrand: 'brands', tasks: 'desk', notes: 'desk', ai: 'settings' }[r.page] || r.page;
     nav.innerHTML = CENTER_NAV.map(n => navLink(n.hash, n.label, n.icon, owner === n.page)).join('');
@@ -320,6 +324,7 @@ export async function route() {
       else if (r.page === 'kutuphane') await renderLibrary(view, brand);
       else if (r.page === 'fikirler') await renderIdeas(view, brand);
       else if (r.page === 'takvim') await renderCalendar(view, { brand });
+      else if (r.page === 'haftalik') await renderWeeklyGuides(view, brand, r.sub);
       else if (r.page === 'arsiv') await renderArchive(view, brand);
       else if (r.page === 'analiz') await renderAnalytics(view, { brand });
       // Reels tek akış: senaryo yazımı Prompt stüdyosunda. Eski liste/havuz/kalıp sayfaları Prompt stüdyosuna yönlenir;

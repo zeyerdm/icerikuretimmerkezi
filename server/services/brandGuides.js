@@ -254,5 +254,10 @@ export function createBrandGuideService({ db, uploadsDir }) {
     return { path: filePath, mime: v.mime || 'video/mp4', size: fs.statSync(filePath).size, title: v.title };
   }
 
-  return { list, get, create, update, remove, uploadVideo, removeVideo, getVideoFile };
+  // Marka silinince kılavuz videoları da diskten kalkar (kayıtlar veritabanında CASCADE ile silinir)
+  function removeBrandFiles(brandId) {
+    try { fs.rmSync(videoDir(brandId), { recursive: true, force: true }); } catch { /* yok */ }
+  }
+
+  return { list, get, create, update, remove, uploadVideo, removeVideo, getVideoFile, removeBrandFiles };
 }
