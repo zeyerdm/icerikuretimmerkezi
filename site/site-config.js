@@ -3,10 +3,10 @@
  * Videoyu, sloganı ya da düğme adreslerini değiştirmek için yalnızca bu dosyayı düzenleyin.
  */
 window.KH_HERO_MEDIA = {
-  // 12 sn döngülü piksel-logo animasyonu (1080p, isim yazısı yok).
-  videoMp4: 'assets/hero-video.mp4',
+  // 12 sn döngülü logo işareti animasyonu (1080p, isim yazısı yok).
+  videoMp4: 'assets/hero-video.mp4?v=20261209',
   videoWebm: '',
-  poster: 'assets/hero-poster.jpg',
+  poster: 'assets/hero-poster.jpg?v=20261209',
   slogan: 'Bir kez kur, yüzlerce kez üret.',
   // Ziyaretçiye "örnek video" notu göstermek için doldurun (boş = gizli)
   sampleLabel: ''
