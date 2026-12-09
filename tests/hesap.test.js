@@ -270,3 +270,15 @@ test('kodla giriş: e-posta adımı yok, her kod ayrı hesap, listeden çıkan k
     fs.rmSync(kdir, { recursive: true, force: true });
   }
 });
+
+test('alan adıyla (vekil sunucu arkasından) gelen istek 403 almaz', async () => {
+  const http = await import('node:http');
+  const r = await register('alanadi@ornek.com');
+  const call = (method, p, body) => new Promise((resolve, reject) => {
+    const q = http.request({ host: '127.0.0.1', port: server.address().port, method, path: p, headers: { Host: 'app.ornek.com', Cookie: `${COOKIE}=${r.cookie}`, 'Content-Type': 'application/json', Origin: 'https://app.ornek.com', 'X-Forwarded-Proto': 'https' } }, res => { let d = ''; res.on('data', c => d += c); res.on('end', () => resolve({ status: res.statusCode, body: d })); });
+    q.on('error', reject); if (body) q.write(JSON.stringify(body)); q.end();
+  });
+  assert.equal((await call('GET', '/')).status, 200);
+  assert.equal((await call('GET', '/api/brands')).status, 200);
+  assert.equal((await call('POST', '/api/brands', { name: 'Alan Adı Markası' })).status, 201);
+});

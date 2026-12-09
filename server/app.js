@@ -188,7 +188,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   app.disable('x-powered-by');
   app.set('trust proxy', false);
   app.use((req, res, next) => errorSinkCtx.run(errorSinkFn, next));
-  app.use((req, res, next) => remote.middleware(req, res, next), securityHeaders);
+  // Barındırılan modda ana bilgisayar/köken denetimini ağ geçidi yapar (alan adıyla gelen istekler meşru)
+  app.use(hosted ? (req, res, next) => { req.remote = false; next(); } : (req, res, next) => remote.middleware(req, res, next), securityHeaders);
 
   // --- Telefondan / her yerden erişim: giriş (yalnız uzak adreste anlamlı) ---
   app.get('/giris', (req, res) => {
