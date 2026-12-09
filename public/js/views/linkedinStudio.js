@@ -38,7 +38,7 @@ export async function mountLinkedinStudio(host, brand, models, { posts = [], pro
       <div class="stack">
         <section class="card">
           <div class="card-head">
-            <h3>1. Kaynaklarım <span class="count">${sources.length}</span></h3>
+            <h3>1. Kaynak ekle <span class="count">${sources.length}</span></h3>
             ${models ? modelSelect(models, 'yazim', { id: 'ls-model' }) : ''}
           </div>
           <p class="small muted mb-3">Blog/makale bağlantısı, kendi notun, PDF/TXT dokümanı veya mevcut bir içeriği ekle; sistem senin cümlelerini ve verilerini koruyarak 3 farklı LinkedIn açısı çıkarır.</p>
@@ -108,6 +108,7 @@ export async function mountLinkedinStudio(host, brand, models, { posts = [], pro
           }).join('')}</div>` : '<p class="small muted">Henüz bekleyen fikir yok. Yukarıdan bir kaynak ekleyip <b>Analiz et</b> butonuna bas.</p>'}
         </section>
 
+        ${!workingItems.length && !readyItems.length && !doneItems.length ? `<p class="ls-flow small muted">Sonraki adımlar: <b>3. Üzerinde çalışılanlar</b> → <b>4. Paylaşıma hazır</b> → <b>5. Tamamlanan</b>. Bir fikri seçince burada görünür.</p>` : `
         <section class="card">
           <div class="card-head"><h3>3. Üzerinde Çalışılanlar <span class="count">${workingItems.length}</span></h3></div>
           ${workingItems.length ? `<div class="chips mb-3">${workingItems.map(it => `<button type="button" class="chip ${active && active.id === it.id ? 'active' : ''}" data-ls-open="${esc(it.id)}">${esc(it.draftTitle || it.angleTitle)} <em class="xsmall">(${esc(it.statusLabel)})</em></button>`).join('')}</div>` : '<p class="small muted">Üzerinde çalışılan içerik yok. Bir fikri seçerek başla.</p>'}
@@ -197,7 +198,7 @@ export async function mountLinkedinStudio(host, brand, models, { posts = [], pro
               </div>
             </li>`).join('')}</ul>` : '<p class="small muted">Henüz tamamlanan paylaşım yok.</p>'}
           </section>
-        </div>
+        </div>`}
       </div>`;
 
     // Kaynak türü seçimi form alanları

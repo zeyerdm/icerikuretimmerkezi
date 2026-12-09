@@ -2988,3 +2988,15 @@ html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
   .side-logout span { display: none; }
 }
 @media (max-width: 760px) { .side-logout button { border: 0; background: none; } }
+
+/* LinkedIn sayfası */
+.li-tab-hint { margin: 0 0 var(--s-4); }
+.li-group { display: flex; align-items: center; gap: 6px; margin: var(--s-4) 0 var(--s-2); font-size: var(--t-sm); color: var(--ink-2); }
+.li-group:first-child { margin-top: 0; }
+.li-item.active { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.ls-flow { margin: 0; padding: var(--s-3) var(--s-4); border: 1px dashed var(--line-strong); border-radius: var(--r-md); }
+#ls-add-src .row > .input { flex: 1 1 220px; min-width: 0; }
+#ls-add-src .row > .select { flex: 0 1 auto; max-width: 100%; }
+@media (max-width: 760px) {
+  #ls-add-src .row > .select, #ls-add-src .row > .input { flex: 1 1 100%; width: 100%; }
+}

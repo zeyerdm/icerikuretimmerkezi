@@ -176,7 +176,7 @@ export function parseRoute(hash = location.hash || '#/') {
     if ((mm = rest.match(/^\/is-listeleri\/([A-Za-z0-9-]{8,})$/))) return { layer: 'brand', page: 'isler', brandId: id, sub: mm[1] };
     if ((mm = rest.match(/^\/kampanya(?:\/([A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'kampanya', brandId: id, sub: mm[1] || null };
     if ((mm = rest.match(/^\/prompt(?:\/([A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'prompt', brandId: id, sub: mm[1] || null };
-    if ((mm = rest.match(/^\/linkedin(?:\/((?:post|prompt|content|idea)-[A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'linkedin', brandId: id, sub: mm[1] || null };
+    if ((mm = rest.match(/^\/linkedin(?:\/((?:post|prompt|content|idea)-[A-Za-z0-9-]{8,}|istihbarat|hizli|yazilar))?$/))) return { layer: 'brand', page: 'linkedin', brandId: id, sub: mm[1] || null };
     const sub = BRAND_NAV.find(n => n.path === rest && !n.soon);
     if (sub) return { layer: 'brand', page: sub.page, brandId: id };
     return { layer: 'brand', page: 'notfound', brandId: id };

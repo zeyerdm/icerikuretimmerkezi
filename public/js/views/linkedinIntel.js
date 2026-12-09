@@ -109,7 +109,7 @@ export function mountLinkedinIntel(root, brand, models = null) {
 
         <div class="card">
           <div class="card-head">
-            <h3>Kaynaklarım (${sources.length})</h3>
+            <h3>Takip edilen kaynaklar (${sources.length})</h3>
             ${sources.some(s => s.enabled && s.sourceType !== 'manual') ? `<button type="button" class="btn btn-sm" id="lii-scan-all">${icon('refresh')}Tümünü tara</button>` : ''}
           </div>
           ${sources.length ? `
@@ -198,7 +198,7 @@ export function mountLinkedinIntel(root, brand, models = null) {
               </article>
             `).join('')}
           </div>
-        ` : '<p class="small muted">Bu filtreye uygun keşfedilmiş içerik yok. Kaynaklarım sekmesinden tarama başlatabilir veya manuel makale ekleyebilirsiniz.</p>'}
+        ` : '<p class="small muted">Bu filtreye uygun keşfedilmiş içerik yok. Takip edilen kaynaklar sekmesinden tarama başlatabilir veya manuel makale ekleyebilirsiniz.</p>'}
       </div>
 
       ${selectedArticle ? `
@@ -467,7 +467,7 @@ export function mountLinkedinIntel(root, brand, models = null) {
     const pendingCount = articles.filter(a => a.status === 'analiz_bekliyor').length;
     root.innerHTML = `
       <div class="chips mb-3" role="tablist" aria-label="LinkedIn İçerik İstihbaratı">
-        <button type="button" role="tab" class="chip ${subTab === 'sources' ? 'active' : ''}" data-lii-tab="sources">Kaynaklarım (${sources.length})</button>
+        <button type="button" role="tab" class="chip ${subTab === 'sources' ? 'active' : ''}" data-lii-tab="sources">Takip edilen kaynaklar (${sources.length})</button>
         <button type="button" role="tab" class="chip ${subTab === 'articles' ? 'active' : ''}" data-lii-tab="articles">Keşfedilen İçerikler (${articles.length}${pendingCount ? ` · ${pendingCount} yeni` : ''})</button>
         <button type="button" role="tab" class="chip ${subTab === 'opportunities' ? 'active' : ''}" data-lii-tab="opportunities">İçerik Fırsatları (${opportunities.length})</button>
         <button type="button" role="tab" class="chip ${subTab === 'plan' ? 'active' : ''}" data-lii-tab="plan">Yayın Planı (${(planData.items || []).length})</button>
