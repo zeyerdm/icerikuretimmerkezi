@@ -1,7 +1,7 @@
 // 10.2 Kütüphane: markanın belirlenmiş varlıklarının sergilendiği yer (logolar, maskot pozları, yapılan tasarımlar,
 // dışarıdan alınan referanslar). Burada marka bilgisi girilmez; bilgiler Marka kimliğinde. Görünüm sade bir galeri:
 // bölüm seç, yükle, ara; ad, etiket ve referans rolü gibi ayrıntılar isteğe bağlı olarak "Ayrıntı" penceresinde.
-// Görsel üretimi ve hazır şablonlar üretim ekranlarında (Prompt Studio), burada değil.
+// Görsel üretimi ve hazır şablonlar üretim ekranlarında (Prompt stüdyosu), burada değil.
 import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, errorNotice, openModal, busy } from '../ui.js';
 import { state, refreshBrands } from '../app.js';

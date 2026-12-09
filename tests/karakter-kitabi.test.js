@@ -65,7 +65,7 @@ test('7.3 görsel üretimi: maskot referansında kitabın pozları ve sabit gör
   } finally { await s.stop(); }
 });
 
-test('7.3 Prompt Studio: maskot türünde kitap istemde, görsel türünde değil', async () => {
+test('7.3 Prompt stüdyosu: maskot türünde kitap istemde, görsel türünde değil', async () => {
   const provider = fakeProvider([{ title: 'T', prompt: 'Kahveci waves, same character design, no text', promptTr: 'x' }]);
   const s = await startServer({ aiProvider: provider });
   try {

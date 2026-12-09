@@ -25,7 +25,7 @@ Konu: ${brief}`
   }
 };
 
-// 7.13: "prompt:<tür>" kaydı Prompt Studio'nun kemiği ve markanın prompt kimliğiyle yazılır; sonuçlara kalite puanı eklenir
+// 7.13: "prompt:<tür>" kaydı Prompt stüdyosunun kemiği ve markanın prompt kimliğiyle yazılır; sonuçlara kalite puanı eklenir
 export const PROMPT_COMPARE = 'prompt';
 
 export function createCompareService({ db, ai, brands, prompts = null }) {

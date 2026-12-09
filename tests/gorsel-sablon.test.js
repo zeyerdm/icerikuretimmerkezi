@@ -45,7 +45,7 @@ test('7.4 görsel üretimi: prompt kimliği isteğe girer, istenirse kapatılır
     assert.equal((await s.request('POST', `/api/brands/${a.id}/images/template`, { template: 'yok', answers: ['x'] })).status, 400);
     assert.equal((await s.request('POST', `/api/brands/${a.id}/images/template`, { template: 'urun', answers: [''] })).status, 400);
 
-    // Maskotlu sahne: kitap pozu referans, 4:5, prompt Prompt Studio'ya kaydedilir ve görsel ona bağlanır
+    // Maskotlu sahne: kitap pozu referans, 4:5, prompt Prompt stüdyosuna kaydedilir ve görsel ona bağlanır
     const pose = (await s.request('POST', `/api/brands/${a.id}/assets?category=mascot`, PNG_1PX, png)).data.asset;
     await s.request('PUT', `/api/brands/${a.id}/character-book`, { name: 'Kahveci', lookEn: 'A round coffee bean', poseAssetIds: [pose.id] });
     const r = await s.request('POST', `/api/brands/${a.id}/images/template`, { template: 'maskot', answers: ['el sallıyor', 'kampüs bahçesi'], model: imgModel });

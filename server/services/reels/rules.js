@@ -344,7 +344,7 @@ export function scriptText(data, { character = 'Karakter', style = '3d', colors 
   return L.join('\n');
 }
 
-// Senaryo kuralları: Reels bölümü ve Prompt Studio'nun senaryo planı aynı kuralları kullanır
+// Senaryo kuralları: Reels bölümü ve Prompt stüdyosunun senaryo planı aynı kuralları kullanır
 export function storyRules(brandName, name) {
   return [
     `GERÇEK İSİM YASAĞI: Hiçbir alanda gerçek kişi, ünlü, şirket, kurum, okul, marka, ürün, uygulama veya web sitesi adı kullanma; rol veya unvan kullan (bir bilim insanı, büyük bir teknoloji şirketi, bir mesajlaşma uygulaması). Tek istisna kendi markamız ${brandName} ve karakterimiz ${name}.`, '',
@@ -388,7 +388,7 @@ export function scenarioPrompt({ brandName, memory, settings, topic, format, lik
   ].filter(s => s !== '').join('\n');
 }
 
-// Prompt Studio senaryo planı: önce kısa senaryo (espri, akış, replikler, saniyeler); Flow prompt'ları onaydan sonra yazılır.
+// Prompt stüdyosu senaryo planı: önce kısa senaryo (espri, akış, replikler, saniyeler); Flow prompt'ları onaydan sonra yazılır.
 // Flow tarifi ve açıklama istenmez: yanıt kısa kalır, plan hızlı gelir.
 export function planPrompt({ brandName, memory, settings, topic, scenes = 0, extra = '' }) {
   const name = settings.character;

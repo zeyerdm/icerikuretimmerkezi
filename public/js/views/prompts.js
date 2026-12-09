@@ -1,4 +1,4 @@
-// Prompt Studio: marka hafızasıyla prompt üretme, düzenleme, kopyalama, kaydetme; geliştirme işlemleri ve sürüm geçmişi.
+// Prompt stüdyosu: marka hafızasıyla prompt üretme, düzenleme, kopyalama, kaydetme; geliştirme işlemleri ve sürüm geçmişi.
 // Her üretim/geliştirme düğmesinin yanında model seçici var; seçilmezse "Metin yazımı" işine atanmış model çalışır.
 import { api } from '../api.js';
 import { openRecipes } from '../recipes.js';
@@ -31,7 +31,7 @@ export async function renderPrompts(view, brand, sub) {
   if (sub) return renderDetail(view, brand, sub, models);
   const aiReady = models.ov.providers.some(p => p.configured);
   const meta = state.meta.prompts;
-  let kind = 'reels'; // Prompt Studio'nun ana odağı: Google Flow için Reels senaryosu
+  let kind = 'reels'; // Prompt stüdyosunun ana odağı: Google Flow için Reels senaryosu
   const kindList = Object.entries(meta.kinds).sort(([a], [b]) => (b === 'reels') - (a === 'reels'));
   let filter = '';
   let q = '';
@@ -41,7 +41,7 @@ export async function renderPrompts(view, brand, sub) {
 
   view.innerHTML = `
     ${pageHead({
-    title: 'Prompt Studio', desc: `${esc(brand.name)} için Google Flow'da üretilecek Reels senaryoları: saniye saniye, sahne sahne, sabit şablona bağlı. Görsel, video, metin, reklam ve post prompt'ları da yazılır; marka kimliği her prompt'a otomatik eklenir.`,
+    title: 'Prompt stüdyosu', desc: `${esc(brand.name)} için Google Flow'da üretilecek Reels senaryoları: saniye saniye, sahne sahne, sabit şablona bağlı. Görsel, video, metin, reklam ve post prompt'ları da yazılır; marka kimliği her prompt'a otomatik eklenir.`,
     actions: `${aiReady ? `<button class="btn" data-bulk-reels title="Havuzdan birkaç Reels fikri seç; senaryoları arka planda yazılır, bitince haber verilir">${icon('grid')}Toplu Reels</button>` : ''}<button class="btn" data-builder>${icon('sparkle')}Şablon oluşturucu</button>
         <details class="menu-dd"><summary class="btn">${icon('notes')}Kütüphanem ▾</summary><div class="menu-dd-list" role="menu">
           <button type="button" role="menuitem" data-rules><b>Kural şablonlarım</b><span class="xsmall muted">Bu markanın uzun prompt iskeletleri</span></button>
@@ -51,8 +51,8 @@ export async function renderPrompts(view, brand, sub) {
         </div></details>`
   })}
     <section class="card mb-4">
-      <div class="tabs mb-3" role="tablist" aria-label="Prompt Studio"><button type="button" role="tab" class="active" aria-selected="true" data-ps-tab="yeni">Yeni prompt</button><button type="button" role="tab" aria-selected="false" data-ps-tab="hizli">Hızlı görsel</button></div>
-      <div id="ps-pane-hizli" hidden><p class="small muted mb-2">İki soruyla tek parça AI görseli: prompt yazılır, Prompt Studio'ya kaydedilir ve görsel üretilir. Görsel kütüphaneye "AI görseli" olarak düşer; Post stüdyosunda Yüklemeler ya da Zemin panelinden kullanabilirsin.</p><div id="ps-tpl"></div></div>
+      <div class="tabs mb-3" role="tablist" aria-label="Prompt stüdyosu"><button type="button" role="tab" class="active" aria-selected="true" data-ps-tab="yeni">Yeni prompt</button><button type="button" role="tab" aria-selected="false" data-ps-tab="hizli">Hızlı görsel</button></div>
+      <div id="ps-pane-hizli" hidden><p class="small muted mb-2">İki soruyla tek parça AI görseli: prompt yazılır, Prompt stüdyosuna kaydedilir ve görsel üretilir. Görsel kütüphaneye "AI görseli" olarak düşer; Post stüdyosunda Yüklemeler ya da Zemin panelinden kullanabilirsin.</p><div id="ps-tpl"></div></div>
       <div id="ps-pane-yeni">
       <div class="ps-step">Ne için prompt?</div>
       <div class="chips mb-3" role="radiogroup" aria-label="Prompt türü">${kindList.map(([k, v]) => `<button type="button" class="chip ${k === kind ? 'active' : ''}" role="radio" aria-checked="${k === kind}" data-kind="${k}">${esc(v.label)}</button>`).join('')}</div>
@@ -782,7 +782,7 @@ async function renderDetail(view, brand, id, models) {
       return improve(ask, sel ? { action: 'secili', selection: sel, instruction: how } : { action: 'talimat', instruction: how });
     }
     if (t.closest('[data-recipe-save]')) {
-      try { await api.promptToRecipe(brand.id, p.id); toast('Tariflere kaydedildi. Başka bir markanın Prompt Studio\'sunda "Tariflerden ekle" ile kullanabilirsin.', 'success', 5000); } catch (err) { toast(err.message, 'error'); }
+      try { await api.promptToRecipe(brand.id, p.id); toast('Tariflere kaydedildi. Başka bir markanın Prompt stüdyosunda "Tariflerden ekle" ile kullanabilirsin.', 'success', 5000); } catch (err) { toast(err.message, 'error'); }
       return;
     }
     if (t.closest('[data-example]')) {

@@ -159,7 +159,7 @@ export function composeRule(spec, { brand = null, presets = {} } = {}) {
   L.push('Son kontrol:');
   L.push(`Hook, olay ve bitiş net; ${title ? 'başlık yazısı doğru ve okunur; ' : ''}${pf.video ? (sub.id === 'yok' ? 'altyazısız; ' : 'altyazı senkron; ') : ''}${spec.mascot === 'var' ? 'karakter tasarımı sabit; ' : ''}renk paleti tutarlı.`);
   const name = `${pf.label}${dur ? ` · ${dur} sn` : ''}${title ? ` · ${title.name}` : ''}`.slice(0, 80);
-  // Reels mecrası Prompt Studio'nun ana türüne (Reels) kaydedilir; diğer video mecraları maskot / video
+  // Reels mecrası Prompt stüdyosunun ana türüne (Reels) kaydedilir; diğer video mecraları maskot / video
   const kind = spec.platform === 'reels' ? 'reels' : pf.video ? (spec.mascot === 'var' ? 'maskot' : 'video') : pf.slides ? 'post' : 'gorsel';
   return { name, kind, body: L.join('\n') };
 }

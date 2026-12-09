@@ -1,4 +1,4 @@
-// Prompt Studio: marka hafızasıyla görsel, video, Reels, metin, reklam, ürün fotoğrafı, maskot animasyonu ve
+// Prompt stüdyosu: marka hafızasıyla görsel, video, Reels, metin, reklam, ürün fotoğrafı, maskot animasyonu ve
 // post tasarımı prompt'u üretme; elle düzenleme, geliştirme işlemleri ve sürüm geçmişi.
 // Görsel/video prompt'ları üretim araçları İngilizceyi daha iyi anladığı için İngilizce yazılır, Türkçesi yanında durur.
 // Metin ve Reels prompt'ları Türkçe yazılır (bir sohbet modeline verilecek talimat olarak).
@@ -584,7 +584,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       const r = row(b.id, id);
       if (!workspace) throw badRequest('Takvim kullanılamıyor.');
       const pl = toPrompt(r);
-      const content = workspace.createContent({ brandId: b.id, title: r.title, type: r.kind === 'reels' ? 'reels' : 'post', status: r.status === 'paylasildi' ? 'yayinlandi' : 'hazirlaniyor', scheduledAt, notes: 'Prompt Studio senaryosundan oluşturuldu.', caption: String(pl.caption || '').slice(0, 2200), hashtags: pl.hashtags || [] });
+      const content = workspace.createContent({ brandId: b.id, title: r.title, type: r.kind === 'reels' ? 'reels' : 'post', status: r.status === 'paylasildi' ? 'yayinlandi' : 'hazirlaniyor', scheduledAt, notes: 'Prompt stüdyosu senaryosundan oluşturuldu.', caption: String(pl.caption || '').slice(0, 2200), hashtags: pl.hashtags || [] });
       db.prepare('UPDATE contents SET prompt_id = ? WHERE id = ?').run(r.id, content.id);
       return Object.assign(content, { promptId: r.id });
     },

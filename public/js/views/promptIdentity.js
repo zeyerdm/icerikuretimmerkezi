@@ -1,5 +1,5 @@
 // 7.2 Marka prompt kişiliği sihirbazı: sorular ve işaretlemelerle bir kez doldurulur; cevaplar markanın bütün
-// prompt üretimlerine kendiliğinden girer (Prompt Studio). Sorular sabit, cevaplar markaya özel.
+// prompt üretimlerine kendiliğinden girer (Prompt stüdyosu). Sorular sabit, cevaplar markaya özel.
 import { api } from '../api.js';
 import { esc, icon, toast, busy, openModal } from '../ui.js';
 import { identityHead, bindIdentityActions } from './identity.js';
@@ -39,7 +39,7 @@ export async function renderPromptIdentity(view, brand) {
   };
 
   view.innerHTML = `
-    ${identityHead(brand, 'prompt', `${esc(brand.name)} için görsel dil, his ve kontrol kuralları. Prompt Studio'daki her üretim bu tercihlere göre yazılır; model değişse de yapı aynı kalır.`)}
+    ${identityHead(brand, 'prompt', `${esc(brand.name)} için görsel dil, his ve kontrol kuralları. Prompt stüdyosundaki her üretim bu tercihlere göre yazılır; model değişse de yapı aynı kalır.`)}
     <div class="row mb-4"><button type="button" class="btn" data-pi-recipes>${icon('star')}Tariflerden başlat</button><button type="button" class="btn" data-pi-save-recipe>${icon('pin')}Tarif olarak kaydet</button></div>
     <p class="small muted mb-3">Metinlerde kullanılmaması gereken kelime ve isimler tek yerde: <a href="#/m/${esc(brand.id)}/kimlik/ses">Ses ve hafıza</a>. Maskot soruları Maskot sekmesinde.</p>
     ${hiddenNote}

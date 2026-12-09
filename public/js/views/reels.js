@@ -291,7 +291,7 @@ async function renderDetail(view, brand, id, models) {
     view.innerHTML = `
       <div class="ed ed-doc-mode">
         <header class="ed-top">
-          <a class="ed-top-btn" href="#/m/${esc(brand.id)}/prompt" title="Prompt Studio">${icon('back')}<span>Prompt Studio</span></a>
+          <a class="ed-top-btn" href="#/m/${esc(brand.id)}/prompt" title="Prompt stüdyosu">${icon('back')}<span>Prompt stüdyosu</span></a>
           <div class="ed-menu"><button type="button" class="ed-top-btn" data-menu="dosya" aria-haspopup="true">Dosya</button>
             <div class="ed-drop" data-drop="dosya" hidden>
               <div class="ed-drop-head"><b>${esc(r.title)}</b><span class="xsmall">${esc(meta.formats[d.format] || '')} · ${r.totalSeconds} saniye · ${d.scenes.length} sahne${r.modelLabel ? ` · ${esc(r.modelLabel)}` : ''}</span></div>
@@ -316,7 +316,7 @@ async function renderDetail(view, brand, id, models) {
               </div>
             </div></div>
         </header>
-        <div class="notice notice-info reels-archive-note" role="note"><div><b>Arşiv:</b> Bu senaryo eski Reels bölümünden. Yeni Reels senaryoları Prompt Studio'da yazılır; burada senaryo yeniden yazılmaz. Seslendirme, video, dışa aktarma, sürüme dönme ve takvime ekleme çalışır.</div><a class="btn btn-sm" href="#/m/${esc(brand.id)}/prompt">Prompt Studio'ya git</a></div>
+        <div class="notice notice-info reels-archive-note" role="note"><div><b>Arşiv:</b> Bu senaryo eski Reels bölümünden. Yeni Reels senaryoları Prompt stüdyosunda yazılır; burada senaryo yeniden yazılmaz. Seslendirme, video, dışa aktarma, sürüme dönme ve takvime ekleme çalışır.</div><a class="btn btn-sm" href="#/m/${esc(brand.id)}/prompt">Prompt stüdyosuna git</a></div>
         <div class="ed-body ${panel ? 'has-panel' : ''}">
           <nav class="ed-rail" aria-label="Araçlar">${[['ozet', 'Özet', 'notes'], ['baslik', 'Başlık', 'edit'], ['aciklama', 'Açıklama', 'palette'], ['kalite', `Kalite${r.issues.length ? ` (${r.issues.length})` : ''}`, 'check'], ['ses', 'Seslendirme', 'mic'], ...(vg.configured ? [['video', 'Video üret', 'film']] : []), ['surumler', 'Sürümler', 'refresh']].map(([k, label, ic]) => `<button type="button" class="${panel === k ? 'active' : ''}" data-rail="${k}" aria-pressed="${panel === k}">${icon(ic)}<span>${label}</span></button>`).join('')}</nav>
           <aside class="ed-panel" ${panel ? '' : 'hidden'}>

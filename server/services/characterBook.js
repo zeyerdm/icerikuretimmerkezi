@@ -31,7 +31,7 @@ export function bookImageLine(book) {
     book.never && book.never.length ? `Never: ${book.never.join('; ')}.` : ''].filter(Boolean).join(' ');
 }
 
-// Prompt Studio / Reels istemine giren Türkçe özet
+// Prompt stüdyosu / Reels istemine giren Türkçe özet
 export function bookBlock(book) {
   if (!book || !Object.keys(book).length) return '';
   const l = [];

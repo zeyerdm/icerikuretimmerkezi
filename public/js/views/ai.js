@@ -99,7 +99,7 @@ async function renderCompare(body, ov, connected, view) {
     <section class="card mt-5" id="cmp-history"></section>
     ${optionsTable(ov)}`;
 
-  const kindHints = { serbest: 'İstek modele olduğu gibi gönderilir.', reels: 'Sahne sahne, süreli ve konuşma metinli 30-45 saniyelik senaryo istenir.', aciklama: 'İlk cümle, kısa paragraflar, çağrı ve hashtag\'li açıklama istenir.', fikir: '5 farklı içerik fikri ve önerilen format istenir.', prompt: 'Prompt Studio\'nun kemiği ve markanın prompt kimliğiyle aynı istem her modele gider; her sonuç kalite kontrolünden geçer. Marka seçmek zorunlu.' };
+  const kindHints = { serbest: 'İstek modele olduğu gibi gönderilir.', reels: 'Sahne sahne, süreli ve konuşma metinli 30-45 saniyelik senaryo istenir.', aciklama: 'İlk cümle, kısa paragraflar, çağrı ve hashtag\'li açıklama istenir.', fikir: '5 farklı içerik fikri ve önerilen format istenir.', prompt: 'Prompt stüdyosunun kemiği ve markanın prompt kimliğiyle aynı istem her modele gider; her sonuç kalite kontrolünden geçer. Marka seçmek zorunlu.' };
   const labelOf = ref => { const m = ov.models.find(x => x.ref === ref); if (m) return m.label; for (const l of Object.values(lists)) { const x = l.find(y => y.ref === ref); if (x) return x.label || x.id; } return ref.split(':').slice(1).join(':'); };
   const priceOf = ref => { const m = ov.models.find(x => x.ref === ref); if (m) return m.price; for (const l of Object.values(lists)) { const x = l.find(y => y.ref === ref); if (x) return x.price; } return null; };
 
@@ -148,7 +148,7 @@ async function renderCompare(body, ov, connected, view) {
               <button class="btn btn-sm ${c.winner === r.ref ? '' : 'btn-primary'}" data-win="${esc(r.ref)}">${c.winner === r.ref ? 'Seçimi kaldır' : 'Bunu seçtim'}</button>
               <select class="select w-auto tr-status" data-assign="${esc(r.ref)}" aria-label="Bu modeli bir işe ata"><option value="">İşe ata…</option>${taskOptions}</select>
               <button class="btn btn-sm btn-ghost" data-copy="${esc(r.ref)}">Kopyala</button>
-              ${c.kind.startsWith('prompt:') && c.brandId ? `<button class="btn btn-sm btn-ghost" data-save-prompt="${esc(r.ref)}">Prompt Studio'ya kaydet</button>` : ''}
+              ${c.kind.startsWith('prompt:') && c.brandId ? `<button class="btn btn-sm btn-ghost" data-save-prompt="${esc(r.ref)}">Prompt stüdyosuna kaydet</button>` : ''}
             </div>` : `<div class="notice notice-error"><div><strong>Yanıt alınamadı.</strong> ${esc(r.error)}</div></div>`}
         </section>`).join('')}</div>`;
     box.onclick = async e => {
@@ -162,7 +162,7 @@ async function renderCompare(body, ov, connected, view) {
         const r = c.results.find(x => x.ref === sp.dataset.savePrompt);
         try {
           const { prompt } = await busy(sp, () => api.createPrompt(c.brandId, { manual: true, kind: c.kind.slice(7), title: r.title || c.brief.slice(0, 60), text: r.text, lang: 'tr', brief: c.brief }));
-          toast('Prompt Studio\'ya kaydedildi.', 'success');
+          toast('Prompt stüdyosuna kaydedildi.', 'success');
           go(`#/m/${encodeURIComponent(c.brandId)}/prompt/${encodeURIComponent(prompt.id)}`);
         } catch (err) { toast(err.message, 'error'); }
         return;
@@ -291,7 +291,7 @@ async function renderProviders(body, ov, view) {
     const box = body.querySelector('#image-default');
     if (!box) return;
     if (!io.configured) { box.innerHTML = '<p class="card-text">Görsel üretmek için Gemini, OpenAI ya da OpenRouter anahtarı ekle. Claude görsel üretmez.</p>'; return; }
-    box.innerHTML = `<p class="card-text mb-3">Prompt Studio ve Kütüphane'de varsayılan olarak seçilecek görsel modeli. Ücret görsel başınadır; harcama "Görsel üretimi" işi olarak izlenir.</p>
+    box.innerHTML = `<p class="card-text mb-3">Prompt stüdyosu ve Kütüphane'de varsayılan olarak seçilecek görsel modeli. Ücret görsel başınadır; harcama "Görsel üretimi" işi olarak izlenir.</p>
       <table class="table"><thead><tr><th>Model</th><th>Sağlayıcı</th><th>Görsel başı</th><th>Maskot referansı</th><th>Not</th></tr></thead><tbody>${io.models.filter(m => m.available).map(m => `<tr><td><label class="check"><input type="radio" name="img-default" value="${esc(m.ref)}" ${m.ref === io.default ? 'checked' : ''}> ${esc(m.label)}</label></td><td>${esc(m.providerLabel)}</td><td>~${m.perImage.toFixed(3).replace('.', ',')} $</td><td>${m.refs ? 'Var' : '—'}</td><td class="small muted">${esc(m.note)}</td></tr>`).join('')}</tbody></table>`;
     box.addEventListener('change', async e => {
       if (e.target.name !== 'img-default') return;

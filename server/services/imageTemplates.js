@@ -1,5 +1,5 @@
 // 7.4 Hazır görsel şablonları: iki kısa soruyla markanın kemiği (7.1), prompt kimliği (7.2) ve karakter kitabıyla (7.3)
-// önce prompt yazılır (Prompt Studio'ya kaydedilir), sonra o prompt'la görsel üretilir. "Tek tıkla maskotlu görsel".
+// önce prompt yazılır (Prompt stüdyosuna kaydedilir), sonra o prompt'la görsel üretilir. "Tek tıkla maskotlu görsel".
 import { badRequest, text } from '../lib/http.js';
 
 export const IMAGE_TEMPLATES = {

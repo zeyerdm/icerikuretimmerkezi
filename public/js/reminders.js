@@ -98,14 +98,14 @@ export async function showDailyOnce() {
     const live = s.today.filter(c => !['tamamlandi', 'yayinlandi'].includes(c.status)).length;
     const parts = [
       live ? `bugün <b>${live}</b> içerik yayında` : '',
-      s.overdueContents.length ? `<b>${s.overdueContents.length}</b> içeriğin tarihi geçti` : '',
+      s.overdueContents.length ? `<a class="daily-warn" href="#/takvim">${icon('alert')}<b>${s.overdueContents.length}</b> içeriğin tarihi geçti</a>` : '',
       s.tasksToday.length ? `<b>${s.tasksToday.length}</b> görevin son günü bugün` : '',
-      s.overdueTasks.length ? `<b>${s.overdueTasks.length}</b> görevin süresi doldu` : '',
+      s.overdueTasks.length ? `<a class="daily-warn" href="#/gorevler">${icon('alert')}<b>${s.overdueTasks.length}</b> görevin süresi doldu</a>` : '',
       s.mode !== 'komut' && (s.insights || []).length ? `<b>${s.insights.length}</b> öneri` : '',
       s.special.length ? `yaklaşan: ${esc(s.special[0].name)} (${esc(fmtDate(s.special[0].date + 'T12:00:00', { day: 'numeric', month: 'long' }))})` : ''
     ].filter(Boolean);
     if (!parts.length) return;
-    slot.innerHTML = `<div class="daily" role="status">${icon('bell')}<span><b>Günün özeti:</b> ${parts.join(' · ')}</span>
+    slot.innerHTML = `<div class="daily${s.overdueContents.length || s.overdueTasks.length ? ' daily-has-warn' : ''}" role="status">${icon('bell')}<span><b>Günün özeti:</b> ${parts.join(' · ')}</span>
       <button type="button" class="btn btn-sm" data-daily-open>Özeti aç</button><button type="button" class="btn btn-sm btn-ghost icon-btn" data-daily-close aria-label="Kapat">${icon('x')}</button></div>`;
     const close = () => { store.set(SHOWN, key); slot.innerHTML = ''; };
     slot.querySelector('[data-daily-open]').addEventListener('click', () => { close(); openSummary(s); });

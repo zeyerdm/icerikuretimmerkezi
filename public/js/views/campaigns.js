@@ -82,10 +82,10 @@ async function renderBoard(view, brand, id) {
     let list = [];
     try {
       if (kind === 'idea') list = (await api.ideas(brand.id)).ideas.map(x => ({ id: x.id, t: x.title, s: x.categoryLabel }));
-      // Reels tek akış: Prompt Studio'daki Reels'ler (prompt kartı olarak) ve eski Reels senaryoları birlikte listelenir
+      // Reels tek akış: Prompt stüdyosundaki Reels'ler (prompt kartı olarak) ve eski Reels senaryoları birlikte listelenir
       if (kind === 'reels') {
         const [ps, old] = await Promise.all([api.prompts(brand.id, { kind: 'reels' }), api.reelsList(brand.id).catch(() => ({ reels: [] }))]);
-        list = [...ps.prompts.map(x => ({ id: x.id, k: 'prompt', t: x.title, s: `Prompt Studio · ${x.statusLabel || 'Reels'}` })), ...old.reels.map(x => ({ id: x.id, k: 'reels', t: x.title, s: `Eski senaryo · ${x.statusLabel || ''}` }))];
+        list = [...ps.prompts.map(x => ({ id: x.id, k: 'prompt', t: x.title, s: `Prompt stüdyosu · ${x.statusLabel || 'Reels'}` })), ...old.reels.map(x => ({ id: x.id, k: 'reels', t: x.title, s: `Eski senaryo · ${x.statusLabel || ''}` }))];
       }
       if (kind === 'post') list = (await api.posts(brand.id)).posts.map(x => ({ id: x.id, t: x.title, s: x.kindLabel || '' }));
       if (kind === 'prompt') list = (await api.prompts(brand.id)).prompts.map(x => ({ id: x.id, t: x.title, s: x.kindLabel || '' }));

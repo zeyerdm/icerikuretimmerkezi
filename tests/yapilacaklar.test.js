@@ -190,7 +190,7 @@ test("Post'ta kendi maddelerin: isteme girer, kayıtta saklanır", async () => {
   } finally { await s.stop(); }
 });
 
-test('Asistan Reels: fikirler İçerik fikirlerine (Reels türü), senaryo Prompt Studio\'da; takvim içeriği senaryoya bağlanır', async () => {
+test('Asistan Reels: fikirler İçerik fikirlerine (Reels türü), senaryo Prompt stüdyosunda; takvim içeriği senaryoya bağlanır', async () => {
   const turns = [];
   const provider = router({ "Sen 'Zanvas'": () => turns.shift() || { reply: 'Tamam.', actions: [] } });
   const s = await startServer({ aiProvider: provider });

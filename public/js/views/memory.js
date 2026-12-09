@@ -39,7 +39,7 @@ export async function renderMemory(view, brand) {
         <section class="card"><div class="card-head"><h3>Tercih edilen ifadeler</h3><span class="small muted">${memory.preferred.length}</span></div>
           <p class="small muted mb-3">Markanın imza cümleleri ve sevdiği kalıplar; uygun yerde kullanılır.</p>
           ${chips('preferred', memory.preferred, 'Ör. Kahven hazır, sen hazır mısın?')}
-          <p class="xsmall muted mt-2">Kullanılmaması gereken kelimeler yalnız burada tutulur; kurulum, Prompt Studio, Reels ve içerik denetçisi buradakini kullanır.</p></section>
+          <p class="xsmall muted mt-2">Kullanılmaması gereken kelimeler yalnız burada tutulur; kurulum, Prompt stüdyosu, Reels ve içerik denetçisi buradakini kullanır.</p></section>
       </div>
       <section class="card mb-5"><div class="card-head"><h3>Marka hakkında bilgiler</h3><button class="btn btn-sm btn-primary" data-fact-new>${icon('plus')}Bilgi ekle</button></div>
         <p class="small muted mb-3">Üç katman: <b>sabit bilgi</b> (ürün, fiyat, adres, hikâye), <b>öğrenilen tercih</b> (işe yarayan kalıplar, tekrar eden düzeltmeler) ve <b>dönemsel bilgi</b> (kampanya, sezon; bitiş tarihi geçince kendiliğinden arşive geçer). Yapay zekâ bunları doğru kabul eder, burada olmayanı uydurmaz.</p>

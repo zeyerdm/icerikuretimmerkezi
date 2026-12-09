@@ -971,6 +971,11 @@ body.editor-mode .view { max-width: none; padding: 0; margin: 0; }
 .daily { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-3); padding: 10px 14px; border-radius: 12px; background: var(--brand-soft); font-size: var(--t-sm); }
 .daily > svg { width: 18px; height: 18px; flex: none; }
 .daily > span { flex: 1; min-width: 0; }
+.daily.daily-has-warn { box-shadow: inset 4px 0 0 var(--amber, #d98a00); }
+.daily-warn { color: #8a4b00; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.daily-warn svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }
+.daily-warn:hover { color: #6b3a00; }
+html[data-theme="dark"] .daily-warn { color: #f5b759; }
 body.editor-mode #daily-slot { display: none; }
 /* Hafıza */
 .mem-chip { gap: 6px; cursor: default; }

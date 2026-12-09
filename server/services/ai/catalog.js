@@ -49,7 +49,7 @@ export const MODELS = [
 // İşler: her işe ayrı model ve isteğe bağlı yedek model atanır
 export const TASKS = {
   fikir: { label: 'Fikir üretimi ve asistan', hint: 'Marka asistanı, fikir havuzu ve Reels fikir havuzunu genişletme bunu kullanır.' },
-  yazim: { label: 'Metin yazımı', hint: 'Reels senaryosu, carousel/post metni, açıklamalar ve Prompt Studio bunu kullanır.' },
+  yazim: { label: 'Metin yazımı', hint: 'Reels senaryosu, carousel/post metni, açıklamalar ve Prompt stüdyosu bunu kullanır.' },
   ceviri: { label: 'Çeviri', hint: 'Türkçe sahne tarifini İngilizce Flow/Veo prompt\'una çevirme.' },
   denetim: { label: 'İçerik denetimi', hint: 'Üretilen metni marka diline, uzunluğa ve kurallara göre kontrol eder.' },
   kesif_analiz: { label: 'Keşif ve makale analizi', hint: 'LinkedIn İstihbaratı makalelerini özetler, doğrulanabilir bilgileri ayırır ve içerik fırsatları çıkarır (Gemini önerilir).' },

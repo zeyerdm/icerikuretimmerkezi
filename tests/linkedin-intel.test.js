@@ -308,7 +308,7 @@ test('LinkedIn Intel Faz 4 & 5: Fikir Havuzu, Stüdyo, Yayın Planı, Performans
   assert.equal(ideaRow.source_url, 'https://ornek.com/kaynak-dogrulama');
   assert.throws(() => intel.transferToIdeaPool(b1.id, opp.id), /zaten Fikir Havuzuna aktarılmış/);
 
-  // Prompt Studio gönderimi
+  // Prompt stüdyosu gönderimi
   const st = intel.sendToStudio(b1.id, opp.id, 'prompt');
   assert.ok(st.promptId);
 

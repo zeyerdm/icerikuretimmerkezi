@@ -1,4 +1,4 @@
-// Aşama 4.1–4.2: Prompt Studio — üretim, elle kaydetme, düzenleme, geliştirme işlemleri, seçili bölüm, sürüme dönme, marka izolasyonu.
+// Aşama 4.1–4.2: Prompt stüdyosu — üretim, elle kaydetme, düzenleme, geliştirme işlemleri, seçili bölüm, sürüme dönme, marka izolasyonu.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, fakeProvider } from './helpers.js';
@@ -16,7 +16,7 @@ function promptProvider() {
   }]);
 }
 
-test('Prompt Studio: üret, düzenle, geliştir, seçili bölüm, girişi değiştir, sürüme dön, sil', async () => {
+test('Prompt stüdyosu: üret, düzenle, geliştir, seçili bölüm, girişi değiştir, sürüme dön, sil', async () => {
   const provider = promptProvider();
   const s = await startServer({ aiProvider: provider });
   try {

@@ -1,4 +1,4 @@
-// Prompt Studio kural şablonları: kullanıcının kendi prompt yapısı kaydedilir; üretimde şablon birebir istemde,
+// Prompt stüdyosu kural şablonları: kullanıcının kendi prompt yapısı kaydedilir; üretimde şablon birebir istemde,
 // başlıklar korunur, [köşeli] alanlar doldurulur. Eksik bölüm ya da doldurulmamış alan varsa bir kez daha yazılır.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
