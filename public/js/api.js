@@ -168,6 +168,15 @@ export const api = {
   deleteBrandGuide: (id, gid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}`),
   uploadBrandGuideVideo: (id, gid, file, title = '', note = '') =>
     request('POST', `${b(id)}/guides/${encodeURIComponent(gid)}/videos?title=${encodeURIComponent(title)}&note=${encodeURIComponent(note)}`, file, { 'Content-Type': file.type || 'application/octet-stream' }),
+  workLists: id => request('GET', `${b(id)}/work-lists`),
+  workList: (id, lid) => request('GET', `${b(id)}/work-lists/${encodeURIComponent(lid)}`),
+  createWorkList: (id, body) => request('POST', `${b(id)}/work-lists`, body),
+  updateWorkList: (id, lid, body) => request('PATCH', `${b(id)}/work-lists/${encodeURIComponent(lid)}`, body),
+  deleteWorkList: (id, lid) => request('DELETE', `${b(id)}/work-lists/${encodeURIComponent(lid)}`),
+  addWorkItems: (id, lid, items) => request('POST', `${b(id)}/work-lists/${encodeURIComponent(lid)}/items`, { items }),
+  updateWorkItem: (id, iid, body) => request('PATCH', `${b(id)}/work-items/${encodeURIComponent(iid)}`, body),
+  deleteWorkItem: (id, iid) => request('DELETE', `${b(id)}/work-items/${encodeURIComponent(iid)}`),
+  parseWork: (id, text) => request('POST', `${b(id)}/work-parse`, { text }),
   deleteBrandGuideVideo: (id, gid, vid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}/videos/${encodeURIComponent(vid)}`),
 
   assets: (id, category) => request('GET', b(id) + '/assets' + (category ? '?category=' + encodeURIComponent(category) : '')),

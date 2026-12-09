@@ -29,6 +29,8 @@ import { createPerfService } from './services/perf.js';
 import { createImageService } from './services/images.js';
 import { createFeedbackService } from './services/feedback.js';
 import { createBrandGuideService, MAX_GUIDE_VIDEO_BYTES } from './services/brandGuides.js';
+import { createWorkListService } from './services/workLists.js';
+import { parseWorkText } from './lib/workParse.js';
 import { createDataExportService } from './services/dataExport.js';
 import { createIgImportService } from './services/igImport.js';
 import { createVoiceoverService } from './services/voiceover.js';
@@ -185,6 +187,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const linkedinStudio = createLinkedinStudioService({ db, ai, brands, posts, prompts, workspace, siteReader, ideas });
   const linkedinIntel = createLinkedinIntelService({ db, brands, siteReader, ai });
   const brandGuides = createBrandGuideService({ db, uploadsDir: path.join(dataDir, 'uploads') });
+  const workLists = createWorkListService({ db });
   const remote = createRemoteAccess(Object.assign({ settings, available: remoteAccess }, remoteSpawn ? { spawnImpl: remoteSpawn } : {}, remoteBins ? { binPaths: remoteBins } : {}));
   const app = express();
   app.disable('x-powered-by');
@@ -732,6 +735,25 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     brands.logActivity(req.brand.id, 'drive.uploaded', `Google Drive'a gönderildi: ${base}`);
     res.json({ drive: sent });
   }));
+
+  // --- İş listeleri (kalıcı yapılacaklar: öncelik grubu, sorun, yapılacak, rol + kişi, durum) ---
+  api.get('/brands/:brandId/work-lists', (req, res) => res.json({ lists: workLists.list(req.brand.id) }));
+  api.post('/brands/:brandId/work-lists', (req, res) => {
+    const list = workLists.create(req.brand.id, req.body || {});
+    brands.logActivity(req.brand.id, 'worklist.created', `İş listesi oluşturuldu: ${list.title}`);
+    res.status(201).json({ list });
+  });
+  // Yapıştırılan metni maddelere ayırır (kaydetmez; önizleme için)
+  api.post('/brands/:brandId/work-parse', (req, res) => res.json(parseWorkText(text((req.body || {}).text, { field: 'Metin', max: 100000 }))));
+  api.get('/brands/:brandId/work-lists/:id', (req, res) => res.json({ list: workLists.get(req.brand.id, req.params.id) }));
+  api.patch('/brands/:brandId/work-lists/:id', (req, res) => res.json({ list: workLists.update(req.brand.id, req.params.id, req.body || {}) }));
+  api.delete('/brands/:brandId/work-lists/:id', (req, res) => { workLists.remove(req.brand.id, req.params.id); res.status(204).end(); });
+  api.post('/brands/:brandId/work-lists/:id/items', (req, res) => {
+    const ids = workLists.addItems(req.brand.id, req.params.id, (req.body || {}).items);
+    res.status(201).json({ ids, list: workLists.get(req.brand.id, req.params.id) });
+  });
+  api.patch('/brands/:brandId/work-items/:id', (req, res) => res.json({ item: workLists.updateItem(req.brand.id, req.params.id, req.body || {}) }));
+  api.delete('/brands/:brandId/work-items/:id', (req, res) => { workLists.removeItem(req.brand.id, req.params.id); res.status(204).end(); });
 
   // --- Haftalık Marka Kılavuzu & Toplantı Çalışma Alanı ---
   api.get('/brands/:brandId/guides', (req, res) => res.json({ guides: brandGuides.list(req.brand.id) }));

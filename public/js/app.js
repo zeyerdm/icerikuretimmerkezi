@@ -37,6 +37,7 @@ import { renderCampaigns } from './views/campaigns.js';
 import { renderReport } from './views/report.js';
 import { renderYoutube } from './views/youtube.js';
 import { renderWeeklyGuides } from './views/brandBook.js';
+import { renderWorkLists } from './views/workLists.js';
 import { mountAssistant } from './assistantWidget.js';
 import { initFx } from './fx.js';
 import { initI18n } from './i18n.js';
@@ -128,6 +129,8 @@ export const BRAND_NAV = [
   { page: 'takvim', path: '/takvim', label: 'Takvim', icon: 'calendar', group: 'uretim' },
   // Haftalık müşteri toplantısı kılavuzu (gündem, yapılacaklar, haftanın içerikleri, videolar)
   { page: 'haftalik', path: '/haftalik', label: 'Haftalık kılavuz', icon: 'tasks', group: 'uretim' },
+  // Kalıcı iş listeleri (ör. SEO / GEO yapılacaklar): öncelik grubu, rol + kişi, durum; haftaya aktarılır
+  { page: 'isler', path: '/is-listeleri', label: 'İş listeleri', icon: 'check', group: 'uretim' },
   { page: 'fikirler', path: '/fikirler', label: 'İçerik fikirleri', icon: 'idea', group: 'uretim' },
   { page: 'post', path: '/post', label: 'Post stüdyosu', icon: 'palette', group: 'uretim' },
   { page: 'prompt', path: '/prompt', label: 'Prompt stüdyosu', icon: 'wand', group: 'uretim' },
@@ -170,6 +173,7 @@ export function parseRoute(hash = location.hash || '#/') {
     if ((mm = rest.match(/^\/reels(?:\/(liste|kaliplar|[A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'reels', brandId: id, sub: mm[1] || null };
     if ((mm = rest.match(/^\/post(?:\/(izgara|yeni|[A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'post', brandId: id, sub: mm[1] || null };
     if ((mm = rest.match(/^\/haftalik(?:\/(gecmis|[A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'haftalik', brandId: id, sub: mm[1] || null };
+    if ((mm = rest.match(/^\/is-listeleri\/([A-Za-z0-9-]{8,})$/))) return { layer: 'brand', page: 'isler', brandId: id, sub: mm[1] };
     if ((mm = rest.match(/^\/kampanya(?:\/([A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'kampanya', brandId: id, sub: mm[1] || null };
     if ((mm = rest.match(/^\/prompt(?:\/([A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'prompt', brandId: id, sub: mm[1] || null };
     if ((mm = rest.match(/^\/linkedin(?:\/((?:post|prompt|content|idea)-[A-Za-z0-9-]{8,}))?$/))) return { layer: 'brand', page: 'linkedin', brandId: id, sub: mm[1] || null };
@@ -325,6 +329,7 @@ export async function route() {
       else if (r.page === 'fikirler') await renderIdeas(view, brand);
       else if (r.page === 'takvim') await renderCalendar(view, { brand });
       else if (r.page === 'haftalik') await renderWeeklyGuides(view, brand, r.sub);
+      else if (r.page === 'isler') await renderWorkLists(view, brand, r.sub || null);
       else if (r.page === 'arsiv') await renderArchive(view, brand);
       else if (r.page === 'analiz') await renderAnalytics(view, { brand });
       // Reels tek akış: senaryo yazımı Prompt stüdyosunda. Eski liste/havuz/kalıp sayfaları Prompt stüdyosuna yönlenir;

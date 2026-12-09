@@ -10,6 +10,7 @@ export const GUIDE_SECTIONS = {
   todos: true,
   notes: true,
   videos: true,
+  worklists: true,
   identity: false,
   social: false,
   reels: false
@@ -49,6 +50,9 @@ function cleanItems(list, kind) {
       const out = { id: text(item.id, { max: 60 }) || newId(), text: t, done: Boolean(item.done) };
       if (kind === 'agenda') out.note = text(item.note, { max: 600 });
       if (kind === 'todos') out.owner = text(item.owner, { max: 80 });
+      // İş listesinden aktarılan maddenin kaynağı (tamamlanınca listedeki madde de güncellenir)
+      const ref = text(item.ref, { max: 60 });
+      if (ref) out.ref = ref;
       return out;
     })
     .filter(Boolean)

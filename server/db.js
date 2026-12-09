@@ -979,6 +979,36 @@ const MIGRATIONS = [
     updated_at TEXT NOT NULL
   );
   CREATE INDEX idx_brand_guides_brand ON brand_guides(brand_id, created_at DESC);
+  `,
+  // 61: İş listeleri (ör. "SEO / GEO yapılacaklar"): öncelik grubu, sorun, yapılacak, roller + isteğe bağlı kişi, durum, not
+  `
+  CREATE TABLE work_lists (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_work_lists_brand ON work_lists(brand_id, created_at);
+  CREATE TABLE work_items (
+    id TEXT PRIMARY KEY,
+    list_id TEXT NOT NULL REFERENCES work_lists(id) ON DELETE CASCADE,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    grp TEXT NOT NULL DEFAULT 'genel',
+    problem TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    roles TEXT NOT NULL DEFAULT '[]',
+    person TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'yapilacak',
+    note TEXT NOT NULL DEFAULT '',
+    position INTEGER NOT NULL DEFAULT 0,
+    done_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_work_items_list ON work_items(list_id, position);
+  CREATE INDEX idx_work_items_brand ON work_items(brand_id);
   `
 ];
 
