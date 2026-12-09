@@ -3,7 +3,8 @@
 // - Haftalık kılavuz (#/m/<id>/haftalik): her hafta için ayrı toplantı kılavuzu; seçilebilir bölümler,
 //   tik atılabilir gündem, yapılacaklar, haftanın içerik sayıları, toplantı notları, editlenen videolar.
 import { api } from '../api.js';
-import { esc, icon, toast, loadFonts, pageHead, emptyState } from '../ui.js';
+import { esc, icon, toast, loadFonts, pageHead, emptyState, openModal } from '../ui.js';
+import { ownerText } from './workLists.js';
 import { state } from '../app.js';
 import { prepareSlide, slideBlob } from '../postCanvas.js';
 import { downloadBlob, safeName } from '../titlePng.js';
@@ -35,13 +36,14 @@ const SECTION_META = [
   { key: 'todos', label: 'Yapılacaklar listesi', desc: 'Görev ekle, tik at veya marka görevlerinden çek' },
   { key: 'notes', label: 'Toplantı notları', desc: 'Toplantı notları tut veya marka notlarından aktar' },
   { key: 'videos', label: 'Editlenen videolar', desc: 'Videoları kılavuza yükle ve toplantıda izlet' },
+  { key: 'worklists', label: 'İş listeleri durumu', desc: 'SEO, kurulum gibi kalıcı listelerin ilerlemesi ve açık kritik maddeler' },
   { key: 'identity', label: 'Marka kimliği ve ses', desc: 'Logo, renk paleti, yazı tipleri, ses ve dil' },
   { key: 'social', label: 'Sosyal medya planı ve örnekler', desc: 'Kanallar, içerik başlıkları ve tasarım örnekleri' },
   { key: 'reels', label: 'Reels senaryo örnekleri', desc: 'Kayıtlı Reels sahne planları' }
 ];
 
 const DEFAULT_SECTIONS = {
-  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true,
+  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true, worklists: true,
   identity: false, social: false, reels: false
 };
 
@@ -105,7 +107,7 @@ function computeWeeklyStats(data, guide) {
 }
 
 async function collect(brand) {
-  const [d, posts, prompts, ideas, contents, notes, tasks, guidesRes, profile] = await Promise.all([
+  const [d, posts, prompts, ideas, contents, notes, tasks, guidesRes, profile, workLists] = await Promise.all([
     api.brandSetup(brand.id),
     api.posts(brand.id).then(r => r.posts).catch(() => []),
     api.prompts(brand.id, { kind: 'reels' }).then(r => r.prompts).catch(() => []),
@@ -114,11 +116,12 @@ async function collect(brand) {
     brandNotes(brand.id).catch(() => ({ yonetici: [], 'marka-sahibi': [] })),
     api.tasks({ brandId: brand.id }).then(r => r.tasks || []).catch(() => []),
     api.brandGuides(brand.id).then(r => r.guides || []).catch(() => []),
-    api.settings().then(r => r.profile || {}).catch(() => ({}))
+    api.settings().then(r => r.profile || {}).catch(() => ({})),
+    api.workLists(brand.id).then(r => Promise.all((r.lists || []).map(l => api.workList(brand.id, l.id).then(x => x.list)))).catch(() => [])
   ]);
   const worked = contents.filter(c => c.scheduledAt || c.caption).sort((a, b) => (Number(b.done) - Number(a.done)) || String(b.scheduledAt || b.updatedAt).localeCompare(String(a.scheduledAt || a.updatedAt)));
   const activePosts = posts.filter(p => !p.archived && p.data && (p.data.slides || []).length);
-  return { d, allPosts: activePosts, posts: activePosts.slice(0, 24), reels: prompts.filter(p => p.plan).slice(0, 3), ideas, contents: worked, notes, tasks, guides: guidesRes, profile };
+  return { d, allPosts: activePosts, posts: activePosts.slice(0, 24), reels: prompts.filter(p => p.plan).slice(0, 3), ideas, contents: worked, notes, tasks, guides: guidesRes, profile, workLists };
 }
 
 function pillarsOf(ideas) {
@@ -174,6 +177,14 @@ async function renderBook(view, brand, mode, sub = null) {
       toast(err.message, 'error');
       return null;
     }
+  }
+
+  // İş listesinden gelen madde haftada tiklenince listedeki maddenin durumu da güncellenir
+  function syncWorkItem(item, done) {
+    if (!item || !item.ref) return;
+    api.updateWorkItem(brand.id, item.ref, { status: done ? 'tamamlandi' : 'yapilacak' })
+      .then(({ item: w }) => { for (const l of data.workLists || []) l.items = l.items.map(i => (i.id === w.id ? w : i)); })
+      .catch(() => {});
   }
 
   function render() {
@@ -351,6 +362,7 @@ async function renderBook(view, brand, mode, sub = null) {
           <input class="input" type="text" name="text" placeholder="Yeni gündem maddesi…" aria-label="Gündem maddesi" required maxlength="350">
           <input class="input" type="text" name="note" placeholder="Kısa not (isteğe bağlı)" aria-label="Kısa not" maxlength="400">
           <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Ekle</button>
+          <button type="button" class="btn btn-sm" data-bb-paste-agenda title="Numaralı gündemi tek seferde ekle">${icon('copy')}Toplu yapıştır</button>
         </form>
       ` : ''}
     `) : '';
@@ -381,6 +393,23 @@ async function renderBook(view, brand, mode, sub = null) {
           <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Ekle</button>
         </form>
       ` : ''}
+    `) : '';
+
+    const wls = (data.workLists || []).filter(l => l.items.length);
+    const worklistsHtml = isWeekly && secEnabled('worklists') && wls.length ? S('İş listeleri durumu', `
+      <div class="bb-wl">
+        ${wls.map(l => {
+          const done = l.items.filter(i => i.status === 'tamamlandi').length;
+          const pct = Math.round((done / l.items.length) * 100);
+          const crit = l.items.filter(i => i.grp === 'kritik' && i.status === 'yapilacak');
+          const doing = l.items.filter(i => i.status === 'devam');
+          return `<div class="bb-wl-item">
+            <div class="bb-progress-row"><a class="link" href="#/m/${esc(brand.id)}/is-listeleri/${esc(l.id)}">${esc(l.title)}</a><span>${done} / ${l.items.length} tamamlandı</span><div class="bb-progress"><i style="width:${pct}%"></i></div></div>
+            ${crit.length ? `<p class="bb-wl-h">Bekleyen kritik maddeler (${crit.length})</p><ul class="bb-wl-list">${crit.slice(0, 5).map(i => `<li>${esc(clip(i.action, 140))}${ownerText(i) ? ` <em class="bb-owner">${esc(ownerText(i))}</em>` : ''}</li>`).join('')}</ul>` : ''}
+            ${doing.length ? `<p class="bb-wl-h">Devam edenler (${doing.length})</p><ul class="bb-wl-list">${doing.slice(0, 5).map(i => `<li>${esc(clip(i.action, 140))}${ownerText(i) ? ` <em class="bb-owner">${esc(ownerText(i))}</em>` : ''}</li>`).join('')}</ul>` : ''}
+          </div>`;
+        }).join('')}
+      </div>
     `) : '';
 
     const notesHtml = isWeekly && secEnabled('notes') ? S('Toplantı notları', `
@@ -478,6 +507,7 @@ async function renderBook(view, brand, mode, sub = null) {
         ${weeklySummaryHtml}
         ${agendaHtml}
         ${todosHtml}
+        ${worklistsHtml}
         ${notesHtml}
         ${videosHtml}
         ${identityHtml}
@@ -628,12 +658,14 @@ async function renderBook(view, brand, mode, sub = null) {
     if (t.matches('[data-bb-agenda-chk]')) {
       const idx = Number(t.dataset.bbAgendaChk);
       const next = g.agenda.map((x, i) => (i === idx ? { ...x, done: t.checked } : x));
+      syncWorkItem(g.agenda[idx], t.checked);
       if (await saveGuidePatch(g.id, { agenda: next }, true)) render();
       return;
     }
     if (t.matches('[data-bb-todo-chk]')) {
       const idx = Number(t.dataset.bbTodoChk);
       const next = g.todos.map((x, i) => (i === idx ? { ...x, done: t.checked } : x));
+      syncWorkItem(g.todos[idx], t.checked);
       if (await saveGuidePatch(g.id, { todos: next }, true)) render();
     }
   };
@@ -796,6 +828,21 @@ async function renderBook(view, brand, mode, sub = null) {
     if (t.closest('[data-bb-save-notes]')) {
       const val = view.querySelector('[data-bb-meeting-notes]')?.value || '';
       await saveGuidePatch(g.id, { notes: val });
+      return;
+    }
+    if (t.closest('[data-bb-paste-agenda]')) {
+      openModal({
+        title: 'Gündemi toplu yapıştır', submitLabel: 'Gündeme ekle',
+        body: `<p class="muted">Numaralı ya da madde işaretli gündemi yapıştır. Her madde ayrı gündem maddesi olur; altındaki "*" ya da "-" satırları o maddenin notuna gider.</p>
+          <label class="field"><span class="field-label">Gündem</span><textarea class="textarea" name="text" rows="10" required placeholder="1. SEO / GEO yapılacaklar listesi — …\n2. Yapay zekâ botları — …\n   * Şu an Cloudflare …"></textarea></label>`,
+        onSubmit: async fd => {
+          const parsed = await api.parseWork(brand.id, String(fd.get('text') || ''));
+          if (!parsed.items.length) throw new Error('Metinde gündem maddesi bulunamadı.');
+          const add = parsed.items.map(it => ({ id: uid(), text: clip(it.action, 390), note: clip([it.problem, it.note].filter(Boolean).join('\n'), 590), done: false }));
+          const cur = currentGuide();
+          if (await saveGuidePatch(cur.id, { agenda: [...cur.agenda, ...add] }, true)) { toast(`${add.length} gündem maddesi eklendi.`, 'ok'); render(); }
+        }
+      });
       return;
     }
     if (t.closest('[data-bb-pull-tasks]')) {
