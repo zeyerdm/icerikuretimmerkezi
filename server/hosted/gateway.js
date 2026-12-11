@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { createApp } from '../app.js';
 import { createAccountStore, AccountError } from './accounts.js';
 import { createMailer } from './mailer.js';
-import { loginPage, codeLoginPage, registerPage, forgotPage, resetPage, changePage, STYLE } from './pages.js';
+import { loginPage, codeLoginPage, registerPage, forgotPage, resetPage, changePage, incidentsPage, agreementPage, kvkkPage, privacyPage, consentPage, consentGiven, CONSENT_ERROR, STYLE } from './pages.js';
+import { TERMS_VERSION, operator } from './legal.js';
+import { createIncidentLog } from './incidents.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const LOGO = fs.readFileSync(path.join(HERE, 'logo.svg'));
@@ -80,7 +82,9 @@ export function createGateway({
   clock = () => Date.now(),
   appOptions = {},
   log = (...a) => console.log(...a),
-  accessCodes = process.env.ACCESS_CODES
+  accessCodes = process.env.ACCESS_CODES,
+  alertTo = process.env.ALERT_EMAIL || operator().email,
+  admins = process.env.ADMIN_ACCOUNTS || ''
 } = {}) {
   // Kod modu: ACCESS_CODES ayarlıysa e-posta/şifre kapanır, yalnız verilen kodlarla girilir
   const codes = accessCodes ? parseAccessCodes(accessCodes, log) : null;
@@ -99,6 +103,10 @@ export function createGateway({
   const loginLimit = limiter(10, 15 * 6e4, clock);
   const signupLimit = limiter(10, 60 * 6e4, clock);
   const resetLimit = limiter(5, 60 * 6e4, clock);
+  // Bütün hesaplardaki beklenmeyen hatalar işletmecinin tek kaydında (+ e-posta uyarısı)
+  const incidents = createIncidentLog({ file: path.join(dir, 'hatalar.log'), mailer, alertTo, publicUrl: base, clock, log });
+  // ADMIN_ACCOUNTS="zeynep,ben@ornek.com": /hesap/hatalar sayfasını görebilen hesaplar (kod etiketi ya da e-posta)
+  const adminSet = new Set(String(admins).split(/[;,\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean));
 
   // Hesap uygulamaları ilk istekte açılır ve bellekte tutulur
   const tenants = new Map();
@@ -106,7 +114,7 @@ export function createGateway({
     let t = tenants.get(id);
     if (!t) {
       if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error('Geçersiz hesap kimliği');
-      t = createApp(Object.assign({}, appOptions, { dataDir: path.join(dir, 'hesaplar', id), hosted: true, remoteAccess: false, restart: () => {} }));
+      t = createApp(Object.assign({}, appOptions, { dataDir: path.join(dir, 'hesaplar', id), hosted: true, remoteAccess: false, restart: () => {}, onError: e => incidents.record(Object.assign({ account: id }, e)) }));
       tenants.set(id, t);
       try { t.backups.ensureDaily(); } catch (err) { log(`  Yedek alınamadı (${id}): ${err.message}`); }
     }
@@ -141,6 +149,11 @@ export function createGateway({
   app.get('/hesap/logo.svg', (req, res) => { res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('image/svg+xml').send(LOGO); });
   app.get('/hesap/icon.svg', (req, res) => { res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('image/svg+xml').send(ICON); });
 
+  // Hukuki metinler giriş yapmadan okunur
+  app.get('/hesap/sozlesme', (req, res) => html(res, agreementPage()));
+  app.get('/hesap/kvkk', (req, res) => html(res, kvkkPage()));
+  app.get('/hesap/gizlilik', (req, res) => html(res, privacyPage()));
+
   const form = express.urlencoded({ extended: false, limit: '8kb' });
   const current = req => {
     const acc = accounts.fromSession(cookies(req)[COOKIE]);
@@ -165,10 +178,12 @@ export function createGateway({
     if (codeMode) {
       const key = `kod|${ip(req)}`;
       if (!loginLimit.hit(key)) return html(res, codeLoginPage({ error: 'Çok fazla yanlış deneme. 15 dakika sonra tekrar dene.' }), 429);
+      if (!consentGiven(b)) return html(res, codeLoginPage({ error: CONSENT_ERROR, next: safeNext(b.next) }), 400);
       const hit = findCode(b.code);
       if (!hit) return html(res, codeLoginPage({ error: 'Kod yanlış.', next: safeNext(b.next) }), 401);
       loginLimit.reset(key);
       const r = accounts.loginLabel(hit.label);
+      accounts.acceptTerms(r.account.id, TERMS_VERSION);
       tenant(r.account.id);
       setSession(res, r.session);
       if (!r.account.lastLoginAt) log(`  Yeni kod hesabı: ${hit.label}`);
@@ -176,9 +191,11 @@ export function createGateway({
     }
     const key = `${ip(req)}|${String(b.email || '').trim().toLowerCase()}`;
     if (!loginLimit.hit(key)) return html(res, loginPage({ email: b.email, error: 'Çok fazla yanlış deneme. 15 dakika sonra tekrar dene.' }), 429);
+    if (!consentGiven(b)) return html(res, loginPage({ email: b.email, error: CONSENT_ERROR, next: safeNext(b.next) }), 400);
     try {
       const r = accounts.login(b.email, b.password);
       loginLimit.reset(key);
+      accounts.acceptTerms(r.account.id, TERMS_VERSION);
       setSession(res, r.session);
       res.redirect(303, safeNext(b.next));
     } catch (err) {
@@ -195,8 +212,10 @@ export function createGateway({
     const b = req.body || {};
     if (!signupLimit.hit(ip(req))) return html(res, registerPage({ email: b.email, error: 'Bu ağdan çok fazla hesap açıldı. Bir saat sonra tekrar dene.' }), 429);
     if (String(b.password || '') !== String(b.password2 || '')) return html(res, registerPage({ email: b.email, error: 'İki şifre aynı değil.' }), 400);
+    if (!consentGiven(b)) return html(res, registerPage({ email: b.email, error: CONSENT_ERROR }), 400);
     try {
       const r = accounts.register(b.email, b.password);
+      accounts.acceptTerms(r.account.id, TERMS_VERSION);
       tenant(r.account.id); // veri klasörü hemen kurulur
       setSession(res, r.session);
       log(`  Yeni hesap: ${r.account.id}`);
@@ -258,6 +277,24 @@ export function createGateway({
     next();
   });
 
+  // Güncel sözleşmeyi onaylamamış oturum (metin değişti ya da onaydan önce açılmış): önce onay
+  app.get('/hesap/onay', (req, res) => {
+    if (req.zvAccount.termsVersion === TERMS_VERSION) return res.redirect(303, safeNext(req.query.next));
+    html(res, consentPage({ next: safeNext(req.query.next) }));
+  });
+  app.post('/hesap/onay', form, (req, res) => {
+    const b = req.body || {};
+    if (!consentGiven(b)) return html(res, consentPage({ error: CONSENT_ERROR, next: safeNext(b.next) }), 400);
+    accounts.acceptTerms(req.zvAccount.id, TERMS_VERSION);
+    res.redirect(303, safeNext(b.next));
+  });
+  app.use((req, res, next) => {
+    if (req.zvAccount.termsVersion === TERMS_VERSION) return next();
+    if (req.path.startsWith('/api/')) return res.status(403).json({ error: { code: 'TERMS_REQUIRED', message: 'Devam etmek için güncel sözleşmeyi onaylaman gerekiyor.', login: '/hesap/onay' } });
+    if (req.method !== 'GET') return res.redirect(303, '/hesap/onay');
+    res.redirect(302, `/hesap/onay${req.originalUrl && req.originalUrl !== '/' ? `?next=${encodeURIComponent(req.originalUrl)}` : ''}`);
+  });
+
   app.get('/hesap/sifre-degistir', (req, res) => html(res, changePage({ email: req.zvAccount.email })));
   app.post('/hesap/sifre-degistir', form, (req, res) => {
     const b = req.body || {};
@@ -273,10 +310,17 @@ export function createGateway({
     }
   });
 
+  // İşletmecinin hata sayfası (yalnız ADMIN_ACCOUNTS'taki hesaplar; diğerleri için yok gibi davranır)
+  app.get('/hesap/hatalar', (req, res, next) => {
+    if (!adminSet.has(String(req.zvAccount.email).toLowerCase())) return next();
+    html(res, incidentsPage({ entries: incidents.list(200), total: incidents.total, mail: Boolean(mailer.configured && alertTo) }));
+  });
+
   app.use((req, res, next) => tenant(req.zvAccount.id).app(req, res, next));
 
   app.use((err, req, res, _next) => {
     console.error(err);
+    incidents.record({ account: req.zvAccount ? req.zvAccount.id : '', kind: 'giris', source: `${req.method} ${req.path}`, message: err && err.message ? err.message : String(err), detail: err && err.stack ? String(err.stack).split('\n').slice(0, 4).join('\n') : '' });
     if (res.headersSent) return;
     res.status(500).json({ error: { code: 'INTERNAL', message: 'Beklenmeyen bir sunucu hatası oluştu.' } });
   });
@@ -284,12 +328,13 @@ export function createGateway({
   // Saatte bir: süresi dolan oturumlar silinir, açık hesapların günlük yedeği alınır
   const timer = setInterval(() => {
     try { accounts.purgeExpired(); } catch { /* sonraki turda */ }
+    try { incidents.prune(); } catch { /* sonraki turda */ }
     for (const [id, t] of tenants) { try { t.backups.ensureDaily(); } catch (err) { log(`  Yedek alınamadı (${id}): ${err.message}`); } }
   }, 60 * 6e4);
   timer.unref();
 
   return {
-    app, accounts, mailReady, codeMode, codeCount: codes ? codes.length : 0,
+    app, accounts, incidents, mailReady, codeMode, codeCount: codes ? codes.length : 0,
     close() { clearInterval(timer); for (const t of tenants.values()) { try { t.close(); } catch { /* kapanıyor */ } } tenants.clear(); accounts.close(); }
   };
 }

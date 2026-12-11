@@ -25,7 +25,7 @@ test('yerel yedek çevrimiçi hesaba yüklenince markalar, içerikler ve dosyala
     assert.ok(Buffer.isBuffer(zip) && zip.length > 100);
 
     // Çevrimiçi: kodla gir, yedeği yükle
-    const login = await fetch(base + '/hesap/giris', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'code=Tasima-Kodu-12345' });
+    const login = await fetch(base + '/hesap/giris', { method: 'POST', redirect: 'manual', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'code=Tasima-Kodu-12345&terms=1&abroad=1' });
     const cookie = `${COOKIE}=${/zv_oturum=([^;]*)/.exec(login.headers.get('set-cookie'))[1]}`;
     const res = await fetch(base + '/api/backups/restore-upload', { method: 'POST', headers: { Cookie: cookie, 'Content-Type': 'application/zip' }, body: zip });
     assert.equal(res.status, 200, await res.clone().text());

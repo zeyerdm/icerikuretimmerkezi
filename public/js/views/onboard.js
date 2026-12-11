@@ -80,7 +80,7 @@ export async function renderOnboard(view, brand = null) {
   // 1) Ad
   if (!brand) {
     bot('Merhaba! Markanı birlikte kuralım. <b>Markanın adı ne?</b>');
-    input.innerHTML = `<form class="ob-row" id="ob-name"><input class="input grow" name="name" maxlength="80" required placeholder="Ör. Kahve Durağı" aria-label="Marka adı"><button class="btn btn-primary" type="submit">Devam</button></form>`;
+    input.innerHTML = `<form class="ob-row" id="ob-name"><input class="input grow" name="name" maxlength="80" required placeholder="Ör. Ders Arası Kahve" aria-label="Marka adı"><button class="btn btn-primary" type="submit">Devam</button></form>`;
     input.querySelector('input').focus();
     input.querySelector('#ob-name').addEventListener('submit', async e => {
       e.preventDefault();

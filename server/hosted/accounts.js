@@ -30,6 +30,12 @@ const MIGRATIONS = [
     used_at TEXT
   );
   CREATE INDEX idx_resets_account ON resets(account_id);
+  `,
+  // Demo sözleşmesi / KVKK onayı: hangi metin sürümü, ne zaman; yurt dışına aktarım rızasının zamanı
+  `
+  ALTER TABLE accounts ADD COLUMN terms_version TEXT;
+  ALTER TABLE accounts ADD COLUMN terms_accepted_at TEXT;
+  ALTER TABLE accounts ADD COLUMN abroad_consent_at TEXT;
   `
 ];
 
@@ -87,7 +93,7 @@ export function createAccountStore(file, { clock = () => Date.now() } = {}) {
     try { db.exec(MIGRATIONS[v]); db.exec(`PRAGMA user_version = ${v + 1}`); db.exec('COMMIT'); } catch (err) { db.exec('ROLLBACK'); throw err; }
   }
   const now = () => iso(clock());
-  const pub = row => row && { id: row.id, email: row.email, createdAt: row.created_at, lastLoginAt: row.last_login_at };
+  const pub = row => row && { id: row.id, email: row.email, createdAt: row.created_at, lastLoginAt: row.last_login_at, termsVersion: row.terms_version || null, termsAcceptedAt: row.terms_accepted_at || null };
 
   function newSession(accountId) {
     const t = token();
@@ -139,6 +145,12 @@ export function createAccountStore(file, { clock = () => Date.now() } = {}) {
       if (!row) return null;
       if (row.disabled || Date.parse(row.expires_at) <= clock()) { db.prepare('DELETE FROM sessions WHERE id = ?').run(sha(String(t))); return null; }
       return pub(row);
+    },
+
+    // Sözleşme ve aydınlatma metni onayı (yurt dışına aktarım rızası ayrı alanda)
+    acceptTerms(accountId, version) {
+      const t = now();
+      db.prepare('UPDATE accounts SET terms_version = ?, terms_accepted_at = ?, abroad_consent_at = ? WHERE id = ?').run(String(version), t, t, accountId);
     },
 
     logout(t) { if (t) db.prepare('DELETE FROM sessions WHERE id = ?').run(sha(String(t))); },

@@ -9,7 +9,7 @@ import { identityHead, bindIdentityActions } from './identity.js';
 
 const LONG_FIELDS = new Set(['description', 'audience', 'character', 'tone', 'goals', 'competitors']);
 const PLACEHOLDERS = {
-  name: 'Ör. Kahve Durağı',
+  name: 'Ör. Ders Arası Kahve',
   sector: 'Ör. Kafe / kahve zinciri',
   description: 'Marka ne yapar, neyi farklı yapar?',
   audience: 'Kimlere sesleniyoruz? Yaş, ilgi alanı, ihtiyaçlar…',

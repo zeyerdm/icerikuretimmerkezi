@@ -70,7 +70,7 @@ import { createPatternService } from './services/patterns.js';
 import { createCompetitorService } from './services/competitors.js';
 import { createReviewService } from './services/review.js';
 import { checkForUpdate, readVersion, readConfig, previousVersion, UpdateError, RESTART_CODES } from '../scripts/updater.js';
-import { DEMO_BRAND, DEMO_ASSETS, DEMO_IDEAS, DEMO_CONTENTS, DEMO_TASKS, DEMO_NOTES, demoAssetBuffer } from './demo/index.js';
+import { DEMO_BRAND, DEMO_ASSETS, DEMO_IDEAS, DEMO_CONTENTS, DEMO_TASKS, DEMO_NOTES, DEMO_POSTS, DEMO_GUIDE, DEMO_WORKLIST, demoAssetBuffer } from './demo/index.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -119,7 +119,7 @@ function securityHeaders(req, res, next) {
 
 const TOKEN_SETTING = 'update.githubToken';
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'data'), root = ROOT, aiProvider, aiProviders, fetchImpl, updateFetch, driveFetch, stockFetch, aiRetryDelays, videoPollMs, onboardReadMs, siteFetch, siteAllowPrivate = false, remoteSpawn, remoteBins, remoteAccess = process.env.REMOTE_ACCESS === '1', queueAutostart = true, restart = code => process.exit(code), hosted = false } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'data'), root = ROOT, aiProvider, aiProviders, fetchImpl, updateFetch, driveFetch, stockFetch, aiRetryDelays, videoPollMs, onboardReadMs, siteFetch, siteAllowPrivate = false, remoteSpawn, remoteBins, remoteAccess = process.env.REMOTE_ACCESS === '1', queueAutostart = true, restart = code => process.exit(code), hosted = false, onError = null } = {}) {
   // hosted: çok hesaplı sunucuda bir hesabın uygulaması (server/hosted). Sunucuyu ilgilendiren
   // işlemler (güncelleme, yeniden başlatma, telefon tüneli, sunucu klasörüne yedek kopyası) kapalıdır.
   if (hosted) remoteAccess = false;
@@ -127,7 +127,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const db = openDb(path.join(dataDir, 'app.db'));
   const ownerId = ensureOwner(db);
   const settings = createSettingsStore(db, createCipher(dataDir));
-  const ai = createAiService(settings, { db, provider: aiProvider, fetchImpl, providers: aiProviders, retryDelays: aiRetryDelays });
+  const ai = createAiService(settings, { db, provider: aiProvider, fetchImpl, providers: aiProviders, retryDelays: aiRetryDelays, allowEnvKeys: !hosted });
   const brands = createBrandService(db, ownerId);
   const assets = createAssetService(db, path.join(dataDir, 'uploads'));
   const ideas = createIdeaService(db, { ai, brands });
@@ -160,7 +160,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const igImport = createIgImportService({ db, brands, workspace });
   const captionSets = createCaptionSetService({ db, brands });
   const errorLog = createErrorLogService({ db, settings, ai });
-  const errorSinkFn = (err, source) => errorLog.server(err, source);
+  // onError: çevrimiçi sürümde işletmecinin merkezi hata kaydına da iletilir (server/hosted/incidents.js)
+  const tellOperator = e => { if (onError) try { onError(e); } catch { /* merkezi kayıt yazılamazsa uygulama durmaz */ } };
+  const errorSinkFn = (err, source) => {
+    errorLog.server(err, source);
+    tellOperator({ kind: 'sunucu', source, message: err && err.message ? err.message : String(err), detail: err && err.stack ? String(err.stack).split('\n').slice(0, 4).join('\n') : '' });
+  };
   if (!hosted) setErrorSink(errorSinkFn);
   const planWizard = createPlanWizardService({ db, brands, workspace });
   const videoGen = createVideoGenService({ db, ai, brands, reels, uploadDir: path.join(dataDir, 'uploads'), pollMs: videoPollMs });
@@ -646,7 +651,18 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     });
     // Dosyalar veritabanı işleminden sonra yazılır; biri yazılamazsa marka yine kullanılabilir
     DEMO_ASSETS.forEach(a => assets.create(brand.id, { buffer: demoAssetBuffer(a.file), category: a.category, label: a.label }));
-    brands.logActivity(brand.id, 'demo.created', 'Örnek marka hazırlandı: kimlik, logo, maskot, fikirler, takvim, görevler ve notlar');
+    // Logo/maskot yüklendikten sonra: stüdyo postları, haftalık kılavuz ve iş listesi (her biri ayrı; biri olmazsa marka yine kullanılır)
+    try {
+      const made = DEMO_POSTS.map(p => posts.createFromBrief(brand.id, p));
+      const monday = new Date(); monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+      const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6);
+      const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const g = brandGuides.create(brand.id, { title: DEMO_GUIDE.title, weekStart: ymd(monday), weekEnd: ymd(sunday), weekLabel: `${monday.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} – ${sunday.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}`,
+        agenda: DEMO_GUIDE.agenda, todos: DEMO_GUIDE.todos, notes: DEMO_GUIDE.notes, doneSummary: DEMO_GUIDE.doneSummary });
+      brandGuides.update(brand.id, g.id, { posts: made.map((p, i) => Object.assign({ postId: p.id, title: p.title }, DEMO_GUIDE.postReviews[i] || {})) });
+      workLists.create(brand.id, DEMO_WORKLIST);
+    } catch (err) { console.error('[demo] örnek içerik eklenemedi:', err.message); }
+    brands.logActivity(brand.id, 'demo.created', 'Örnek marka hazırlandı: kimlik, logo, maskot, postlar, haftalık kılavuz, iş listesi, fikirler, takvim, görevler ve notlar');
     settings.set('ui.activeBrandId', brand.id);
     res.status(201).json({ brand, created: true });
   });
@@ -813,7 +829,11 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   }));
   // 8.19 Hata günlüğü (Ayarlar)
   api.get('/errors', (req, res) => res.json({ errors: errorLog.list(req.query.limit), system: (({ version, sha }) => ({ version, sha, node: process.version, platform: process.platform }))(systemInfo()) }));
-  api.post('/errors/client', (req, res) => res.status(201).json(errorLog.client(req.body || {})));
+  api.post('/errors/client', (req, res) => {
+    const r = errorLog.client(req.body || {});
+    if (r.ok) { const b = req.body || {}; tellOperator({ kind: 'arayuz', source: String(b.source || ''), message: String(b.message || ''), detail: String(b.detail || '') }); }
+    res.status(201).json(r);
+  });
   api.delete('/errors', (req, res) => { errorLog.clear(); res.status(204).end(); });
   // 8.16 Haftalık plan sihirbazı
   api.post('/brands/:brandId/plan/week/draft', (req, res) => res.json(planWizard.draft(req.brand.id, req.body || {})));

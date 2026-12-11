@@ -32,9 +32,12 @@ const RETRY_DELAYS = [1500, 4000];
 const BUSY_MS = 3 * 60 * 1000; // yoğun diyen model bu süre en sona alınır
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export function createAiService(settings, { db, provider: legacyProvider, fetchImpl, providers: overrides = {}, retryDelays = RETRY_DELAYS } = {}) {
-  const getKey = id => process.env[PROVIDERS[id].env] || settings.get(keySetting(id)) || '';
-  const keySource = id => (process.env[PROVIDERS[id].env] ? 'env' : (settings.get(keySetting(id)) ? 'settings' : null));
+export function createAiService(settings, { db, provider: legacyProvider, fetchImpl, providers: overrides = {}, retryDelays = RETRY_DELAYS, allowEnvKeys = true } = {}) {
+  // Çevrimiçi (çok hesaplı) sürümde sunucunun ortam değişkenindeki anahtar hiçbir hesaba verilmez:
+  // her kullanıcı kendi anahtarını bağlar (allowEnvKeys: false).
+  const envKey = id => (allowEnvKeys ? process.env[PROVIDERS[id].env] || '' : '');
+  const getKey = id => envKey(id) || settings.get(keySetting(id)) || '';
+  const keySource = id => (envKey(id) ? 'env' : (settings.get(keySetting(id)) ? 'settings' : null));
   const unavailable = () => { try { const v = JSON.parse(settings.get(UNAVAILABLE) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 
   const providers = {

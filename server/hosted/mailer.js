@@ -16,6 +16,7 @@ export function createMailer({ apiKey = process.env.RESEND_API_KEY || '', from =
   }
   return {
     configured,
+    send,
     sendReset(to, link) {
       return send({
         to,
