@@ -972,6 +972,14 @@ body.editor-mode .view { max-width: none; padding: 0; margin: 0; }
 .daily-warn:hover { color: #6b3a00; }
 html[data-theme="dark"] .daily-warn { color: #f5b759; }
 body.editor-mode #daily-slot { display: none; }
+/* Çevrimiçi sürüm: kendi AI anahtarını bağla uyarısı */
+#byok-slot { max-width: calc(var(--content-max) + 2 * var(--gutter)); width: 100%; margin: 0 auto; padding: 0 var(--gutter); }
+.byok-banner { display: flex; align-items: center; gap: var(--s-3); margin-top: var(--s-3); padding: 12px 14px; border-radius: 12px; background: #fff4e0; color: #5c3a00; box-shadow: inset 4px 0 0 var(--amber, #d98a00); font-size: var(--t-sm); line-height: 1.5; }
+.byok-banner > div { flex: 1; min-width: 0; }
+.byok-banner .btn { flex: none; }
+:root[data-theme="dark"] .byok-banner { background: #3a2a10; color: #ffe2b0; }
+@media (max-width: 640px) { .byok-banner { flex-direction: column; align-items: flex-start; } }
+body.editor-mode #byok-slot { display: none; }
 /* Hafıza */
 .mem-chip { gap: 6px; cursor: default; }
 .mem-chip button { border: 0; background: none; cursor: pointer; font-size: 15px; line-height: 1; color: var(--ink-3, #8a8fa8); padding: 0 2px; }
@@ -1583,7 +1591,7 @@ body.ai-full-open { overflow: hidden; }
 @media print {
   @page { size: A4; margin: 14mm; }
   body { background: #fff !important; }
-  .sidebar, .topbar, #daily-slot, .toasts, .ai-widget, .no-print { display: none !important; }
+  .sidebar, .topbar, #daily-slot, #byok-slot, .toasts, .ai-widget, .no-print { display: none !important; }
   .app { display: block !important; margin: 0 !important; }
   .view { padding: 0 !important; max-width: none !important; }
   .report { box-shadow: none !important; border: 0 !important; border-top: 6px solid var(--rep) !important; max-width: none; padding: 0; }

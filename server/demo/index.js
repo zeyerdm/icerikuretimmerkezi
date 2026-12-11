@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 
 export const DEMO_BRAND = {
-  name: 'Kahve Durağı',
+  name: 'Ders Arası Kahve',
   sector: 'Kafe / üçüncü dalga kahve',
   description: 'Üniversite kampüslerinin yanında, ders arasında uğranan küçük ve samimi bir kahve dükkânı. Taze çekilmiş kahve, uygun fiyatlı öğrenci menüsü ve sakin ders çalışma köşeleri.',
   audience: '18-25 yaş üniversite öğrencileri; sınav haftalarında uzun saatler çalışan, bütçesini düşünen, Instagram ve Reels kullanan, arkadaşlarıyla mekân keşfetmeyi seven gençler.',
@@ -59,6 +59,50 @@ export const DEMO_NOTES = [
   { title: 'Marka sesi', body: 'Sen diliyle, kısa ve samimi. Sınav/vize/final göndermeleri tutuyor. Emoji az ve yerinde. Asla kurumsal değil.', category: 'Marka', pinned: true },
   { title: 'En çok etkileşim', body: 'Anketli story\'ler ve 15 saniyelik pratik Reels videoları en çok kaydedilen içerikler.', category: 'Analiz', pinned: false }
 ];
+
+// Post stüdyosu tasarımları (AI kullanmadan, markanın renk/logo/maskotuyla bilgilerden hazırlanır)
+export const DEMO_POSTS = [
+  { kind: 'post', brief: { title: 'Vize haftası öğrenci menüsü %20 indirim', subtitle: 'Öğrenci kartını göster, kahven bizden ucuz', cta: 'Bu hafta geçerli' } },
+  { kind: 'post', brief: { title: 'Sen hangi kahvesin?', subtitle: 'Sabah 8 dersi: filtre · Gece çalışan: double espresso', cta: 'Hikâyede oy ver' } },
+  { kind: 'post', brief: { title: 'Final haftası hayatta kalma kiti', body: '1. 25 dk çalış, 5 dk mola\n2. Su iç\n3. Kahveni ders arasında al', cta: 'Kaydet, lazım olacak' } }
+];
+
+// Haftalık kılavuz: toplantı gündemi, yapılacaklar, notlar ve postlara alınan kararlar
+export const DEMO_GUIDE = {
+  title: 'Vize haftası planı',
+  agenda: [
+    { text: 'Vize kampanyası görselleri onayı', note: 'Post ve story ölçüleri hazır; indirim oranı %20 olarak kaldı.', done: true },
+    { text: 'Dükkân açılış videosu çekim planı', note: 'Sabah 07:00, dikey; barista yüz göstermek istemezse eller yakın plan.' },
+    { text: 'Dünya Kahve Günü fikri', note: 'Bedava kurabiye mi, iki kahveye bir hediye mi? Maliyeti konuşulacak.' }
+  ],
+  todos: [
+    { text: 'Kampanya postunu Salı 12:00 yayınla', owner: 'İçerik', done: false },
+    { text: 'Anket story sonuçlarını not al', owner: 'Pazarlama', done: false },
+    { text: 'Menü fiyat listesini güncelle', owner: 'Dükkân', done: true }
+  ],
+  notes: 'Geçen haftanın en iyi içeriği süt köpürtme Reels videosu oldu (kaydedilme yüksek). Bu hafta aynı formatta ikinci bir ipucu videosu denenecek.',
+  doneSummary: 'Menü fiyatları güncellendi, kampanya görselleri onaylandı.',
+  // DEMO_POSTS ile aynı sırada: karar ve toplantı yorumları
+  postReviews: [
+    { decision: 'onay', feedback: [{ text: 'Renkler çok iyi, indirim yazısı net okunuyor.', who: 'Toplantı' }] },
+    { decision: 'duzelt', feedback: [{ text: 'Seçenekler uzun; story için 4 kısa seçeneğe indirelim.', who: 'Toplantı' }] },
+    { decision: '', feedback: [{ text: 'Final haftasından önce paylaşılsın.', who: 'Toplantı' }] }
+  ]
+};
+
+// İş listesi: önceliklere ayrılmış, sorumlu rolleri belli maddeler
+export const DEMO_WORKLIST = {
+  title: 'Dönem başı hazırlık listesi',
+  notes: 'Toplantıda konuşulan işler; her madde bir rol ya da kişiye atanmış.',
+  items: [
+    { grp: 'kritik', problem: 'Instagram profilinde menü ve adres bilgisi eksik', action: 'Profil açıklamasına adres, çalışma saatleri ve menü bağlantısını ekle', roles: ['pazarlama'], status: 'devam' },
+    { grp: 'kritik', problem: 'Vize haftası yaklaşıyor', action: 'Öğrenci menüsü kampanya postunu ve story serisini hazırla', roles: ['icerik'], status: 'tamamlandi' },
+    { grp: 'onemli', problem: 'Google Haritalar kaydında fotoğraf yok', action: 'Dükkân içi 5 fotoğraf yükle, yorumlara yanıt ver', roles: ['pazarlama'], status: 'yapilacak' },
+    { grp: 'onemli', problem: '', action: 'Haftada 2 Reels: barista ipucu ve dükkândan bir gün', roles: ['icerik'], status: 'yapilacak' },
+    { grp: 'kucuk', problem: 'Menü panosundaki fiyatlar eski', action: 'Panoyu yeni fiyatlarla yazdır', roles: [], person: 'Dükkân', status: 'tamamlandi' },
+    { grp: 'surekli', problem: '', action: 'Her cuma anket story at, sonuçları nota yaz', roles: ['pazarlama', 'icerik'], status: 'yapilacak' }
+  ]
+};
 
 export function demoAssetBuffer(file) {
   return fs.readFileSync(path.join(DIR, file));

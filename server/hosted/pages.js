@@ -1,10 +1,11 @@
 // Hesap sayfaları: giriş, kayıt, şifremi unuttum, şifre yenileme, şifre değiştirme.
 // Sunucuda üretilir, betik içermez (CSP: script-src 'self'); stil /hesap/stil.css'ten gelir.
 import { MIN_PASSWORD } from './accounts.js';
+import { agreementHtml, kvkkHtml, privacyHtml } from './legal.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-function layout({ title, lead, body, error, notice }) {
+function layout({ title, lead, body, error, notice, wide = false }) {
   return `<!doctype html>
 <html lang="tr">
 <head>
@@ -16,16 +17,16 @@ function layout({ title, lead, body, error, notice }) {
 <link rel="stylesheet" href="/hesap/stil.css">
 </head>
 <body>
-<main class="zv-auth">
+<main class="zv-auth${wide ? ' zv-wide' : ''}">
   <a class="zv-brand" href="/hesap/giris"><img src="/hesap/logo.svg" alt="Zanvas" width="112" height="40"></a>
-  <section class="zv-card">
+  <section class="zv-card${wide ? ' zv-doc' : ''}">
     <h1>${esc(title)}</h1>
     ${lead ? `<p class="zv-lead">${lead}</p>` : ''}
     ${error ? `<p class="zv-msg zv-err" role="alert">${esc(error)}</p>` : ''}
     ${notice ? `<p class="zv-msg zv-ok" role="status">${esc(notice)}</p>` : ''}
     ${body}
   </section>
-  <p class="zv-foot">Bir kez kur, yüzlerce kez üret.</p>
+  <p class="zv-foot">Deneme sürümü · <a href="/hesap/sozlesme">Sözleşme</a> · <a href="/hesap/kvkk">KVKK</a> · <a href="/hesap/gizlilik">Gizlilik</a></p>
 </main>
 </body>
 </html>`;
@@ -34,12 +35,25 @@ function layout({ title, lead, body, error, notice }) {
 const emailField = (v = '', autofocus = true) => `<label>E-posta<input type="email" name="email" required maxlength="254" autocomplete="email" value="${esc(v)}"${autofocus ? ' autofocus' : ''}></label>`;
 const passField = (name, label, auto, hint = '') => `<label>${label}<input type="password" name="${name}" required minlength="${name === 'password' && auto === 'current-password' ? 1 : MIN_PASSWORD}" maxlength="200" autocomplete="${auto}">${hint ? `<small>${hint}</small>` : ''}</label>`;
 
+// Giriş öncesi ilk uyarı: ortak AI anahtarı yok, herkes kendi anahtarını bağlar; deneme sürümü uyarısı
+const byokNote = `<div class="zv-note"><b>Deneme sürümü.</b> Zanvas'ta ortak bir yapay zekâ anahtarı yok: giriş yaptıktan sonra kendi API anahtarını (ör. Google Gemini) bağlarsın, üretimler senin hesabından ücretlendirilir. Veriler silinebilir, garanti yoktur.</div>`;
+
+// Zorunlu onaylar: sözleşme (gizli tutma dahil) + aydınlatma metni ve yurt dışına aktarım için ayrı açık rıza
+export const consentFields = () => `<fieldset class="zv-consent">
+    <legend>Devam etmeden önce</legend>
+    <label class="zv-check"><input type="checkbox" name="terms" value="1" required><span><a href="/hesap/sozlesme" target="_blank" rel="noopener">Demo Kullanım ve Gizlilik Sözleşmesi</a>'ni okudum; sistemi kopyalamayacağımı, paylaşmayacağımı ve deneme sürümünde verilerin silinebileceğini kabul ediyorum.</span></label>
+    <label class="zv-check"><input type="checkbox" name="abroad" value="1" required><span><a href="/hesap/kvkk" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a>'ni okudum; yapay zekâ özellikleri için verilerimin yurt dışındaki sağlayıcılara aktarılmasına açık rıza veriyorum.</span></label>
+  </fieldset>`;
+export const consentGiven = b => Boolean(b && b.terms && b.abroad);
+export const CONSENT_ERROR = 'Devam etmek için sözleşmeyi ve aydınlatma metnini onaylaman gerekiyor.';
+
 export const loginPage = ({ email, error, notice, next } = {}) => layout({
   title: 'Giriş yap',
   error, notice,
-  body: `<form method="post" action="/hesap/giris" class="zv-form">
+  body: `${byokNote}<form method="post" action="/hesap/giris" class="zv-form">
     ${emailField(email)}
     ${passField('password', 'Şifre', 'current-password')}
+    ${consentFields()}
     <input type="hidden" name="next" value="${esc(next || '')}">
     <button type="submit">Giriş yap</button>
   </form>
@@ -51,8 +65,9 @@ export const codeLoginPage = ({ error, notice, next } = {}) => layout({
   title: 'Giriş yap',
   lead: 'Sana verilen giriş kodunu yaz.',
   error, notice,
-  body: `<form method="post" action="/hesap/giris" class="zv-form">
+  body: `${byokNote}<form method="post" action="/hesap/giris" class="zv-form">
     <label>Giriş kodu<input type="password" name="code" required maxlength="200" autocomplete="current-password" autofocus></label>
+    ${consentFields()}
     <input type="hidden" name="next" value="${esc(next || '')}">
     <button type="submit">Giriş yap</button>
   </form>
@@ -61,12 +76,12 @@ export const codeLoginPage = ({ error, notice, next } = {}) => layout({
 
 export const registerPage =({ email, error } = {}) => layout({
   title: 'Hesap oluştur',
-  lead: 'Beta ücretsiz. Yapay zekâ özelliklerini kendi API anahtarınla kullanırsın; anahtarı giriş yaptıktan sonra Ayarlar\'dan eklersin.',
   error,
-  body: `<form method="post" action="/hesap/kayit" class="zv-form">
+  body: `${byokNote}<form method="post" action="/hesap/kayit" class="zv-form">
     ${emailField(email)}
     ${passField('password', 'Şifre', 'new-password', `En az ${MIN_PASSWORD} karakter`)}
     ${passField('password2', 'Şifre (tekrar)', 'new-password')}
+    ${consentFields()}
     <button type="submit">Hesabı oluştur</button>
   </form>
   <p class="zv-links">Hesabın var mı? <a href="/hesap/giris">Giriş yap</a></p>`
@@ -108,6 +123,37 @@ export const changePage = ({ email, error, notice } = {}) => layout({
   <p class="zv-links"><a href="/">Uygulamaya dön</a></p>`
 });
 
+// İşletmecinin hata sayfası: bütün hesaplardaki son hatalar (en yenisi üstte)
+export const incidentsPage = ({ entries = [], total = 0, mail = false } = {}) => layout({
+  title: 'Hata kaydı',
+  wide: true,
+  lead: `Bütün hesaplardaki son ${entries.length} hata. Sunucu yeniden başladığından beri ${total} yeni kayıt. ${mail ? 'Yeni hatalarda e-posta uyarısı gidiyor (en fazla yarım saatte bir).' : 'E-posta uyarısı kapalı: RESEND_API_KEY ve MAIL_FROM ayarlanınca açılır.'}`,
+  body: entries.length ? `<div class="zv-table-wrap"><table class="zv-table">
+    <thead><tr><th>Zaman</th><th>Hesap</th><th>Tür</th><th>Yer ve hata</th></tr></thead>
+    <tbody>${entries.map(e => `<tr><td class="zv-nowrap">${esc(e.at.replace('T', ' ').slice(0, 19))}</td><td><code>${esc(e.account)}</code></td><td>${esc(e.kind)}</td>
+      <td><b>${esc(e.message)}</b>${e.source ? `<br><small>${esc(e.source)}</small>` : ''}${e.detail ? `<details><summary>Ayrıntı</summary><pre>${esc(e.detail)}</pre></details>` : ''}</td></tr>`).join('')}</tbody>
+  </table></div>` : '<p class="zv-msg zv-ok">Kayıtlı hata yok.</p>'
+});
+
+// Hukuki metinler: giriş yapmadan okunur
+const docLinks = `<p class="zv-links"><a href="/hesap/sozlesme">Sözleşme</a> · <a href="/hesap/kvkk">KVKK Aydınlatma Metni</a> · <a href="/hesap/gizlilik">Gizlilik ve Çerezler</a> · <a href="/hesap/giris">Girişe dön</a></p>`;
+export const agreementPage = () => layout({ title: 'Demo Kullanım ve Gizlilik Sözleşmesi', wide: true, body: agreementHtml() + docLinks });
+export const kvkkPage = () => layout({ title: 'KVKK Aydınlatma Metni', wide: true, body: kvkkHtml() + docLinks });
+export const privacyPage = () => layout({ title: 'Gizlilik ve Çerez Politikası', wide: true, body: privacyHtml() + docLinks });
+
+// Metin güncellendiyse ya da onaydan önce açılmış bir oturumsa: uygulamaya geçmeden yeniden onay
+export const consentPage = ({ error, next } = {}) => layout({
+  title: 'Sözleşme güncellendi',
+  lead: 'Devam etmek için güncel metinleri okuyup onaylaman gerekiyor.',
+  error,
+  body: `${byokNote}<form method="post" action="/hesap/onay" class="zv-form">
+    ${consentFields()}
+    <input type="hidden" name="next" value="${esc(next || '')}">
+    <button type="submit">Onayla ve devam et</button>
+  </form>
+  <form method="post" action="/hesap/cikis" class="zv-links"><button type="submit" class="zv-linkbtn">Onaylamadan çık</button></form>`
+});
+
 export const STYLE = `
 :root { --navy:#0F1733; --primary:#5B55E6; --teal:#2DD4BF; --muted:#5d6380; --line:#e3e5f0; --bg:#f5f6fb; }
 * { box-sizing: border-box; }
@@ -130,5 +176,29 @@ button:hover { background: var(--primary); }
 .zv-msg { padding: 10px 12px; border-radius: 12px; font-size: 14px; margin: 10px 0 0; }
 .zv-err { background: #fdecef; color: #9b1c3a; }
 .zv-ok { background: #e6faf6; color: #0d6b5c; }
-.zv-foot { color: var(--muted); font-size: 13px; margin: 0; }
+.zv-foot { color: var(--muted); font-size: 13px; margin: 0; text-align: center; }
+.zv-foot a { color: var(--muted); }
+.zv-note { margin: 6px 0 4px; padding: 11px 13px; border-radius: 12px; background: #fff6e5; color: #5c3a00; font-size: 13px; line-height: 1.5; }
+.zv-consent { border: 0; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.zv-consent legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 8px; }
+label.zv-check { flex-direction: row; align-items: flex-start; gap: 10px; font-weight: 400; font-size: 13px; line-height: 1.45; color: var(--navy); }
+label.zv-check input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; padding: 0; accent-color: var(--primary); }
+label.zv-check a, .zv-doc a { color: var(--primary); font-weight: 600; }
+.zv-linkbtn { background: none; color: var(--muted); padding: 4px; margin: 0; font-weight: 600; text-decoration: underline; }
+.zv-linkbtn:hover { background: none; color: var(--primary); }
+.zv-auth.zv-wide { max-width: 780px; }
+.zv-table-wrap { overflow-x: auto; margin-top: 12px; }
+.zv-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.zv-table th, .zv-table td { text-align: left; vertical-align: top; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.zv-table pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: #f6f7fb; padding: 8px; border-radius: 8px; }
+.zv-nowrap { white-space: nowrap; }
+.zv-doc { padding: 32px 28px; }
+.zv-doc h2 { font-size: 17px; margin: 24px 0 6px; }
+.zv-doc p, .zv-doc li { font-size: 14.5px; color: #2a3050; }
+.zv-doc ul { padding-left: 20px; margin: 6px 0; }
+.zv-doc li { margin: 4px 0; }
+.zv-doc code { background: #f0f1f8; padding: 1px 6px; border-radius: 6px; font-size: 13px; }
+.zv-doc .zv-doc-meta { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+.zv-doc .zv-callout { padding: 12px 14px; border-radius: 12px; background: #fff6e5; color: #5c3a00; }
+@media (max-width: 520px) { .zv-doc { padding: 22px 16px; } h1 { font-size: 22px; } }
 `;

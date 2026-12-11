@@ -9,6 +9,10 @@
 //   PUBLIC_URL      uygulamanın dışarıdan adresi, ör. https://app.zanvas.com (şifre sıfırlama bağlantısı için)
 //   RESEND_API_KEY  şifre sıfırlama e-postaları için Resend anahtarı
 //   MAIL_FROM       gönderen, ör. "Zanvas <hesap@zanvas.com>" (alan adı Resend'de doğrulanmış olmalı)
+//   OPERATOR_NAME   sözleşme ve KVKK metninde hizmeti sunan kişinin adı (varsayılan legal.js'te)
+//   OPERATOR_EMAIL  aynı metinlerdeki iletişim adresi
+//   ALERT_EMAIL     hata uyarılarının gideceği adres (varsayılan OPERATOR_EMAIL; e-posta ayarlıysa çalışır)
+//   ADMIN_ACCOUNTS  /hesap/hatalar sayfasını görebilen hesaplar: kod etiketi ya da e-posta, ör. "zeynep"
 //   TRUST_PROXY=1   sunucu bir ters vekilin (Railway, Render, Nginx) arkasındaysa
 //   COOKIE_SECURE=0 yalnız https olmadan yerel denemede
 const [major, minor] = process.versions.node.split('.').map(Number);

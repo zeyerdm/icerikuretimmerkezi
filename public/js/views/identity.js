@@ -386,7 +386,7 @@ function stepForm(id, d) {
   const b = d.brand; const idt = d.identity; const q = k => d.questions.find(x => x.key === k);
   const fact = title => (d.memory.facts.find(f => f.title === title) || {}).content || '';
   if (id === 'temel') return `<div class="form-grid">
-      ${field('su-name', 'Marka adı *', inp('name', b.name, 'maxlength="80" required placeholder="Ör. Kahve Durağı"'))}
+      ${field('su-name', 'Marka adı *', inp('name', b.name, 'maxlength="80" required placeholder="Ör. Ders Arası Kahve"'))}
       ${field('su-sector', 'Ne markası? (sektör)', inp('sector', b.sector, 'maxlength="120" placeholder="Ör. Kafe, diş kliniği, giyim markası, kişisel marka"') + suggest('su-sector', C.sector))}
       <div class="full">${field('su-description', 'Marka ne yapar, neyi farklı yapar?', area('description', b.description, 'maxlength="1500"'))}</div>
       ${field('su-slogan', 'Sloganı var mı?', inp('slogan', b.slogan, 'maxlength="160" placeholder="Ör. Her yudum bir mola"'))}

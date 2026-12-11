@@ -67,8 +67,27 @@ export async function showVersion() {
       const who = s.account && s.account.email;
       if (who) out.querySelector('button').title = `${who} hesabından çık`;
     }
+    if (s.hosted) { state.hosted = true; renderByok(); }
   } catch { /* sürüm bilgisi alınamazsa gizli kalır */ }
 }
+
+// Çevrimiçi sürümde sistemin ortak bir AI anahtarı yok: her hesap kendi anahtarını bağlar.
+// Anahtar bağlanana kadar her sayfanın üstünde bu uyarı durur.
+function renderByok() {
+  const slot = document.getElementById('byok-slot');
+  if (!slot) return;
+  const need = state.hosted && !(state.settings && state.settings.ai && state.settings.ai.configured);
+  slot.innerHTML = need ? `<div class="byok-banner" role="note">
+      <div><strong>Önce kendi AI anahtarını bağla.</strong> Zanvas'ta ortak bir anahtar yok; metin, görsel ve video üretimi senin bağladığın anahtarla, senin hesabından ücretlendirilerek çalışır. Anahtarın yalnız senin hesabında saklanır, başka kimse kullanamaz.</div>
+      <a class="btn btn-primary btn-sm" href="#/ai/modeller">Anahtarımı bağla</a>
+    </div>` : '';
+}
+// Anahtar sayfasından dönünce uyarı kendiliğinden kalkar
+window.addEventListener('hashchange', async () => {
+  if (!state.hosted || !document.querySelector('#byok-slot .byok-banner')) return;
+  try { state.settings = await api.settings(); } catch { /* sonra yeniden denenir */ }
+  renderByok();
+});
 
 export async function refreshBrands() {
   const [{ brands }, settings] = await Promise.all([api.brands(), api.settings()]);

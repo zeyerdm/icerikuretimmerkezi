@@ -28,7 +28,8 @@ const cookieOf = res => { const m = /zv_oturum=([^;]*)/.exec(res.headers.get('se
 async function req(method, url, { form, json, cookie, headers = {} } = {}) {
   const init = { method, redirect: 'manual', headers: Object.assign({}, headers) };
   if (cookie) init.headers.Cookie = `${COOKIE}=${cookie}`;
-  if (form) { init.body = new URLSearchParams(form).toString(); init.headers['Content-Type'] = 'application/x-www-form-urlencoded'; }
+  // Formlar varsayılan olarak sözleşme ve aydınlatma metni onayıyla gider (onaysız durumu sınamak için terms: '' verilir)
+  if (form) { init.body = new URLSearchParams(Object.assign({ terms: '1', abroad: '1' }, form)).toString(); init.headers['Content-Type'] = 'application/x-www-form-urlencoded'; }
   if (json) { init.body = JSON.stringify(json); init.headers['Content-Type'] = 'application/json'; }
   const res = await fetch(base + url, init);
   const type = res.headers.get('content-type') || '';
@@ -221,7 +222,7 @@ test('kodla giriş: e-posta adımı yok, her kod ayrı hesap, listeden çıkan k
   const kreq = async (method, url, { form, json, cookie } = {}) => {
     const init = { method, redirect: 'manual', headers: {} };
     if (cookie) init.headers.Cookie = `${COOKIE}=${cookie}`;
-    if (form) { init.body = new URLSearchParams(form).toString(); init.headers['Content-Type'] = 'application/x-www-form-urlencoded'; }
+    if (form) { init.body = new URLSearchParams(Object.assign({ terms: '1', abroad: '1' }, form)).toString(); init.headers['Content-Type'] = 'application/x-www-form-urlencoded'; }
     if (json) { init.body = JSON.stringify(json); init.headers['Content-Type'] = 'application/json'; }
     const res = await fetch(kb + url, init);
     const type = res.headers.get('content-type') || '';
