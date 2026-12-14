@@ -787,6 +787,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.post('/brands/:brandId/guides/:id/items/:itemId/shots', shotBody, (req, res) => res.status(201).json({ guide: brandGuides.addItemShot(req.brand.id, req.params.id, req.params.itemId, req.body) }));
   api.delete('/brands/:brandId/guides/:id/items/:itemId/shots/:sid', (req, res) => res.json({ guide: brandGuides.removeItemShot(req.brand.id, req.params.id, req.params.itemId, req.params.sid) }));
   api.get('/brands/:brandId/guides/:id/items/:itemId/shots/:sid', (req, res) => sendShot(res, brandGuides.getItemShotFile(req.brand.id, req.params.id, req.params.itemId, req.params.sid)));
+  api.post('/brands/:brandId/guides/:id/linkedin', (req, res) => res.status(201).json({ guide: brandGuides.addLinkedinPost(req.brand.id, req.params.id, req.body || {}) }));
+  api.delete('/brands/:brandId/guides/:id/linkedin/:lid', (req, res) => res.json({ guide: brandGuides.removeLinkedinPost(req.brand.id, req.params.id, req.params.lid) }));
 
   // --- Haftalık Marka Kılavuzu & Toplantı Çalışma Alanı ---
   api.get('/brands/:brandId/guides', (req, res) => res.json({ guides: brandGuides.list(req.brand.id) }));

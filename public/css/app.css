@@ -3036,6 +3036,7 @@ html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
 .ekg-lb-x { position: fixed; top: 14px; right: 18px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff; font-size: 16px; cursor: pointer; }
 @media print { .ekg-open img { width: 220px; height: auto; max-height: 160px; } }
 
+<<<<<<< HEAD
 /* Bülten dökümü */
 .bd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); padding: var(--s-3) var(--s-4); margin-bottom: var(--s-4); }
 .bd-nav { display: flex; align-items: center; gap: var(--s-2); }
@@ -3085,3 +3086,14 @@ html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
 .fp-opt { width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink, #1b1f3b); padding: 8px 10px; border-radius: 8px; font-size: 15px; line-height: 1.25; cursor: pointer; }
 .fp-opt:hover { background: #f2f4fa; }
 .fp-opt.is-sel { background: var(--brand, #5b55e6); color: #fff; }
+=======
+/* LinkedIn paylaşımları → Kılavuz */
+.li-row { display: flex; align-items: stretch; gap: 8px; }
+.li-row .li-item { flex: 1; min-width: 0; }
+.li-guide-btn { align-self: center; flex: none; white-space: nowrap; }
+.bb-li-list { display: grid; gap: 12px; }
+.bb-li-card { border: 1px solid #ecebe6; border-radius: 12px; padding: 14px 16px; background: #faf9f6; display: grid; gap: 8px; }
+.bb-li-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.bb-li-head b { display: block; font-size: 15px; }
+.bb-li-text { margin: 0; font-size: 14px; line-height: 1.55; color: #1b1f3b; }
+>>>>>>> origin/antigravity/kilavuz-linkedin-ss
