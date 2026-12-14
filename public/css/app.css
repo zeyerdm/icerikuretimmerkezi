@@ -3086,7 +3086,7 @@ html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
 .fp-opt { width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink, #1b1f3b); padding: 8px 10px; border-radius: 8px; font-size: 15px; line-height: 1.25; cursor: pointer; }
 .fp-opt:hover { background: #f2f4fa; }
 .fp-opt.is-sel { background: var(--brand, #5b55e6); color: #fff; }
-=======
+
 /* LinkedIn paylaşımları → Kılavuz */
 .li-row { display: flex; align-items: stretch; gap: 8px; }
 .li-row .li-item { flex: 1; min-width: 0; }
@@ -3096,4 +3096,3 @@ html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
 .bb-li-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .bb-li-head b { display: block; font-size: 15px; }
 .bb-li-text { margin: 0; font-size: 14px; line-height: 1.55; color: #1b1f3b; }
->>>>>>> origin/antigravity/kilavuz-linkedin-ss
