@@ -1013,6 +1013,10 @@ const MIGRATIONS = [
   // İş listesi maddelerine ekran görüntüleri (JSON: [{id, file, mime, size, createdAt}])
   `
   ALTER TABLE work_items ADD COLUMN shots TEXT NOT NULL DEFAULT '[]';
+  `,
+  // Haftalık marka kılavuzuna eklenen LinkedIn paylaşımları
+  `
+  ALTER TABLE brand_guides ADD COLUMN linkedin_posts TEXT NOT NULL DEFAULT '[]';
   `
 ];
 

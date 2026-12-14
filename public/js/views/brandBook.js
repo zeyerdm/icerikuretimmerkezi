@@ -38,6 +38,7 @@ const SECTION_META = [
   { key: 'notes', label: 'Toplantı notları', desc: 'Toplantı notları tut veya marka notlarından aktar' },
   { key: 'videos', label: 'Editlenen videolar', desc: 'Videoları yükle, toplantıda izlet; her videoya not ve karar ekle' },
   { key: 'posts', label: 'Haftanın postları', desc: 'Post stüdyosundan seç ya da görsel yükle; her posta not ve karar ekle' },
+  { key: 'linkedin', label: 'LinkedIn paylaşımları', desc: 'LinkedIn bölümünden kılavuza eklediğin paylaşımlar' },
   { key: 'worklists', label: 'İş listeleri durumu', desc: 'SEO, kurulum gibi kalıcı listelerin ilerlemesi ve açık kritik maddeler' },
   { key: 'identity', brandLevel: true, label: 'Marka kimliği ve ses', desc: 'Logo, renk paleti, yazı tipleri, ses ve dil' },
   { key: 'social', brandLevel: true, label: 'Sosyal medya planı ve örnekler', desc: 'Kanallar, içerik başlıkları ve tasarım örnekleri' },
@@ -45,7 +46,7 @@ const SECTION_META = [
 ];
 
 const DEFAULT_SECTIONS = {
-  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true, posts: true, worklists: true,
+  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true, posts: true, linkedin: true, worklists: true,
   identity: false, social: false, reels: false
 };
 
@@ -530,6 +531,23 @@ async function renderBook(view, brand, mode, sub = null) {
     `) : '';
 
     // Klasik marka kimliği bölümleri (hem klasik görünümde hem haftalık kılavuzda seçiliyse görünür)
+    const linkedinList = (g && Array.isArray(g.linkedinPosts)) ? g.linkedinPosts : [];
+    const linkedinHtml = isWeekly && secEnabled('linkedin') ? S('LinkedIn paylaşımları', `
+      ${linkedinList.length ? `<div class="bb-li-list">${linkedinList.map(lp => `
+        <article class="bb-li-card">
+          <div class="bb-li-head">
+            <div>
+              <b>${esc(lp.title)}</b>
+              <span class="xsmall muted">${[lp.statusLabel, lp.scheduledAt ? dateTr(lp.scheduledAt) : ''].filter(Boolean).join(' · ')}</span>
+            </div>
+            ${!presentMode ? `<button type="button" class="btn btn-sm btn-ghost no-print" data-bb-li-del="${esc(lp.id)}" title="Kılavuzdan kaldır">Kaldır</button>` : ''}
+          </div>
+          ${lp.text ? `<p class="bb-pre bb-li-text">${esc(lp.text)}</p>` : ''}
+          ${(lp.hashtags || []).length ? `<p class="bb-tags">${esc(lp.hashtags.join(' '))}</p>` : ''}
+        </article>`).join('')}</div>`
+        : '<p class="muted">Bu haftaya henüz LinkedIn paylaşımı eklenmedi. LinkedIn → Yazılarım bölümünden "Kılavuza ekle" ile ekleyebilirsin.</p>'}
+    `) : '';
+
     const identityHtml = secEnabled('identity') ? `
       ${S('Marka', `<dl>${row('Marka adı', b.name)}${row('Sektör', b.sector)}${row('Slogan', b.slogan)}</dl>
         ${has(b.description) ? `<p class="bb-lead">${esc(b.description)}</p>` : ''}
@@ -588,6 +606,7 @@ async function renderBook(view, brand, mode, sub = null) {
         ${notesHtml}
         ${videosHtml}
         ${postsHtml}
+        ${linkedinHtml}
         ${isWeekly && (identityHtml || socialHtml || reelsHtml) && !presentMode ? `<div class="bb-brandlevel no-print">${icon('alert')}<span>Aşağıdaki marka bilgileri her hafta aynıdır; toplantıda tekrar konuşmayacaksan bu haftadan kaldır. Kapaktaki logo kalır.</span><button type="button" class="btn btn-sm" data-bb-hide-brandlevel>Bu haftadan kaldır</button></div>` : ''}
         ${identityHtml}
         ${socialHtml}
@@ -1016,6 +1035,16 @@ async function renderBook(view, brand, mode, sub = null) {
       if (await saveGuidePatch(g.id, { todos: next }, true)) render();
       return;
     }
+    if (t.closest('[data-bb-li-del]')) {
+      const lid = t.closest('[data-bb-li-del]').dataset.bbLiDel;
+      try {
+        const res = await api.deleteGuideLinkedinPost(brand.id, g.id, lid);
+        guides = guides.map(x => (x.id === g.id ? res.guide : x));
+        toast('LinkedIn paylaşımı kılavuzdan kaldırıldı.', 'ok');
+        render();
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
     if (t.closest('[data-bb-clear-carried]')) {
       const key = t.closest('[data-bb-clear-carried]').dataset.bbClearCarried;
       const n = g[key].filter(x => x.carried).length;
@@ -1114,6 +1143,14 @@ function guideToMarkdown(data, g) {
     L.push('## Editlenen videolar', '');
     g.videos.forEach(v => reviewMd(L, v));
     L.push('');
+  }
+  if (g.sections.linkedin && (g.linkedinPosts || []).length) {
+    L.push('## LinkedIn paylaşımları', '');
+    g.linkedinPosts.forEach(lp => {
+      L.push(`### ${lp.title}`, '');
+      if (lp.text) L.push(lp.text, '');
+      if ((lp.hashtags || []).length) L.push(lp.hashtags.join(' '), '');
+    });
   }
   if (g.sections.posts && (g.posts || []).length) {
     L.push('## Haftanın postları', '');

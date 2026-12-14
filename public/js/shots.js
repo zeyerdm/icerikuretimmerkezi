@@ -51,7 +51,15 @@ function setTarget(key) {
   li.insertAdjacentHTML('beforeend', `<div class="ekg-hint no-print" role="status">Ekran görüntüsünü şimdi <kbd>Ctrl</kbd>+<kbd>V</kbd> ile yapıştır, <button type="button" class="link" data-shot-pick>dosya seç</button> ya da görseli buraya sürükle. <button type="button" class="link" data-shot-cancel>Vazgeç</button></div>`);
 }
 
-const imagesOf = list => [...(list || [])].filter(f => f && TYPES.includes(f.type));
+const isImg = f => f && (TYPES.includes(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name || ''));
+const imagesOf = list => [...(list || [])].filter(isImg);
+const clipboardImages = cd => {
+  if (!cd) return [];
+  const direct = imagesOf(cd.files);
+  if (direct.length) return direct;
+  const fromItems = [...(cd.items || [])].filter(it => it && it.kind === 'file').map(it => it.getAsFile()).filter(isImg);
+  return fromItems;
+};
 
 async function send(key, files) {
   if (!current || !files.length) return;
@@ -68,9 +76,19 @@ async function send(key, files) {
 function pick(key) {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = TYPES.join(',');
+  input.accept = TYPES.join(',') + ',.png,.jpg,.jpeg,.webp';
   input.multiple = true;
-  input.onchange = () => send(key, imagesOf(input.files));
+  input.hidden = true;
+  document.body.appendChild(input);
+  const cleanup = () => { try { input.remove(); } catch { /* yok */ } };
+  input.addEventListener('change', () => {
+    const raw = [...(input.files || [])];
+    const imgs = imagesOf(raw);
+    cleanup();
+    if (raw.length && !imgs.length) return toast('Yalnız PNG, JPG veya WebP görsel eklenebilir.', 'error');
+    send(key, imgs);
+  });
+  input.addEventListener('cancel', cleanup);
   input.click();
 }
 
@@ -112,10 +130,10 @@ function installOnce() {
 
   document.addEventListener('paste', e => {
     if (!current || !target || !keyEl(target)) { target = null; return; } // sayfa değiştiyse eski hedefe yüklenmez
-    const files = imagesOf(e.clipboardData && e.clipboardData.files);
+    const files = clipboardImages(e.clipboardData);
     if (!files.length) return; // metin yapıştırma olduğu gibi çalışır
     e.preventDefault();
-    send(target, files.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], `ekran-${Date.now()}-${i}.png`, { type: f.type }))));
+    send(target, files.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], `ekran-${Date.now()}-${i}.png`, { type: f.type || 'image/png' }))));
   });
 
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) clearTarget(); });
@@ -130,10 +148,12 @@ function installOnce() {
   document.addEventListener('drop', e => {
     const li = e.target.closest && e.target.closest('[data-shot-key]');
     if (!inView(li)) return;
-    const files = imagesOf(e.dataTransfer && e.dataTransfer.files);
+    const raw = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+    const files = imagesOf(raw);
     li.classList.remove('ekg-drop');
-    if (!files.length) return;
+    if (!raw.length) return;
     e.preventDefault();
+    if (!files.length) return toast('Yalnız PNG, JPG veya WebP görsel eklenebilir.', 'error');
     send(li.dataset.shotKey, files);
   });
 }
