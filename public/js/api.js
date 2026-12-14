@@ -170,6 +170,10 @@ export const api = {
   uploadBrandGuideVideo: (id, gid, file, title = '', note = '', kind = 'video') =>
     request('POST', `${b(id)}/guides/${encodeURIComponent(gid)}/videos?title=${encodeURIComponent(title)}&note=${encodeURIComponent(note)}&kind=${kind}`, file, { 'Content-Type': file.type || 'application/octet-stream' }),
   workLists: id => request('GET', `${b(id)}/work-lists`),
+  bulletinWeek: (id, ws) => request('GET', `${b(id)}/bulletins/week/${ws}`),
+  saveBulletinWeek: (id, ws, body) => request('PUT', `${b(id)}/bulletins/week/${ws}`, body),
+  bulletinMonth: (id, m) => request('GET', `${b(id)}/bulletins/month/${m}`),
+  bulletinToPost: (id, body) => request('POST', `${b(id)}/bulletins/to-post`, body),
   workList: (id, lid) => request('GET', `${b(id)}/work-lists/${encodeURIComponent(lid)}`),
   createWorkList: (id, body) => request('POST', `${b(id)}/work-lists`, body),
   updateWorkList: (id, lid, body) => request('PATCH', `${b(id)}/work-lists/${encodeURIComponent(lid)}`, body),

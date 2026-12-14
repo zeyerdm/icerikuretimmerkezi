@@ -1013,6 +1013,22 @@ const MIGRATIONS = [
   // İş listesi maddelerine ekran görüntüleri (JSON: [{id, file, mime, size, createdAt}])
   `
   ALTER TABLE work_items ADD COLUMN shots TEXT NOT NULL DEFAULT '[]';
+  `,
+  // Bülten dökümü: markanın haftalık yaptıkları (sistemden toplanan + elle eklenen maddeler), haftanın pazartesisiyle anahtarlanır.
+  // items: [{id, source: 'sistem'|'elle', ref, cat, title, text, date, value, include, edited}], dismissed: silinen sistem maddelerinin ref'leri
+  `
+  CREATE TABLE bulletin_digests (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    week_start TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    items TEXT NOT NULL DEFAULT '[]',
+    dismissed TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE (brand_id, week_start)
+  );
   `
 ];
 

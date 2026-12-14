@@ -38,6 +38,7 @@ import { renderReport } from './views/report.js';
 import { renderYoutube } from './views/youtube.js';
 import { renderWeeklyGuides } from './views/brandBook.js';
 import { renderWorkLists } from './views/workLists.js';
+import { renderBulletin } from './views/bulletin.js';
 import { mountAssistant } from './assistantWidget.js';
 import { initFx } from './fx.js';
 import { initI18n } from './i18n.js';
@@ -150,6 +151,8 @@ export const BRAND_NAV = [
   { page: 'haftalik', path: '/haftalik', label: 'Haftalık kılavuz', icon: 'tasks', group: 'uretim' },
   // Kalıcı iş listeleri (ör. SEO / GEO yapılacaklar): öncelik grubu, rol + kişi, durum; haftaya aktarılır
   { page: 'isler', path: '/is-listeleri', label: 'İş listeleri', icon: 'check', group: 'uretim' },
+  // Bülten dökümü: haftanın yapılanları sistemden toplanır, düzenlenir, elle eklenir; aylık/haftalık bülten şablonuna aktarılır
+  { page: 'bulten', path: '/bulten', label: 'Bülten dökümü', icon: 'notes', group: 'uretim' },
   { page: 'fikirler', path: '/fikirler', label: 'İçerik fikirleri', icon: 'idea', group: 'uretim' },
   { page: 'post', path: '/post', label: 'Post stüdyosu', icon: 'palette', group: 'uretim' },
   { page: 'prompt', path: '/prompt', label: 'Prompt stüdyosu', icon: 'wand', group: 'uretim' },
@@ -349,6 +352,7 @@ export async function route() {
       else if (r.page === 'takvim') await renderCalendar(view, { brand });
       else if (r.page === 'haftalik') await renderWeeklyGuides(view, brand, r.sub);
       else if (r.page === 'isler') await renderWorkLists(view, brand, r.sub || null);
+      else if (r.page === 'bulten') await renderBulletin(view, brand);
       else if (r.page === 'arsiv') await renderArchive(view, brand);
       else if (r.page === 'analiz') await renderAnalytics(view, { brand });
       // Reels tek akış: senaryo yazımı Prompt stüdyosunda. Eski liste/havuz/kalıp sayfaları Prompt stüdyosuna yönlenir;

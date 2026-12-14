@@ -35,11 +35,11 @@ const IC = {
 };
 
 // Dergi künyesi: solda marka adı, sağda bülten adı + sayı, altında tam genişlik çizgi
-function masthead({ dark = false, right = 'BÜLTEN · SAYI 12', y = 72 } = {}) {
+function masthead({ dark = false, right = 'BÜLTEN · SAYI 12', y = 72, rid } = {}) {
   const ink = dark ? '#ffffff' : NAVY;
   return [
     T('text', '{{BRAND}}', M, y, 560, 26, ink, SANS, { weight: 800, letterSpacing: 6, upper: true, fixed: true, ...(dark ? {} : { colorRole: 'primary' }) }),
-    T('topic', right, M + 420, y + 2, CW - 420, 22, dark ? GOLD : TEAL, SANS, { weight: 700, letterSpacing: 4, align: 'right', upper: true, colorRole: dark ? 'accent' : 'secondary:0', maxH: 30 }),
+    T('topic', right, M + 420, y + 2, CW - 420, 22, dark ? GOLD : TEAL, SANS, { weight: 700, letterSpacing: 4, align: 'right', upper: true, colorRole: dark ? 'accent' : 'secondary:0', maxH: 30, ...(rid ? { id: rid } : {}) }),
     R(M, y + 50, CW, 2, ink, dark ? { opacity: 45 } : { colorRole: 'primary' })
   ];
 }
@@ -64,49 +64,49 @@ function monthly() {
   return {
     id: 'hazir-bulten-aylik', name: 'Bülten · Aylık sayı (dergi düzeni)', kind: 'carousel', data: { format: '4:5', slides: [
       { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12' }),
-        T('title', 'Yılın *son sayısı*: neler değişti?', M, 160, CW, 92, NAVY, SERIF, { weight: 400, highlight: TEAL, highlightRole: 'secondary:0', colorRole: 'primary', fontRole: 'heading', lineHeight: 1.04, maxH: 210 }),
-        T('text', 'ARALIK 2026', M, 392, 400, 22, INK2, SANS, { weight: 600, letterSpacing: 4, fontRole: 'body' }),
+        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-1' }),
+        T('title', 'Yılın *son sayısı*: neler değişti?', M, 160, CW, 92, NAVY, SERIF, { weight: 400, highlight: TEAL, highlightRole: 'secondary:0', colorRole: 'primary', fontRole: 'heading', lineHeight: 1.04, maxH: 210, id: 'am-cover' }),
+        T('text', 'ARALIK 2026', M, 392, 600, 22, INK2, SANS, { weight: 600, letterSpacing: 4, fontRole: 'body', id: 'am-date' }),
         PH(M, 440, CW, 600),
         ...toc.slice(0, 3).flatMap(([num, t], i) => { const x = M + i * 312; return [
           R(x, 1080, 288, 2, TEAL, { colorRole: 'secondary:0' }),
           T('num', num, x, 1100, 120, 40, TEAL, SERIF, { weight: 400, colorRole: 'secondary:0', fontRole: 'heading' }),
-          T('body', t, x, 1156, 280, 24, NAVY, SANS, { weight: 600, colorRole: 'primary', fontRole: 'body', lineHeight: 1.3, maxH: 66 })]; }),
+          T('body', t, x, 1156, 280, 24, NAVY, SANS, { weight: 600, colorRole: 'primary', fontRole: 'body', lineHeight: 1.3, maxH: 66, ...(i === 0 ? { id: 'am-toc1' } : {}) })]; }),
         ...folio('01 / 06')
       ] },
       { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12' }),
+        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-2' }),
         kicker('Bu sayıda', M, 176),
         ...toc.flatMap(([num, t, d], i) => { const y = 250 + i * 245; return [
           T('num', num, M, y, 170, 96, TEAL, SERIF, { weight: 400, colorRole: 'secondary:0', fontRole: 'heading', lineHeight: 1 }),
           T('title', t, M + 200, y + 6, CW - 200, 44, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', maxH: 60 }),
-          T('body', d, M + 200, y + 70, CW - 200, 26, INK2, SANS, { weight: 500, fontRole: 'body', lineHeight: 1.4, maxH: 76 }),
+          T('body', d, M + 200, y + 70, CW - 200, 26, INK2, SANS, { weight: 500, fontRole: 'body', lineHeight: 1.4, maxH: 76, id: `am-tocd${i + 1}` }),
           R(M, y + 192, CW, 1, NAVY, { opacity: 25 })]; }),
         ...folio('02 / 06')
       ] },
       { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12' }),
+        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-3' }),
         kicker('01 · Öne çıkan', M, 170),
-        T('title', 'Ayın en önemli gelişmesi tek cümlede', M, 214, CW, 58, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', lineHeight: 1.08, maxH: 140 }),
+        T('title', 'Ayın en önemli gelişmesi tek cümlede', M, 214, CW, 58, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', lineHeight: 1.08, maxH: 140, id: 'am-f1t' }),
         PH(M, 380, CW, 440),
-        T('body', 'Gelişmenin ne olduğunu ve kimleri etkilediğini iki üç cümleyle anlatın. Okuru tarihe, kuruma ya da belgeye yönlendirin.', M, 856, 436, 25, '#2f3e46', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 370 }),
+        T('body', 'Gelişmenin ne olduğunu ve kimleri etkilediğini iki üç cümleyle anlatın. Okuru tarihe, kuruma ya da belgeye yönlendirin.', M, 856, 436, 25, '#2f3e46', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 370, id: 'am-f1a' }),
         R(M + 456, 856, 1, 360, NAVY, { opacity: 25 }),
-        T('body', 'İkinci sütunda neden önemli olduğunu ve okurun ne yapması gerektiğini yazın. Kısa paragraflar dergi düzenini korur.', M + 476, 856, 436, 25, '#2f3e46', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 370 }),
+        T('body', 'İkinci sütunda neden önemli olduğunu ve okurun ne yapması gerektiğini yazın. Kısa paragraflar dergi düzenini korur.', M + 476, 856, 436, 25, '#2f3e46', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 370, id: 'am-f1b' }),
         ...folio('03 / 06')
       ] },
       { bg: NAVY, bgRole: 'dark', layers: [
-        ...masthead({ dark: true, right: 'AYLIK BÜLTEN · SAYI 12' }),
+        ...masthead({ dark: true, right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-4' }),
         kicker('02 · Rakamlarla ay', M, 170, { dark: true }),
-        T('title', 'Bu ay *üç* göstergede neler oldu?', M, 214, CW, 58, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1.08, maxH: 140 }),
+        T('title', 'Bu ay *üç* göstergede neler oldu?', M, 214, CW, 58, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1.08, maxH: 140, id: 'am-st' }),
         R(M, 430, CW, 1, '#ffffff', { opacity: 30 }),
         ...[['%38', 'Bir önceki aya göre artış'], ['1.240', 'Yeni kayıt ya da başvuru'], ['12 gün', 'Ortalama sonuçlanma süresi']].flatMap(([num, label], i) => { const y = 470 + i * 260; return [
-          T('title', num, M, y, 520, 110, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 120 }),
-          T('body', label, M + 560, y + 30, CW - 560, 28, '#d5dde0', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.4, maxH: 80 }),
-          R(M, y + 220, CW, 1, '#ffffff', { opacity: 30 })]; }),
+          T('title', num, M, y, 520, 110, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 120, id: `am-s${i + 1}v` }),
+          T('body', label, M + 560, y + 30, CW - 560, 28, '#d5dde0', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.4, maxH: 80, id: `am-s${i + 1}l` }),
+          R(M, y + 220, CW, 1, '#ffffff', { opacity: 30, id: `am-s${i + 1}r` })]; }),
         ...folio('04 / 06', { dark: true })
       ] },
       { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12' }),
+        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-5' }),
         kicker('03 · Uzman görüşü', M, 170),
         V(IC.quote, M, 250, 110, 110, TEAL, { colorRole: 'secondary:0' }),
         T('title', 'Değişikliği erken okuyan ekipler, yılın geri kalanında bir adım önde olacak.', M, 400, CW, 62, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', lineHeight: 1.2, maxH: 470 }),
@@ -117,10 +117,10 @@ function monthly() {
         ...folio('05 / 06')
       ] },
       { bg: NAVY, bgRole: 'dark', layers: [
-        ...masthead({ dark: true, right: 'AYLIK BÜLTEN · SAYI 12' }),
+        ...masthead({ dark: true, right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-6' }),
         kicker('04 · Gelecek ay', M, 200, { dark: true }),
-        T('title', 'Ocak sayısında *takvimdeki* yenilikler', M, 250, CW, 76, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1.06, maxH: 250 }),
-        T('body', 'Bülteni kaçırmamak için hesabı takip edin, bu sayıyı kaydedin ve ekibinizle paylaşın.', M, 560, 760, 30, '#d5dde0', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 150 }),
+        T('title', 'Ocak sayısında *takvimdeki* yenilikler', M, 250, CW, 76, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1.06, maxH: 250, id: 'am-nt' }),
+        T('body', 'Bülteni kaçırmamak için hesabı takip edin, bu sayıyı kaydedin ve ekibinizle paylaşın.', M, 560, 760, 30, '#d5dde0', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 180, id: 'am-nb' }),
         R(M, 760, 440, 92, GOLD, { radius: 46, colorRole: 'accent' }),
         T('cta', 'Takip et, kaçırma  →', M, 788, 440, 30, NAVY, SANS, { weight: 700, align: 'center', fontRole: 'body' }),
         LOGO(M, 1060, 220, 90),
@@ -134,41 +134,41 @@ function monthly() {
 // 2) Haftalık özet · koyu (5 sayfa): kapak + başlık listesi, iki haber, haftanın rakamı, kapanış
 function weekly() {
   const heads = ['Gündemdeki ilk başlık', 'Sektörden kısa bir haber', 'Ekipten bir duyuru', 'Haftanın rakamı', 'Haftaya ne var?'];
-  const news = (num, title, body, page) => ({ bg: NAVY, bgRole: 'dark', layers: [
+  const news = (num, title, body, page, k) => ({ bg: NAVY, bgRole: 'dark', layers: [
     PH(0, 0, W, 600),
     R(0, 600, W, 6, GOLD, { colorRole: 'accent' }),
     kicker(`Gündem · ${num}`, M, 660, { dark: true }),
-    T('title', title, M, 710, CW, 60, '#ffffff', SERIF, { weight: 400, fontRole: 'heading', lineHeight: 1.1, maxH: 150 }),
-    T('body', body, M, 890, CW, 28, '#d5dde0', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 300 }),
+    T('title', title, M, 710, CW, 60, '#ffffff', SERIF, { weight: 400, fontRole: 'heading', lineHeight: 1.1, maxH: 150, id: `hw-n${k}t` }),
+    T('body', body, M, 890, CW, 28, '#d5dde0', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 300, id: `hw-n${k}b` }),
     ...folio(page, { dark: true })
   ] });
   return {
     id: 'hazir-bulten-haftalik', name: 'Bülten · Haftalık özet (koyu)', kind: 'carousel', data: { format: '4:5', slides: [
       { bg: NAVY, bgRole: 'dark', layers: [
         ...masthead({ dark: true, right: 'HAFTALIK BÜLTEN' }),
-        T('title', 'Haftanın *özeti*', M, 170, CW, 120, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 150 }),
-        T('text', '15–19 ARALIK 2026', M, 320, 600, 24, '#c9d2d6', SANS, { weight: 600, letterSpacing: 5, fontRole: 'body' }),
+        T('title', 'Haftanın *özeti*', M, 170, CW, 120, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 150, id: 'hw-cover' }),
+        T('text', '15–19 ARALIK 2026', M, 320, CW, 24, '#c9d2d6', SANS, { weight: 600, letterSpacing: 5, fontRole: 'body', id: 'hw-date' }),
         ...heads.flatMap((h, i) => { const y = 430 + i * 150; return [
           R(M, y, CW, 1, '#ffffff', { opacity: 30 }),
           T('num', `0${i + 1}`, M, y + 36, 110, 44, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading' }),
-          T('body', h, M + 130, y + 42, CW - 130, 34, '#ffffff', SANS, { weight: 600, fontRole: 'body', maxH: 46 })]; }),
+          T('body', h, M + 130, y + 42, CW - 130, 34, '#ffffff', SANS, { weight: 600, fontRole: 'body', maxH: 46, id: `hw-h${i + 1}` })]; }),
         ...folio('01 / 05', { dark: true })
       ] },
-      news('01', 'Gündemdeki ilk başlık burada yer alır', 'Haberin özünü üç cümlede verin: ne oldu, kimi etkiliyor, okur ne yapmalı. Ayrıntı için kaynağı belirtin.', '02 / 05'),
-      news('02', 'Sektörden kısa bir haber', 'Kısa ve tarafsız bir özet yazın. Gerekirse ekipten tek cümlelik bir yorum ekleyin.', '03 / 05'),
+      news('01', 'Gündemdeki ilk başlık burada yer alır', 'Haberin özünü üç cümlede verin: ne oldu, kimi etkiliyor, okur ne yapmalı. Ayrıntı için kaynağı belirtin.', '02 / 05', 1),
+      news('02', 'Sektörden kısa bir haber', 'Kısa ve tarafsız bir özet yazın. Gerekirse ekipten tek cümlelik bir yorum ekleyin.', '03 / 05', 2),
       { bg: NAVY, bgRole: 'dark', layers: [
         ...masthead({ dark: true, right: 'HAFTALIK BÜLTEN' }),
         kicker('Haftanın rakamı', M, 300, { dark: true, w: CW }),
-        T('title', '%38', M, 380, CW, 260, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 280 }),
+        T('title', '%38', M, 380, CW, 260, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 280, id: 'hw-rv' }),
         R(M, 720, 120, 4, GOLD, { colorRole: 'accent' }),
-        T('body', 'Rakamın ne anlattığını tek cümlede açıklayın ve kaynağını yazın.', M, 770, 820, 34, '#ffffff', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.45, maxH: 150 }),
-        T('text', 'Kaynak: kurum adı, tarih', M, 960, 820, 22, '#9fb0b7', SANS, { weight: 500, fontRole: 'body' }),
+        T('body', 'Rakamın ne anlattığını tek cümlede açıklayın ve kaynağını yazın.', M, 770, 820, 34, '#ffffff', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.45, maxH: 150, id: 'hw-rl' }),
+        T('text', 'Kaynak: kurum adı, tarih', M, 960, 820, 22, '#9fb0b7', SANS, { weight: 500, fontRole: 'body', id: 'hw-rs' }),
         ...folio('04 / 05', { dark: true })
       ] },
       { bg: NAVY, bgRole: 'dark', layers: [
         ...masthead({ dark: true, right: 'HAFTALIK BÜLTEN' }),
         T('title', 'Haftaya *görüşmek* üzere', M, 360, CW, 96, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1.05, maxH: 230 }),
-        T('body', 'Her cuma kısa bir özetle buradayız. Kaydet, ekibinle paylaş.', M, 640, 780, 30, '#d5dde0', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 100 }),
+        T('body', 'Her cuma kısa bir özetle buradayız. Kaydet, ekibinle paylaş.', M, 640, 780, 30, '#d5dde0', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 100, id: 'hw-cb' }),
         R(M, 800, 420, 92, GOLD, { radius: 46, colorRole: 'accent' }),
         T('cta', 'Takip et  →', M, 828, 420, 30, NAVY, SANS, { weight: 700, align: 'center', fontRole: 'body' }),
         LOGO(M, 1080, 220, 90),
@@ -238,15 +238,15 @@ function brief() {
 function announce() {
   return { id: 'hazir-bulten-duyuru', name: 'Bülten · Yeni sayı duyurusu', kind: 'post', data: { format: '4:5', slides: [
     { bg: NAVY, bgRole: 'dark', layers: [
-      ...masthead({ dark: true, right: 'AYLIK BÜLTEN' }),
+      ...masthead({ dark: true, right: 'AYLIK BÜLTEN', rid: 'ad-issue' }),
       T('text', 'SAYI', M, 200, 300, 26, '#c9d2d6', SANS, { weight: 600, letterSpacing: 8, fontRole: 'body', fixed: true }),
       T('title', '12', M, 230, 520, 330, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 340 }),
-      T('text', 'ARALIK 2026', M + 520, 300, CW - 520, 26, '#ffffff', SANS, { weight: 700, letterSpacing: 5, align: 'right', fontRole: 'body' }),
+      T('text', 'ARALIK 2026', M + 520, 300, CW - 520, 26, '#ffffff', SANS, { weight: 700, letterSpacing: 5, align: 'right', fontRole: 'body', id: 'ad-date' }),
       T('body', 'Yeni sayı yayında', M + 420, 350, CW - 420, 40, '#ffffff', SERIF, { weight: 400, align: 'right', fontRole: 'heading', maxH: 110 }),
       R(M, 640, CW, 1, '#ffffff', { opacity: 35 }),
       ...['Ayın öne çıkan gelişmesi', 'Rakamlarla ay', 'Uzman görüşü'].flatMap((t, i) => { const y = 680 + i * 130; return [
         T('num', `0${i + 1}`, M, y + 10, 100, 40, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading' }),
-        T('body', t, M + 120, y + 16, CW - 120, 34, '#ffffff', SANS, { weight: 600, fontRole: 'body', maxH: 46 }),
+        T('body', t, M + 120, y + 16, CW - 120, 34, '#ffffff', SANS, { weight: 600, fontRole: 'body', maxH: 46, id: `ad-toc${i + 1}` }),
         R(M, y + 100, CW, 1, '#ffffff', { opacity: 20 })]; }),
       R(M, 1110, 440, 88, GOLD, { radius: 44, colorRole: 'accent' }),
       T('cta', 'Okumak için kaydır  →', M, 1137, 440, 28, NAVY, SANS, { weight: 700, align: 'center', fontRole: 'body' }),
@@ -277,14 +277,14 @@ const deep = () => [
   C(560, -260, 760, 760, MID, { colorRole: 'secondary:0', opacity: 14, fixed: true, locked: true })
 ];
 const glass = (x, y, w, h, extra = {}) => R(x, y, w, h, '#ffffff', Object.assign({ radius: 32, opacity: 82, shadow: 30, shadowColor: '#0d2b4e1f' }, extra));
-const pill = (text, x, y, w, { dark = false } = {}) => [
+const pill = (text, x, y, w, { dark = false, tid } = {}) => [
   // Koyu zeminde hap koyu renkte kalır: üstündeki beyaz yazı okunur kalsın (otomatik okunurluk düzeltmesi altındaki rengi esas alır)
   R(x, y, w, 58, dark ? DEEP : BLUE, dark ? { radius: 29, opacity: 55, colorRole: 'dark' } : { radius: 29, colorRole: 'primary' }),
-  T('topic', text, x, y + 17, w, 22, '#ffffff', SANS, { weight: 700, letterSpacing: 3, align: 'center', upper: true, maxH: 30 })
+  T('topic', text, x, y + 17, w, 22, '#ffffff', SANS, { weight: 700, letterSpacing: 3, align: 'center', upper: true, maxH: 30, ...(tid ? { id: tid } : {}) })
 ];
-const topbar = (dark = false, right = 'AYLIK BÜLTEN') => [
+const topbar = (dark = false, right = 'AYLIK BÜLTEN', rid) => [
   LOGO(M, 64, 200, 70),
-  T('topic', right, M + 400, 86, CW - 400, 22, dark ? '#ffffff' : BLUE, SANS, { weight: 700, letterSpacing: 4, align: 'right', upper: true, ...(dark ? {} : { colorRole: 'primary' }), maxH: 30 })
+  T('topic', right, M + 400, 86, CW - 400, 22, dark ? '#ffffff' : BLUE, SANS, { weight: 700, letterSpacing: 4, align: 'right', upper: true, ...(dark ? {} : { colorRole: 'primary' }), maxH: 30, ...(rid ? { id: rid } : {}) })
 ];
 const dots = (i, count, dark = false) => Array.from({ length: count }, (_, k) => R(M + k * 34, 1262, k === i ? 46 : 18, 8, dark ? '#ffffff' : BLUE, Object.assign({ radius: 4, fixed: true }, k === i ? (dark ? {} : { colorRole: 'primary' }) : { opacity: dark ? 35 : 25 })));
 const pageNo = (num, dark = false) => T('num', num, W - M - 200, 1254, 200, 22, dark ? '#d8e6f5' : SOFT, SANS, { weight: 600, letterSpacing: 3, align: 'right' });
@@ -295,9 +295,9 @@ function airyMonthly() {
   return {
     id: 'hazir-bulten-ferah-aylik', name: 'Bülten · Kurum içi aylık (ferah mavi)', kind: 'carousel', data: { format: '4:5', slides: [
       { bg: SKY, bgRole: 'bg:0', layers: [
-        ...airy(), ...topbar(false, 'AYLIK BÜLTEN · SAYI 12'),
-        ...pill('Aralık 2026', M, 190, 260),
-        T('title', 'Bu ay *birlikte* neler başardık?', M, 280, 700, 84, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', lineHeight: 1.04, maxH: 270 }),
+        ...airy(), ...topbar(false, 'AYLIK BÜLTEN · SAYI 12', 'fa-issue'),
+        ...pill('Aralık 2026', M, 190, 340, { tid: 'fa-date' }),
+        T('title', 'Bu ay *birlikte* neler başardık?', M, 280, 700, 84, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', lineHeight: 1.04, maxH: 270, id: 'fa-cover' }),
         PH(M, 600, CW, 560, { radius: 40 }),
         glass(M + 470, 860, 442, 360),
         T('topic', 'BU SAYIDA', M + 510, 900, 380, 22, BLUE, SANS, { weight: 700, letterSpacing: 4, colorRole: 'primary' }),
@@ -311,8 +311,8 @@ function airyMonthly() {
         PH(M, 180, CW, 560, { radius: 40 }),
         glass(M + 40, 640, CW - 80, 520),
         ...pill('Ayın haberi', M + 80, 680, 240),
-        T('title', 'Ayın öne çıkan haberi kısa ve net bir başlıkla', M + 80, 770, CW - 160, 50, DEEP, HEAD, { weight: 800, colorRole: 'heading', fontRole: 'heading', lineHeight: 1.12, maxH: 120 }),
-        T('body', 'Ne oldu, kimler katıldı, ekiplere ne kazandırdı? İki üç cümleyle anlatın; ayrıntı için iç portala yönlendirin.', M + 80, 920, CW - 160, 27, SOFT, SANS, { weight: 500, fontRole: 'body', lineHeight: 1.5, maxH: 200 }),
+        T('title', 'Ayın öne çıkan haberi kısa ve net bir başlıkla', M + 80, 770, CW - 160, 50, DEEP, HEAD, { weight: 800, colorRole: 'heading', fontRole: 'heading', lineHeight: 1.12, maxH: 120, id: 'fa-n1t' }),
+        T('body', 'Ne oldu, kimler katıldı, ekiplere ne kazandırdı? İki üç cümleyle anlatın; ayrıntı için iç portala yönlendirin.', M + 80, 920, CW - 160, 27, SOFT, SANS, { weight: 500, fontRole: 'body', lineHeight: 1.5, maxH: 200, id: 'fa-n1b' }),
         ...dots(1, N), pageNo(`02 / 0${N}`)
       ] },
       { bg: BLUE, bgRole: 'primary', layers: [
@@ -330,26 +330,26 @@ function airyMonthly() {
       { bg: SKY, bgRole: 'bg:0', layers: [
         ...airy(), ...topbar(),
         ...pill('Rakamlarla ay', M, 190, 280),
-        T('title', 'Bu ay *rakamlarla*', M, 280, CW, 72, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', maxH: 100 }),
+        T('title', 'Bu ay *rakamlarla*', M, 280, CW, 72, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', maxH: 100, id: 'fa-st' }),
         ...[['120+', 'Eğitime katılan çalışan'], ['8', 'Yeni başlayan arkadaşımız'], ['3', 'Tamamlanan proje'], ['%96', 'Memnuniyet oranı']].flatMap(([num, label], i) => {
           const x = M + (i % 2) * 468; const y = 430 + Math.floor(i / 2) * 390; return [
-            glass(x, y, 444, 360),
-            T('title', num, x + 40, y + 60, 370, 100, BLUE, HEAD, { weight: 800, colorRole: 'primary', fontRole: 'heading', lineHeight: 1, maxH: 120 }),
-            R(x + 40, y + 200, 60, 6, MID, { radius: 3, colorRole: 'secondary:0' }),
-            T('body', label, x + 40, y + 236, 370, 28, DEEP, SANS, { weight: 600, colorRole: 'heading', fontRole: 'body', lineHeight: 1.35, maxH: 80 })]; }),
+            glass(x, y, 444, 360, { id: `fa-s${i + 1}g` }),
+            T('title', num, x + 40, y + 60, 370, 100, BLUE, HEAD, { weight: 800, colorRole: 'primary', fontRole: 'heading', lineHeight: 1, maxH: 120, id: `fa-s${i + 1}v` }),
+            R(x + 40, y + 200, 60, 6, MID, { radius: 3, colorRole: 'secondary:0', id: `fa-s${i + 1}r` }),
+            T('body', label, x + 40, y + 236, 370, 28, DEEP, SANS, { weight: 600, colorRole: 'heading', fontRole: 'body', lineHeight: 1.35, maxH: 80, id: `fa-s${i + 1}l` })]; }),
         ...dots(3, N), pageNo(`04 / 0${N}`)
       ] },
       { bg: SKY, bgRole: 'bg:0', layers: [
         ...airy(), ...topbar(),
         ...pill('Etkinlik takvimi', M, 190, 300),
-        T('title', 'Ocak ayında *bizi* neler bekliyor?', M, 280, CW, 64, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', lineHeight: 1.1, maxH: 150 }),
+        T('title', 'Ocak ayında *bizi* neler bekliyor?', M, 280, CW, 64, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', lineHeight: 1.1, maxH: 150, id: 'fa-et' }),
         ...[['08', 'OCA', 'Yeni yıl buluşması', 'Genel müdürlük · 10.00'], ['15', 'OCA', 'Liderlik eğitimi', 'Çevrim içi · 14.00'], ['22', 'OCA', 'Kariyer günü', 'Kampüs · tüm gün'], ['29', 'OCA', 'Gönüllülük etkinliği', 'Şehir dışı · 09.00']].flatMap(([d, m, t, w], i) => { const y = 470 + i * 190; return [
-          glass(M, y, CW, 166, { radius: 28 }),
-          R(M + 24, y + 22, 122, 122, BLUE, { radius: 24, colorRole: 'primary' }),
-          T('title', d, M + 24, y + 34, 122, 54, '#ffffff', HEAD, { weight: 800, align: 'center', lineHeight: 1, maxH: 60 }),
-          T('topic', m, M + 24, y + 98, 122, 20, '#ffffff', SANS, { weight: 700, letterSpacing: 3, align: 'center' }),
-          T('body', t, M + 180, y + 42, CW - 220, 32, DEEP, SANS, { weight: 700, colorRole: 'heading', fontRole: 'body', maxH: 44 }),
-          T('text', w, M + 180, y + 92, CW - 220, 24, SOFT, SANS, { weight: 500, fontRole: 'body', maxH: 34 })]; }),
+          glass(M, y, CW, 166, { radius: 28, id: `fa-e${i + 1}g` }),
+          R(M + 24, y + 22, 122, 122, BLUE, { radius: 24, colorRole: 'primary', id: `fa-e${i + 1}b` }),
+          T('title', d, M + 24, y + 34, 122, 54, '#ffffff', HEAD, { weight: 800, align: 'center', lineHeight: 1, maxH: 60, id: `fa-e${i + 1}d` }),
+          T('topic', m, M + 24, y + 98, 122, 20, '#ffffff', SANS, { weight: 700, letterSpacing: 3, align: 'center', id: `fa-e${i + 1}m` }),
+          T('body', t, M + 180, y + 42, CW - 220, 32, DEEP, SANS, { weight: 700, colorRole: 'heading', fontRole: 'body', maxH: 44, id: `fa-e${i + 1}t` }),
+          T('text', w, M + 180, y + 92, CW - 220, 24, SOFT, SANS, { weight: 500, fontRole: 'body', maxH: 34, id: `fa-e${i + 1}w` })]; }),
         ...dots(4, N), pageNo(`05 / 0${N}`)
       ] },
       { bg: BLUE, bgRole: 'primary', layers: [
