@@ -4,7 +4,8 @@
 //   tik atılabilir gündem, yapılacaklar, haftanın içerik sayıları, toplantı notları, editlenen videolar.
 import { api } from '../api.js';
 import { esc, icon, toast, loadFonts, pageHead, emptyState, openModal } from '../ui.js';
-import { ownerText } from './workLists.js';
+import { ownerText, renderWorkLists } from './workLists.js';
+import { renderBulletin } from './bulletin.js';
 import { state } from '../app.js';
 import { prepareSlide, slideBlob } from '../postCanvas.js';
 import { downloadBlob, safeName } from '../titlePng.js';
@@ -200,7 +201,10 @@ async function renderBook(view, brand, mode, sub = null) {
   let guides = data.guides || [];
   let selectedId = !weeklyMode ? 'classic'
     : sub === 'gecmis' ? 'history'
-      : (sub && guides.some(x => x.id === sub) ? sub : (guides[0]?.id || 'history'));
+      : sub === 'is-listeleri' || sub === 'worklists' ? 'worklists'
+        : sub && sub.startsWith('worklists:') ? sub
+          : sub === 'bulten' || sub === 'bulletin' ? 'bulletin'
+            : (sub && guides.some(x => x.id === sub) ? sub : (guides[0]?.id || 'history'));
   let presentMode = false;
   let showCreateModal = false;
   let showSectionsEditor = false;
@@ -358,13 +362,18 @@ async function renderBook(view, brand, mode, sub = null) {
         </div>
       </div>` : '';
 
-    // Haftalık sayfada iki sekme: Bu hafta (en yeni kılavuz) ve Geçmiş haftalar. Eski bir hafta açıksa geri dönüş bağlantısı.
+    // Haftalık sayfada 4 sekme: Bu hafta, Geçmiş haftalar, İş listeleri, Bülten dökümü.
     const latest = guides[0] || null;
+    const onWorklists = selectedId === 'worklists' || String(selectedId).startsWith('worklists:');
+    const onBulletin = selectedId === 'bulletin';
     const onHistory = selectedId === 'history' || (g && latest && g.id !== latest.id);
-    const tabsHtml = weeklyMode && guides.length ? `
+    const onCurrent = !onHistory && !onWorklists && !onBulletin;
+    const tabsHtml = weeklyMode ? `
       <nav class="tabs bb-week-tabs no-print" aria-label="Haftalar">
-        <button type="button" class="${!onHistory ? 'active' : ''}" ${!onHistory ? 'aria-current="page"' : ''} data-bb-select="${esc(latest.id)}">Bu hafta</button>
+        <button type="button" class="${onCurrent ? 'active' : ''}" ${onCurrent ? 'aria-current="page"' : ''} data-bb-select="${esc(latest ? latest.id : 'history')}">Bu hafta</button>
         <button type="button" class="${onHistory ? 'active' : ''}" ${onHistory ? 'aria-current="page"' : ''} data-bb-select="history">Geçmiş haftalar (${guides.length})</button>
+        <button type="button" class="${onWorklists ? 'active' : ''}" ${onWorklists ? 'aria-current="page"' : ''} data-bb-select="worklists">İş listeleri</button>
+        <button type="button" class="${onBulletin ? 'active' : ''}" ${onBulletin ? 'aria-current="page"' : ''} data-bb-select="bulletin">Bülten dökümü</button>
       </nav>
       ${g && latest && g.id !== latest.id ? `<p class="bb-back no-print"><button type="button" class="link" data-bb-select="history">${icon('back')}Geçmiş haftalara dön</button></p>` : ''}` : '';
     const headHtml = weeklyMode
@@ -597,6 +606,23 @@ async function renderBook(view, brand, mode, sub = null) {
         ${!isWeekly && noteCount ? `<div class="bb-notes-sec">${S('Yönetici notları', Object.keys(NOTE_KINDS).filter(k => notes[k].length).map(k => `<h3>${esc(NOTE_KINDS[k].label)}</h3><ul class="bb-notes">${notes[k].map(nt => `<li class="${nt.pinned ? 'done' : ''}"><span class="bb-nd">${esc(dateTr(nt.createdAt))}</span>${nt.pinned ? '<b class="bb-ok">✓ Yapıldı</b> ' : ''}${esc(nt.body)}</li>`).join('')}</ul>`).join(''))}</div>` : ''}
         <footer class="bb-foot">${esc(b.name)} · ${esc(coverTitle)} · ${esc(today)}</footer>
       </article>`;
+
+    if (onWorklists || onBulletin) {
+      view.innerHTML = `
+        ${headHtml}
+        ${tabsHtml}
+        <div id="bb-sub-slot"></div>
+        ${createModalHtml}
+      `;
+      const slot = view.querySelector('#bb-sub-slot');
+      if (onWorklists) {
+        const listId = String(selectedId).startsWith('worklists:') ? String(selectedId).slice('worklists:'.length) : null;
+        renderWorkLists(slot, brand, listId, { embedded: true });
+      } else {
+        renderBulletin(slot, brand, { embedded: true });
+      }
+      return;
+    }
 
     if (selectedId === 'history') {
       const qLower = historyQuery.trim().toLocaleLowerCase('tr-TR');

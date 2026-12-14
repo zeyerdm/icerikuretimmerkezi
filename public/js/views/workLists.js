@@ -31,7 +31,7 @@ const moreMenu = (items, label = 'Diğer işlemler') => `<details class="bb-more
 // Liste filtreleri sayfalar arası korunur
 const filters = { status: 'acik', role: 'hepsi', q: '' };
 
-export async function renderWorkLists(view, brand, sub = null) {
+export async function renderWorkLists(view, brand, sub = null, { embedded = false } = {}) {
   if (sub) return renderList(view, brand, sub);
   view.innerHTML = '<p class="muted">İş listeleri yükleniyor…</p>';
   let lists;
@@ -46,7 +46,9 @@ export async function renderWorkLists(view, brand, sub = null) {
     </a>`;
   };
   view.innerHTML = `
-    ${pageHead({ title: 'İş listeleri', desc: 'Uzun soluklu yapılacakları (SEO denetimi, toplantı kararları, kurulum işleri) öncelik ve sorumluyla takip et. Word tablosunu ya da numaralı gündemi yapıştırman yeterli.', actions: `<button type="button" class="btn btn-primary" data-wl-new>${icon('plus')}Yeni liste</button>` })}
+    ${embedded
+      ? `<div class="row mb-3 wrap"><p class="small muted grow" style="margin:0">Uzun soluklu yapılacakları öncelik ve sorumluyla takip et; seçilen maddeleri tek tıkla haftalık kılavuza aktar.</p><button type="button" class="btn btn-primary btn-sm" data-wl-new>${icon('plus')}Yeni liste</button></div>`
+      : pageHead({ title: 'İş listeleri', desc: 'Uzun soluklu yapılacakları (SEO denetimi, toplantı kararları, kurulum işleri) öncelik ve sorumluyla takip et. Word tablosunu ya da numaralı gündemi yapıştırman yeterli.', actions: `<button type="button" class="btn btn-primary" data-wl-new>${icon('plus')}Yeni liste</button>` })}
     ${lists.length ? `<div class="wl-cards">${lists.map(card).join('')}</div>`
       : emptyState({ icon: 'tasks', title: 'Henüz iş listesi yok', text: 'Ör. “SEO / GEO yapılacaklar” listesini Word’den kopyalayıp yapıştır; maddeler, öncelik grupları ve sorumlular otomatik ayrılır.', action: `<button type="button" class="btn btn-primary" data-wl-new>${icon('plus')}İlk listeyi oluştur</button>`, card: true })}`;
   view.onclick = e => {
