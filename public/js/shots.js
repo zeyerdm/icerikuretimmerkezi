@@ -1,22 +1,35 @@
-// Ekran görüntüleri: haftalık kılavuz ve iş listesi maddelerine görsel ekleme.
-// Bir maddede 🖼 düğmesine basınca madde "hedef" olur: Ctrl+V ile yapıştırılan ekran görüntüsü ya da seçilen dosya ona eklenir.
-// Görsel dosyası maddenin üstüne sürüklenip bırakılarak da eklenebilir. Küçük resme tıklayınca büyük açılır.
+// Madde ekleri: haftalık kılavuz ve iş listesi maddelerine ekran görüntüsü ve dosya (PDF, Word, Excel, PowerPoint, ZIP, TXT, CSV).
+// Bir maddede 📎 düğmesine basınca madde "hedef" olur: Ctrl+V ile yapıştırılan ekran görüntüsü ya da seçilen dosyalar ona eklenir.
+// Dosya maddenin üstüne sürüklenip bırakılarak da eklenebilir. Küçük resme tıklayınca büyük açılır, belgeler indirilir.
 import { esc, icon, toast } from './ui.js';
 
-const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+const EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'docx', 'xlsx', 'pptx', 'zip', 'doc', 'xls', 'ppt', 'txt', 'csv'];
+const ACCEPT = [...IMAGE_TYPES, ...EXTS.map(e => '.' + e)].join(',');
+const MAX_MB = 20;
+const extOf = n => (/\.([A-Za-z0-9]{1,5})$/.exec(String(n || '')) || [])[1]?.toLowerCase() || '';
+const okFile = f => f && (IMAGE_TYPES.includes(f.type) || EXTS.includes(extOf(f.name)));
+const kb = n => n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+const FILE_LABEL = { pdf: 'PDF', docx: 'Word', doc: 'Word', xlsx: 'Excel', xls: 'Excel', pptx: 'PowerPoint', ppt: 'PowerPoint', zip: 'ZIP', txt: 'Metin', csv: 'CSV' };
 let current = null; // { view, upload(key, file), remove(key, shotId) }
 let target = null; // hedef maddenin anahtarı
 
 export function shotThumbs(shots, { canEdit = true } = {}) {
   if (!Array.isArray(shots) || !shots.length) return '';
-  return `<div class="ekg-row">${shots.map(s => `
+  const del = s => canEdit ? `<button type="button" class="ekg-del no-print" data-shot-del="${esc(s.id)}" title="Kaldır" aria-label="Kaldır">✕</button>` : '';
+  const isImg = s => s.image !== false && /^image\//.test(s.mime || 'image/png');
+  return `<div class="ekg-row">${shots.map(s => isImg(s) ? `
     <span class="ekg">
-      <button type="button" class="ekg-open" data-shot-open="${esc(s.url)}" title="Büyüt" aria-label="Ekran görüntüsünü büyüt"><img src="${esc(s.url)}" alt="Ekran görüntüsü" loading="lazy"></button>
-      ${canEdit ? `<button type="button" class="ekg-del no-print" data-shot-del="${esc(s.id)}" title="Görseli kaldır" aria-label="Görseli kaldır">✕</button>` : ''}
+      <button type="button" class="ekg-open" data-shot-open="${esc(s.url)}" title="Büyüt" aria-label="Ekran görüntüsünü büyüt"><img src="${esc(s.url)}" alt="${esc(s.name || 'Ekran görüntüsü')}" loading="lazy"></button>
+      ${del(s)}
+    </span>` : `
+    <span class="ekg ekg-file">
+      <a class="ekg-doc" href="${esc(s.url)}" download="${esc(s.name || '')}" title="İndir: ${esc(s.name || 'dosya')}">${icon('download')}<span class="ekg-doc-name">${esc(s.name || 'Dosya')}</span><span class="ekg-doc-meta">${esc(FILE_LABEL[extOf(s.name)] || 'Dosya')}${s.size ? ' · ' + kb(s.size) : ''}</span></a>
+      ${del(s)}
     </span>`).join('')}</div>`;
 }
 
-export const shotAddButton = (cls = '') => `<button type="button" class="ekg-add no-print ${cls}" data-shot-add title="Ekran görüntüsü ekle (Ctrl+V ile yapıştır ya da dosya seç)" aria-label="Ekran görüntüsü ekle">${icon('image')}</button>`;
+export const shotAddButton = (cls = '') => `<button type="button" class="ekg-add no-print ${cls}" data-shot-add title="Görsel ya da dosya ekle (Ctrl+V ile ekran görüntüsü yapıştır, dosya seç ya da sürükle)" aria-label="Görsel ya da dosya ekle">${icon('clip')}</button>`;
 
 // Her sayfa çiziminde değil, sayfa açılırken bir kez çağrılır; son bağlanan sayfa geçerlidir.
 export function bindShots(view, handlers) {
@@ -48,19 +61,26 @@ function setTarget(key) {
   if (!li) return;
   target = key;
   li.classList.add('ekg-target');
-  li.insertAdjacentHTML('beforeend', `<div class="ekg-hint no-print" role="status">Ekran görüntüsünü şimdi <kbd>Ctrl</kbd>+<kbd>V</kbd> ile yapıştır, <button type="button" class="link" data-shot-pick>dosya seç</button> ya da görseli buraya sürükle. <button type="button" class="link" data-shot-cancel>Vazgeç</button></div>`);
+  li.insertAdjacentHTML('beforeend', `<div class="ekg-hint no-print" role="status">Ekran görüntüsünü şimdi <kbd>Ctrl</kbd>+<kbd>V</kbd> ile yapıştır, <button type="button" class="link" data-shot-pick>dosya seç</button> ya da dosyayı buraya sürükle <span class="muted">(görsel, PDF, Word, Excel, PowerPoint, ZIP; en çok ${MAX_MB} MB)</span>. <button type="button" class="link" data-shot-cancel>Vazgeç</button></div>`);
 }
 
-const imagesOf = list => [...(list || [])].filter(f => f && TYPES.includes(f.type));
+const filesOf = list => [...(list || [])].filter(okFile);
+// Yapıştırma: bazı tarayıcılar/araçlar ekran görüntüsünü clipboardData.files yerine yalnız items içinde verir
+function pastedFiles(cd) {
+  if (!cd) return [];
+  const direct = filesOf(cd.files);
+  if (direct.length) return direct;
+  return [...(cd.items || [])].filter(it => it.kind === 'file').map(it => it.getAsFile()).filter(okFile);
+}
 
 async function send(key, files) {
   if (!current || !files.length) return;
   const h = current;
   for (const f of files.slice(0, 8)) {
-    if (f.size > 10 * 1024 * 1024) { toast('Ekran görüntüsü en fazla 10 MB olabilir.', 'error'); continue; }
+    if (f.size > MAX_MB * 1024 * 1024) { toast(`“${f.name}” ${MAX_MB} MB'tan büyük, eklenmedi.`, 'error'); continue; }
     try { await h.upload(key, f); } catch (err) { toast(err.message, 'error'); return; }
   }
-  toast(files.length > 1 ? `${files.length} görsel eklendi.` : 'Ekran görüntüsü eklendi.', 'ok', 1600);
+  toast(files.length > 1 ? `${files.length} dosya eklendi.` : (IMAGE_TYPES.includes(files[0].type) ? 'Ekran görüntüsü eklendi.' : 'Dosya eklendi.'), 'ok', 1600);
   target = key;
   markShotTarget();
 }
@@ -68,9 +88,14 @@ async function send(key, files) {
 function pick(key) {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = TYPES.join(',');
+  input.accept = ACCEPT;
   input.multiple = true;
-  input.onchange = () => send(key, imagesOf(input.files));
+  input.onchange = () => {
+    const all = [...(input.files || [])];
+    const ok = filesOf(all);
+    if (ok.length < all.length) toast('Bazı dosyalar desteklenmeyen türde olduğu için eklenmedi.', 'error');
+    send(key, ok);
+  };
   input.click();
 }
 
@@ -105,17 +130,17 @@ function installOnce() {
     const del = t.closest('[data-shot-del]');
     if (del && key) {
       e.preventDefault();
-      if (!confirm('Bu ekran görüntüsü kaldırılsın mı?')) return;
+      if (!confirm('Bu ek kaldırılsın mı?')) return;
       try { await current.remove(key, del.dataset.shotDel); } catch (err) { toast(err.message, 'error'); }
     }
   }, true);
 
   document.addEventListener('paste', e => {
     if (!current || !target || !keyEl(target)) { target = null; return; } // sayfa değiştiyse eski hedefe yüklenmez
-    const files = imagesOf(e.clipboardData && e.clipboardData.files);
+    const files = pastedFiles(e.clipboardData);
     if (!files.length) return; // metin yapıştırma olduğu gibi çalışır
     e.preventDefault();
-    send(target, files.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], `ekran-${Date.now()}-${i}.png`, { type: f.type }))));
+    send(target, files.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], `ekran-goruntusu-${Date.now()}-${i}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }))));
   });
 
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) clearTarget(); });
@@ -130,10 +155,12 @@ function installOnce() {
   document.addEventListener('drop', e => {
     const li = e.target.closest && e.target.closest('[data-shot-key]');
     if (!inView(li)) return;
-    const files = imagesOf(e.dataTransfer && e.dataTransfer.files);
+    const all = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+    const files = filesOf(all);
     li.classList.remove('ekg-drop');
-    if (!files.length) return;
+    if (!all.length) return;
     e.preventDefault();
+    if (!files.length) { toast('Bu dosya türü eklenemiyor.', 'error'); return; }
     send(li.dataset.shotKey, files);
   });
 }

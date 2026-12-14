@@ -22,8 +22,8 @@ export const BACKUP_KINDS = {
 // Her türden kaç yedek saklanır (elle alınanlar silinene kadar kalır)
 const KEEP = { otomatik: 14, 'geri-yukleme-oncesi': 5, 'guncelleme-oncesi': 5 };
 const NAME_RE = /^yedek-(\d{4})-(\d{2})-(\d{2})-(\d{6})(?:-(\d+))?-(otomatik|elle|geri-yukleme-oncesi|guncelleme-oncesi)\.zip$/;
-// Görseller (uploads/<marka>/<dosya>) ve haftalık kılavuz videoları (uploads/brand-guides/<marka>/<dosya>)
-const UPLOAD_RE = /^uploads\/(?:[A-Za-z0-9-]{1,64}\/[A-Za-z0-9-]{1,64}\.(?:png|jpg|gif|webp)|brand-guides\/[A-Za-z0-9-]{1,64}\/[A-Za-z0-9-]{1,64}\.(?:mp4|webm|png|jpg|webp))$/;
+// Görseller (uploads/<marka>/<dosya>), haftalık kılavuz videoları ve madde ekleri (uploads/brand-guides/<marka>/<dosya>)
+const UPLOAD_RE = /^uploads\/(?:[A-Za-z0-9-]{1,64}\/[A-Za-z0-9-]{1,64}\.(?:png|jpg|gif|webp)|brand-guides\/[A-Za-z0-9-]{1,64}\/[A-Za-z0-9-]{1,64}\.(?:mp4|webm|png|jpg|webp|gif|pdf|docx|xlsx|pptx|zip|doc|xls|ppt|txt|csv))$/;
 
 // Yedeğe girmeyen ve geri yüklemede değişmeyen ayarlar: anahtarlar, Drive bağlantısı ve bu bilgisayara özel yollar
 export const isLocalSetting = key => /apikey|token|secret|password/i.test(key) || key.startsWith('backup.') || key.startsWith('drive.');

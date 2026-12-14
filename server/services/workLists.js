@@ -2,7 +2,7 @@
 // Her madde: öncelik grubu, sorun, yapılacak, roller (birden çok) + isteğe bağlı kişi, durum, not.
 import { badRequest, notFound, newId, now, text, oneOf } from '../lib/http.js';
 import { WORK_GROUPS, WORK_ROLES, WORK_STATUSES } from '../lib/workParse.js';
-import { cleanShots, saveShot, deleteShotFiles, shotFile } from '../lib/shots.js';
+import { cleanShots, saveShot, deleteShotFiles, shotFile, shotOut } from '../lib/shots.js';
 
 const parseJson = (raw, fallback) => { try { return JSON.parse(raw); } catch { return fallback; } };
 
@@ -16,7 +16,7 @@ function toItem(r) {
   return {
     id: r.id, listId: r.list_id, grp: r.grp, problem: r.problem, action: r.action,
     roles: parseJson(r.roles, []), person: r.person, status: r.status, note: r.note,
-    shots: cleanShots(parseJson(r.shots || '[]', [])).map(x => ({ id: x.id, mime: x.mime, url: `/api/brands/${r.brand_id}/work-items/${r.id}/shots/${x.id}` })),
+    shots: cleanShots(parseJson(r.shots || '[]', [])).map(x => shotOut(x, `/api/brands/${r.brand_id}/work-items/${r.id}/shots/${x.id}`)),
     position: r.position, doneAt: r.done_at || null, createdAt: r.created_at, updatedAt: r.updated_at
   };
 }
@@ -145,12 +145,12 @@ export function createWorkListService({ db, uploadsDir = null }) {
     return toItem(itemRow(brandId, cur.id));
   }
 
-  function addShot(brandId, id, buffer) {
+  function addShot(brandId, id, buffer, name = '') {
     if (!uploadsDir) throw badRequest('Ekran görüntüsü bu kurulumda eklenemiyor.');
     const cur = itemRow(brandId, id);
     if (!cur) throw notFound('Madde bulunamadı.');
     const shots = shotsOf(cur);
-    return setShots(brandId, cur, [...shots, saveShot(uploadsDir, brandId, buffer, shots)]);
+    return setShots(brandId, cur, [...shots, saveShot(uploadsDir, brandId, buffer, shots, name)]);
   }
 
   function removeShot(brandId, id, shotId) {

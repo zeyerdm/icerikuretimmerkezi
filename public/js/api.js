@@ -40,7 +40,9 @@ async function request(method, url, body, headers = {}) {
     if (res.status === 403 && e.code === 'TERMS_REQUIRED') location.href = e.login || '/hesap/onay';
     // Ücretli işlem onayı: tahmini tutar sınırı aşıyor; kullanıcı onaylarsa aynı istek onayla tekrar gönderilir
     if (e.code === 'COST_CONFIRM') return confirmCost(e.message, () => request(method, url + (body instanceof Blob ? (url.includes('?') ? '&' : '?') + 'confirmCost=1' : ''), body instanceof Blob ? body : Object.assign({}, body || {}, { confirmCost: true }), headers));
-    throw new ApiError(res.status, e.code || 'ERROR', e.message || 'İstek başarısız oldu.');
+    // Sunucunun önündeki vekil (ör. nginx / Cloudflare) JSON olmayan hata döndürdüyse durum kodu gösterilir
+    const fallback = res.status === 413 ? 'Dosya sunucunun kabul ettiği boyuttan büyük (413). Sunucudaki yükleme sınırının yükseltilmesi gerekiyor.' : `İstek başarısız oldu (${res.status}).`;
+    throw new ApiError(res.status, e.code || 'ERROR', e.message || fallback);
   }
   return data;
 }
@@ -65,7 +67,9 @@ export async function streamRequest(method, url, body, { onDelta = () => {}, onR
     if (!res.ok) {
       const e = (data && data.error) || {};
       if (e.code === 'COST_CONFIRM') return confirmCost(e.message, () => streamRequest(method, url, Object.assign({}, body || {}, { confirmCost: true }), { onDelta, onReset, signal }));
-      throw new ApiError(res.status, e.code || 'ERROR', e.message || 'İstek başarısız oldu.');
+      // Sunucunun önündeki vekil (ör. nginx / Cloudflare) JSON olmayan hata döndürdüyse durum kodu gösterilir
+    const fallback = res.status === 413 ? 'Dosya sunucunun kabul ettiği boyuttan büyük (413). Sunucudaki yükleme sınırının yükseltilmesi gerekiyor.' : `İstek başarısız oldu (${res.status}).`;
+    throw new ApiError(res.status, e.code || 'ERROR', e.message || fallback);
     }
     return data;
   }
@@ -98,6 +102,8 @@ export async function streamRequest(method, url, body, { onDelta = () => {}, onR
 }
 
 const b = id => `/api/brands/${encodeURIComponent(id)}`;
+// Madde eki yüklemesi: ham dosya gövdesi + özgün ad (indirme adı ve uzantıdan tür tanıma için)
+const fileHeaders = file => ({ 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || '') });
 
 export const api = {
   meta: () => request('GET', '/api/meta'),
@@ -181,9 +187,9 @@ export const api = {
   addWorkItems: (id, lid, items) => request('POST', `${b(id)}/work-lists/${encodeURIComponent(lid)}/items`, { items }),
   updateWorkItem: (id, iid, body) => request('PATCH', `${b(id)}/work-items/${encodeURIComponent(iid)}`, body),
   deleteWorkItem: (id, iid) => request('DELETE', `${b(id)}/work-items/${encodeURIComponent(iid)}`),
-  addWorkItemShot: (id, iid, file) => request('POST', `${b(id)}/work-items/${encodeURIComponent(iid)}/shots`, file, { 'Content-Type': file.type || 'application/octet-stream' }),
+  addWorkItemShot: (id, iid, file) => request('POST', `${b(id)}/work-items/${encodeURIComponent(iid)}/shots`, file, fileHeaders(file)),
   deleteWorkItemShot: (id, iid, sid) => request('DELETE', `${b(id)}/work-items/${encodeURIComponent(iid)}/shots/${encodeURIComponent(sid)}`),
-  addGuideItemShot: (id, gid, itemId, file) => request('POST', `${b(id)}/guides/${encodeURIComponent(gid)}/items/${encodeURIComponent(itemId)}/shots`, file, { 'Content-Type': file.type || 'application/octet-stream' }),
+  addGuideItemShot: (id, gid, itemId, file) => request('POST', `${b(id)}/guides/${encodeURIComponent(gid)}/items/${encodeURIComponent(itemId)}/shots`, file, fileHeaders(file)),
   deleteGuideItemShot: (id, gid, itemId, sid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}/items/${encodeURIComponent(itemId)}/shots/${encodeURIComponent(sid)}`),
   parseWork: (id, text) => request('POST', `${b(id)}/work-parse`, { text }),
   deleteBrandGuideVideo: (id, gid, vid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}/videos/${encodeURIComponent(vid)}`),
