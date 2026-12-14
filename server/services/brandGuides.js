@@ -12,6 +12,7 @@ export const GUIDE_SECTIONS = {
   notes: true,
   videos: true,
   posts: true,
+  linkedin: true,
   worklists: true,
   identity: false,
   social: false,
@@ -141,6 +142,7 @@ function toGuide(r) {
     doneSummary: r.done_summary || '',
     videos,
     posts,
+    linkedinPosts: parseJson(r.linkedin_posts, []),
     status: r.status || 'aktif',
     createdAt: r.created_at,
     updatedAt: r.updated_at
@@ -371,10 +373,46 @@ export function createBrandGuideService({ db, uploadsDir }) {
     return shotFile(uploadsDir, brandId, items[idx].shots, shotId);
   }
 
+  function addLinkedinPost(brandId, id, body = {}) {
+    const cur = row(brandId, id);
+    if (!cur) throw notFound('Kılavuz bulunamadı.');
+    const title = text(body.title, { max: 200 }) || 'LinkedIn paylaşımı';
+    const bodyText = text(body.text, { max: 10000 });
+    if (!bodyText && !title) throw badRequest('Paylaşım metni gerekli.');
+    const contentId = text(body.contentId, { max: 80 });
+    const hashtags = Array.isArray(body.hashtags) ? body.hashtags.map(x => text(x, { max: 60 })).filter(Boolean).slice(0, 20) : [];
+    const entry = {
+      id: newId(),
+      contentId,
+      title,
+      text: bodyText,
+      hashtags,
+      statusLabel: text(body.statusLabel, { max: 60 }),
+      scheduledAt: text(body.scheduledAt, { max: 40 }),
+      addedAt: now()
+    };
+    const list = parseJson(cur.linkedin_posts, []);
+    const idx = contentId ? list.findIndex(x => x.contentId === contentId) : -1;
+    if (idx >= 0) list[idx] = { ...entry, id: list[idx].id };
+    else list.unshift(entry);
+    db.prepare('UPDATE brand_guides SET linkedin_posts = ?, updated_at = ? WHERE id = ? AND brand_id = ?')
+      .run(JSON.stringify(list.slice(0, 80)), now(), id, brandId);
+    return get(brandId, id);
+  }
+
+  function removeLinkedinPost(brandId, id, lid) {
+    const cur = row(brandId, id);
+    if (!cur) throw notFound('Kılavuz bulunamadı.');
+    const list = parseJson(cur.linkedin_posts, []).filter(x => x.id !== lid && x.contentId !== lid);
+    db.prepare('UPDATE brand_guides SET linkedin_posts = ?, updated_at = ? WHERE id = ? AND brand_id = ?')
+      .run(JSON.stringify(list), now(), id, brandId);
+    return get(brandId, id);
+  }
+
   // Marka silinince kılavuz videoları da diskten kalkar (kayıtlar veritabanında CASCADE ile silinir)
   function removeBrandFiles(brandId) {
     try { fs.rmSync(videoDir(brandId), { recursive: true, force: true }); } catch { /* yok */ }
   }
 
-  return { list, get, create, update, remove, uploadVideo, removeVideo, getVideoFile, removeBrandFiles, addItemShot, removeItemShot, getItemShotFile };
+  return { list, get, create, update, remove, uploadVideo, removeVideo, getVideoFile, removeBrandFiles, addItemShot, removeItemShot, getItemShotFile, addLinkedinPost, removeLinkedinPost };
 }

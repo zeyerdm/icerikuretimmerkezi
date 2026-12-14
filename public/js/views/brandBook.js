@@ -4,7 +4,8 @@
 //   tik atılabilir gündem, yapılacaklar, haftanın içerik sayıları, toplantı notları, editlenen videolar.
 import { api } from '../api.js';
 import { esc, icon, toast, loadFonts, pageHead, emptyState, openModal } from '../ui.js';
-import { ownerText } from './workLists.js';
+import { ownerText, renderWorkLists } from './workLists.js';
+import { renderBulletin } from './bulletin.js';
 import { state } from '../app.js';
 import { prepareSlide, slideBlob } from '../postCanvas.js';
 import { downloadBlob, safeName } from '../titlePng.js';
@@ -38,6 +39,7 @@ const SECTION_META = [
   { key: 'notes', label: 'Toplantı notları', desc: 'Toplantı notları tut veya marka notlarından aktar' },
   { key: 'videos', label: 'Editlenen videolar', desc: 'Videoları yükle, toplantıda izlet; her videoya not ve karar ekle' },
   { key: 'posts', label: 'Haftanın postları', desc: 'Post stüdyosundan seç ya da görsel yükle; her posta not ve karar ekle' },
+  { key: 'linkedin', label: 'LinkedIn paylaşımları', desc: 'LinkedIn bölümünden kılavuza eklediğin paylaşımlar' },
   { key: 'worklists', label: 'İş listeleri durumu', desc: 'SEO, kurulum gibi kalıcı listelerin ilerlemesi ve açık kritik maddeler' },
   { key: 'identity', brandLevel: true, label: 'Marka kimliği ve ses', desc: 'Logo, renk paleti, yazı tipleri, ses ve dil' },
   { key: 'social', brandLevel: true, label: 'Sosyal medya planı ve örnekler', desc: 'Kanallar, içerik başlıkları ve tasarım örnekleri' },
@@ -45,7 +47,7 @@ const SECTION_META = [
 ];
 
 const DEFAULT_SECTIONS = {
-  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true, posts: true, worklists: true,
+  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true, posts: true, linkedin: true, worklists: true,
   identity: false, social: false, reels: false
 };
 
@@ -200,7 +202,10 @@ async function renderBook(view, brand, mode, sub = null) {
   let guides = data.guides || [];
   let selectedId = !weeklyMode ? 'classic'
     : sub === 'gecmis' ? 'history'
-      : (sub && guides.some(x => x.id === sub) ? sub : (guides[0]?.id || 'history'));
+      : sub === 'is-listeleri' || sub === 'worklists' ? 'worklists'
+        : sub && sub.startsWith('worklists:') ? sub
+          : sub === 'bulten' || sub === 'bulletin' ? 'bulletin'
+            : (sub && guides.some(x => x.id === sub) ? sub : (guides[0]?.id || 'history'));
   let presentMode = false;
   let showCreateModal = false;
   let showSectionsEditor = false;
@@ -358,13 +363,18 @@ async function renderBook(view, brand, mode, sub = null) {
         </div>
       </div>` : '';
 
-    // Haftalık sayfada iki sekme: Bu hafta (en yeni kılavuz) ve Geçmiş haftalar. Eski bir hafta açıksa geri dönüş bağlantısı.
+    // Haftalık sayfada 4 sekme: Bu hafta, Geçmiş haftalar, İş listeleri, Bülten dökümü.
     const latest = guides[0] || null;
+    const onWorklists = selectedId === 'worklists' || String(selectedId).startsWith('worklists:');
+    const onBulletin = selectedId === 'bulletin';
     const onHistory = selectedId === 'history' || (g && latest && g.id !== latest.id);
-    const tabsHtml = weeklyMode && guides.length ? `
+    const onCurrent = !onHistory && !onWorklists && !onBulletin;
+    const tabsHtml = weeklyMode ? `
       <nav class="tabs bb-week-tabs no-print" aria-label="Haftalar">
-        <button type="button" class="${!onHistory ? 'active' : ''}" ${!onHistory ? 'aria-current="page"' : ''} data-bb-select="${esc(latest.id)}">Bu hafta</button>
+        <button type="button" class="${onCurrent ? 'active' : ''}" ${onCurrent ? 'aria-current="page"' : ''} data-bb-select="${esc(latest ? latest.id : 'history')}">Bu hafta</button>
         <button type="button" class="${onHistory ? 'active' : ''}" ${onHistory ? 'aria-current="page"' : ''} data-bb-select="history">Geçmiş haftalar (${guides.length})</button>
+        <button type="button" class="${onWorklists ? 'active' : ''}" ${onWorklists ? 'aria-current="page"' : ''} data-bb-select="worklists">İş listeleri</button>
+        <button type="button" class="${onBulletin ? 'active' : ''}" ${onBulletin ? 'aria-current="page"' : ''} data-bb-select="bulletin">Bülten dökümü</button>
       </nav>
       ${g && latest && g.id !== latest.id ? `<p class="bb-back no-print"><button type="button" class="link" data-bb-select="history">${icon('back')}Geçmiş haftalara dön</button></p>` : ''}` : '';
     const headHtml = weeklyMode
@@ -530,6 +540,23 @@ async function renderBook(view, brand, mode, sub = null) {
     `) : '';
 
     // Klasik marka kimliği bölümleri (hem klasik görünümde hem haftalık kılavuzda seçiliyse görünür)
+    const linkedinList = (g && Array.isArray(g.linkedinPosts)) ? g.linkedinPosts : [];
+    const linkedinHtml = isWeekly && secEnabled('linkedin') ? S('LinkedIn paylaşımları', `
+      ${linkedinList.length ? `<div class="bb-li-list">${linkedinList.map(lp => `
+        <article class="bb-li-card">
+          <div class="bb-li-head">
+            <div>
+              <b>${esc(lp.title)}</b>
+              <span class="xsmall muted">${[lp.statusLabel, lp.scheduledAt ? dateTr(lp.scheduledAt) : ''].filter(Boolean).join(' · ')}</span>
+            </div>
+            ${!presentMode ? `<button type="button" class="btn btn-sm btn-ghost no-print" data-bb-li-del="${esc(lp.id)}" title="Kılavuzdan kaldır">Kaldır</button>` : ''}
+          </div>
+          ${lp.text ? `<p class="bb-pre bb-li-text">${esc(lp.text)}</p>` : ''}
+          ${(lp.hashtags || []).length ? `<p class="bb-tags">${esc(lp.hashtags.join(' '))}</p>` : ''}
+        </article>`).join('')}</div>`
+        : '<p class="muted">Bu haftaya henüz LinkedIn paylaşımı eklenmedi. LinkedIn → Yazılarım bölümünden "Kılavuza ekle" ile ekleyebilirsin.</p>'}
+    `) : '';
+
     const identityHtml = secEnabled('identity') ? `
       ${S('Marka', `<dl>${row('Marka adı', b.name)}${row('Sektör', b.sector)}${row('Slogan', b.slogan)}</dl>
         ${has(b.description) ? `<p class="bb-lead">${esc(b.description)}</p>` : ''}
@@ -588,6 +615,7 @@ async function renderBook(view, brand, mode, sub = null) {
         ${notesHtml}
         ${videosHtml}
         ${postsHtml}
+        ${linkedinHtml}
         ${isWeekly && (identityHtml || socialHtml || reelsHtml) && !presentMode ? `<div class="bb-brandlevel no-print">${icon('alert')}<span>Aşağıdaki marka bilgileri her hafta aynıdır; toplantıda tekrar konuşmayacaksan bu haftadan kaldır. Kapaktaki logo kalır.</span><button type="button" class="btn btn-sm" data-bb-hide-brandlevel>Bu haftadan kaldır</button></div>` : ''}
         ${identityHtml}
         ${socialHtml}
@@ -597,6 +625,23 @@ async function renderBook(view, brand, mode, sub = null) {
         ${!isWeekly && noteCount ? `<div class="bb-notes-sec">${S('Yönetici notları', Object.keys(NOTE_KINDS).filter(k => notes[k].length).map(k => `<h3>${esc(NOTE_KINDS[k].label)}</h3><ul class="bb-notes">${notes[k].map(nt => `<li class="${nt.pinned ? 'done' : ''}"><span class="bb-nd">${esc(dateTr(nt.createdAt))}</span>${nt.pinned ? '<b class="bb-ok">✓ Yapıldı</b> ' : ''}${esc(nt.body)}</li>`).join('')}</ul>`).join(''))}</div>` : ''}
         <footer class="bb-foot">${esc(b.name)} · ${esc(coverTitle)} · ${esc(today)}</footer>
       </article>`;
+
+    if (onWorklists || onBulletin) {
+      view.innerHTML = `
+        ${headHtml}
+        ${tabsHtml}
+        <div id="bb-sub-slot"></div>
+        ${createModalHtml}
+      `;
+      const slot = view.querySelector('#bb-sub-slot');
+      if (onWorklists) {
+        const listId = String(selectedId).startsWith('worklists:') ? String(selectedId).slice('worklists:'.length) : null;
+        renderWorkLists(slot, brand, listId, { embedded: true });
+      } else {
+        renderBulletin(slot, brand, { embedded: true });
+      }
+      return;
+    }
 
     if (selectedId === 'history') {
       const qLower = historyQuery.trim().toLocaleLowerCase('tr-TR');
@@ -1016,6 +1061,16 @@ async function renderBook(view, brand, mode, sub = null) {
       if (await saveGuidePatch(g.id, { todos: next }, true)) render();
       return;
     }
+    if (t.closest('[data-bb-li-del]')) {
+      const lid = t.closest('[data-bb-li-del]').dataset.bbLiDel;
+      try {
+        const res = await api.deleteGuideLinkedinPost(brand.id, g.id, lid);
+        guides = guides.map(x => (x.id === g.id ? res.guide : x));
+        toast('LinkedIn paylaşımı kılavuzdan kaldırıldı.', 'ok');
+        render();
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
     if (t.closest('[data-bb-clear-carried]')) {
       const key = t.closest('[data-bb-clear-carried]').dataset.bbClearCarried;
       const n = g[key].filter(x => x.carried).length;
@@ -1114,6 +1169,14 @@ function guideToMarkdown(data, g) {
     L.push('## Editlenen videolar', '');
     g.videos.forEach(v => reviewMd(L, v));
     L.push('');
+  }
+  if (g.sections.linkedin && (g.linkedinPosts || []).length) {
+    L.push('## LinkedIn paylaşımları', '');
+    g.linkedinPosts.forEach(lp => {
+      L.push(`### ${lp.title}`, '');
+      if (lp.text) L.push(lp.text, '');
+      if ((lp.hashtags || []).length) L.push(lp.hashtags.join(' '), '');
+    });
   }
   if (g.sections.posts && (g.posts || []).length) {
     L.push('## Haftanın postları', '');

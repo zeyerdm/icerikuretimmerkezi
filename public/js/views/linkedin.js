@@ -2,7 +2,7 @@
 // içeriği) LinkedIn diline uyarlar. LinkedIn görünümünde önizleme ("…daha fazla" kırılımı), kural denetimi, kopyalama ve
 // takvime kaydetme. Doğrudan LinkedIn'e paylaşım yok: kopyala + yapıştır (belge için Post stüdyosundan PDF).
 import { api } from '../api.js';
-import { esc, icon, toast, pageHead } from '../ui.js';
+import { esc, icon, toast, pageHead, openModal } from '../ui.js';
 import { aiModels, modelSelect, busyTimer, aiNote } from '../aiPicker.js';
 import { state } from '../app.js';
 import { mountLinkedinStudio } from './linkedinStudio.js';
@@ -104,7 +104,7 @@ export async function renderLinkedin(view, brand, sub = null) {
         </div>
       </div>
       <div id="li-pane-yazilar" ${showList ? '' : 'hidden'}>
-        ${mine.length ? groups.map(([label, xs]) => xs.length ? `<h4 class="li-group">${label} <span class="count">${xs.length}</span></h4><ul class="li-list">${xs.map(c => `<li><button type="button" class="li-item" data-open="${esc(c.id)}"><b>${esc(c.title)}</b><span class="xsmall muted">${esc(c.typeLabel)} · ${c.scheduledAt ? esc(whenText(c.scheduledAt)) : 'tarih yok'} · ${esc(c.statusLabel)}</span><span class="small li-snip">${esc(String(c.caption || '').slice(0, 160))}</span></button></li>`).join('')}</ul>` : '').join('')
+        ${mine.length ? groups.map(([label, xs]) => xs.length ? `<h4 class="li-group">${label} <span class="count">${xs.length}</span></h4><ul class="li-list">${xs.map(c => `<li class="li-row"><button type="button" class="li-item" data-open="${esc(c.id)}"><b>${esc(c.title)}</b><span class="xsmall muted">${esc(c.typeLabel)} · ${c.scheduledAt ? esc(whenText(c.scheduledAt)) : 'tarih yok'} · ${esc(c.statusLabel)}</span><span class="small li-snip">${esc(String(c.caption || '').slice(0, 160))}</span></button><button type="button" class="btn btn-sm li-guide-btn" data-li-guide="${esc(c.id)}" title="Haftalık marka kılavuzuna ekle">${icon('plus')}Kılavuza ekle</button></li>`).join('')}</ul>` : '').join('')
           : `<div class="empty compact"><h4>Henüz LinkedIn yazısı yok</h4><p>Hızlı yazı ya da İçerik Stüdyosu ile üret; kaydettiklerin burada ve takvimde görünür.</p><button type="button" class="btn btn-primary btn-sm" data-li-tab="yeni">${icon('plus')}Yeni yazı</button></div>`}
       </div>
     </section>
@@ -120,7 +120,7 @@ export async function renderLinkedin(view, brand, sub = null) {
         <div>
           <div class="li-preview" aria-label="LinkedIn önizleme"><div class="li-pv-head"><span class="li-av">${esc((brand.name || '?').charAt(0).toLocaleUpperCase('tr-TR'))}</span><div><b>${esc(brand.name)}</b><span class="xsmall muted">LinkedIn önizleme</span></div></div><div class="li-pv-body" id="li-pv"></div></div>
           <div class="field mt-3"><label for="li-when">Yayın zamanı</label><input class="input" id="li-when" type="datetime-local"><span class="hint">LinkedIn'de hafta içi sabahları (08-10) daha çok görülür.</span></div>
-          <div class="row mt-3 wrap"><button type="button" class="btn" id="li-copy">${icon('copy')}Kopyala</button><button type="button" class="btn" id="li-simplify" title="Teknik terimleri sade, herkesin anlayacağı dile çevir">${icon('sparkle')}Herkesin anlayacağı dile çevir</button><button type="button" class="btn btn-primary" id="li-save">${icon('calendar')}Takvime kaydet</button><button type="button" class="btn btn-ghost" id="li-draft">Taslak olarak kaydet</button><button type="button" class="btn btn-ghost" id="li-new" hidden>Yeni yazı</button></div>
+          <div class="row mt-3 wrap"><button type="button" class="btn" id="li-copy">${icon('copy')}Kopyala</button><button type="button" class="btn" id="li-simplify" title="Teknik terimleri sade, herkesin anlayacağı dile çevir">${icon('sparkle')}Herkesin anlayacağı dile çevir</button><button type="button" class="btn btn-primary" id="li-save">${icon('calendar')}Takvime kaydet</button><button type="button" class="btn" id="li-to-guide">${icon('plus')}Kılavuza ekle</button><button type="button" class="btn btn-ghost" id="li-draft">Taslak olarak kaydet</button><button type="button" class="btn btn-ghost" id="li-new" hidden>Yeni yazı</button></div>
         </div>
       </div>
     </section>`;
@@ -155,6 +155,36 @@ export async function renderLinkedin(view, brand, sub = null) {
     render();
   };
   load({ scheduledAt: nextWorkdayMorning() });
+  const sendToGuide = async payload => {
+    try {
+      const res = await api.brandGuides(brand.id);
+      let gs = res.guides || [];
+      if (!gs.length) {
+        const created = await api.createBrandGuide(brand.id, {
+          title: '1. Hafta Kılavuzu',
+          sections: { weeklySummary: true, agenda: true, todos: true, notes: true, videos: true, posts: true, linkedin: true, worklists: true }
+        });
+        await api.addGuideLinkedinPost(brand.id, created.guide.id, payload);
+        return toast(`"${created.guide.title}" oluşturuldu ve paylaşım eklendi.`, 'success');
+      }
+      if (gs.length === 1) {
+        await api.addGuideLinkedinPost(brand.id, gs[0].id, payload);
+        return toast(`Haftalık kılavuza eklendi (${gs[0].title}).`, 'success');
+      }
+      openModal({
+        title: 'Hangi haftalık kılavuza eklensin?',
+        submitLabel: 'Kılavuza ekle',
+        body: `<div class="field"><label for="li-g-pick">Kılavuz seç</label><select class="select" id="li-g-pick" name="guideId">${gs.map(g => `<option value="${esc(g.id)}">${esc(g.title)}${g.weekLabel ? ' · ' + esc(g.weekLabel) : ''}</option>`).join('')}</select></div>`,
+        onSubmit: async fd => {
+          const gid = String(fd.get('guideId') || gs[0].id);
+          const picked = gs.find(x => x.id === gid) || gs[0];
+          await api.addGuideLinkedinPost(brand.id, gid, payload);
+          toast(`Haftalık kılavuza eklendi (${picked.title}).`, 'success');
+        }
+      });
+    } catch (err) { toast(err.message, 'error'); }
+  };
+
   mountLinkedinStudio($('#li-pane-studyo'), brand, models, {
     posts: (postsR.posts || []).filter(p => !p.archived),
     prompts: (promptsR.prompts || []).filter(p => p.plan),
@@ -181,6 +211,12 @@ export async function renderLinkedin(view, brand, sub = null) {
       try { history.replaceState(null, '', `#/m/${brand.id}/linkedin${TAB_PATH[t]}`); } catch { /* yok */ } $('#li-pane-studyo').hidden = t !== 'studyo'; $('#li-pane-istihbarat').hidden = t !== 'istihbarat'; $('#li-pane-yeni').hidden = t !== 'yeni'; $('#li-pane-yazilar').hidden = t !== 'yazilar'; if (t !== 'yeni') $('#li-editor').hidden = true; return; }
     if (e.target.closest('#li-manual')) { load({ contentId: null, show: true, title: $('#li-brief').value.trim().slice(0, 80), text: '', tags: [], type: 'linkedin', scheduledAt: nextWorkdayMorning() }); $('#li-text').focus(); return; }
     if (e.target.closest('[data-more]')) { const r = $('.li-rest'); if (r) { r.hidden = false; e.target.closest('.li-pv-text').hidden = true; } return; }
+    const gbtn = e.target.closest('[data-li-guide]');
+    if (gbtn) {
+      const c = (contentsR.contents || []).find(x => x.id === gbtn.dataset.liGuide);
+      if (c) sendToGuide({ contentId: c.id, title: c.title, text: c.caption || '', hashtags: c.hashtags || [], statusLabel: c.statusLabel || '', scheduledAt: c.scheduledAt || '' });
+      return;
+    }
     const op = e.target.closest('[data-open]');
     if (op) {
       const c = (contentsR.contents || []).find(x => x.id === op.dataset.open);
@@ -201,6 +237,11 @@ export async function renderLinkedin(view, brand, sub = null) {
         toast(r.issues.length ? 'Yazı hazır; altta önerilere bak.' : 'Yazı hazır. Kontrol edip kopyala ya da takvime kaydet.', 'success');
       } catch (err) { toast(err.message, 'error', 8000); }
       return;
+    }
+    if (btn.id === 'li-to-guide') {
+      const t = $('#li-text').value.trim();
+      if (!t) return toast('Önce yazı metnini yaz.', 'error');
+      return sendToGuide({ contentId: draft.contentId || '', title: $('#li-title').value.trim() || 'LinkedIn paylaşımı', text: t, hashtags: tagsOf($('#li-tags').value), statusLabel: draft.contentId ? 'Kayıtlı' : 'Taslak', scheduledAt: $('#li-when').value || '' });
     }
     if (btn.id === 'li-simplify') {
       const t = $('#li-text').value.trim();

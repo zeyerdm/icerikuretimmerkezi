@@ -1014,7 +1014,7 @@ const MIGRATIONS = [
   `
   ALTER TABLE work_items ADD COLUMN shots TEXT NOT NULL DEFAULT '[]';
   `,
-  // Bülten dökümü: markanın haftalık yaptıkları (sistemden toplanan + elle eklenen maddeler), haftanın pazartesisiyle anahtarlanır.
+  // Bülten dökümü: markanın haftalık yaptıkları (sistemden toplanan + elle eklenen maddeler), haftanın pazartesisisiyle anahtarlanır.
   // items: [{id, source: 'sistem'|'elle', ref, cat, title, text, date, value, include, edited}], dismissed: silinen sistem maddelerinin ref'leri
   `
   CREATE TABLE bulletin_digests (
@@ -1029,6 +1029,10 @@ const MIGRATIONS = [
     updated_at TEXT NOT NULL,
     UNIQUE (brand_id, week_start)
   );
+  `,
+  // Haftalık marka kılavuzuna eklenen LinkedIn paylaşımları
+  `
+  ALTER TABLE brand_guides ADD COLUMN linkedin_posts TEXT NOT NULL DEFAULT '[]';
   `
 ];
 

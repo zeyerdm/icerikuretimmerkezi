@@ -191,6 +191,8 @@ export const api = {
   deleteWorkItemShot: (id, iid, sid) => request('DELETE', `${b(id)}/work-items/${encodeURIComponent(iid)}/shots/${encodeURIComponent(sid)}`),
   addGuideItemShot: (id, gid, itemId, file) => request('POST', `${b(id)}/guides/${encodeURIComponent(gid)}/items/${encodeURIComponent(itemId)}/shots`, file, fileHeaders(file)),
   deleteGuideItemShot: (id, gid, itemId, sid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}/items/${encodeURIComponent(itemId)}/shots/${encodeURIComponent(sid)}`),
+  addGuideLinkedinPost: (id, gid, body) => request('POST', `${b(id)}/guides/${encodeURIComponent(gid)}/linkedin`, body),
+  deleteGuideLinkedinPost: (id, gid, lid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}/linkedin/${encodeURIComponent(lid)}`),
   parseWork: (id, text) => request('POST', `${b(id)}/work-parse`, { text }),
   deleteBrandGuideVideo: (id, gid, vid) => request('DELETE', `${b(id)}/guides/${encodeURIComponent(gid)}/videos/${encodeURIComponent(vid)}`),
 

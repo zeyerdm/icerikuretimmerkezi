@@ -90,12 +90,18 @@ function pick(key) {
   input.type = 'file';
   input.accept = ACCEPT;
   input.multiple = true;
-  input.onchange = () => {
+  // Bazı tarayıcılar sayfaya eklenmemiş dosya kutusunu açmaz
+  input.hidden = true;
+  document.body.appendChild(input);
+  const cleanup = () => { try { input.remove(); } catch { /* yok */ } };
+  input.addEventListener('change', () => {
     const all = [...(input.files || [])];
     const ok = filesOf(all);
+    cleanup();
     if (ok.length < all.length) toast('Bazı dosyalar desteklenmeyen türde olduğu için eklenmedi.', 'error');
     send(key, ok);
-  };
+  });
+  input.addEventListener('cancel', cleanup);
   input.click();
 }
 
@@ -140,7 +146,7 @@ function installOnce() {
     const files = pastedFiles(e.clipboardData);
     if (!files.length) return; // metin yapıştırma olduğu gibi çalışır
     e.preventDefault();
-    send(target, files.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], `ekran-goruntusu-${Date.now()}-${i}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type }))));
+    send(target, files.map((f, i) => (f.name && f.name !== 'image.png' ? f : new File([f], `ekran-goruntusu-${Date.now()}-${i}.${((f.type || 'image/png').split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type || 'image/png' }))));
   });
 
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && target) clearTarget(); });

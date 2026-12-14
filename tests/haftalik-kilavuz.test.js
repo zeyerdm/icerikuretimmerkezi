@@ -233,3 +233,37 @@ test('arayüz: Haftalık kılavuz ayrı menüde; hafta başlatılır, gündeme m
     assert.deepEqual(problems, []);
   } finally { await browser.close(); await s.stop(); }
 });
+
+test('LinkedIn paylaşımları haftalık kılavuza eklenir, güncellenir ve kaldırılır', async () => {
+  const s = await startServer();
+  try {
+    const b = (await s.request('POST', '/api/brands', { name: 'LinkedIn Marka' })).data.brand;
+    const g = (await s.request('POST', `/api/brands/${b.id}/guides`, { title: '1. Hafta' })).data.guide;
+
+    const add1 = await s.request('POST', `/api/brands/${b.id}/guides/${g.id}/linkedin`, {
+      contentId: 'li-1',
+      title: 'Yapay zekâ ve hukuk',
+      text: 'Örnek LinkedIn paylaşım metni.',
+      hashtags: ['#LegalTech', '#Zanvas'],
+      statusLabel: 'Taslak'
+    });
+    assert.equal(add1.status, 201);
+    assert.equal(add1.data.guide.linkedinPosts.length, 1);
+    assert.equal(add1.data.guide.linkedinPosts[0].title, 'Yapay zekâ ve hukuk');
+
+    // Aynı contentId tekrar eklenirse üstüne yazar, çoğaltmaz
+    const add2 = await s.request('POST', `/api/brands/${b.id}/guides/${g.id}/linkedin`, {
+      contentId: 'li-1',
+      title: 'Yapay zekâ ve hukuk v2',
+      text: 'Güncellenmiş metin.'
+    });
+    assert.equal(add2.status, 201);
+    assert.equal(add2.data.guide.linkedinPosts.length, 1);
+    assert.equal(add2.data.guide.linkedinPosts[0].title, 'Yapay zekâ ve hukuk v2');
+
+    const lid = add2.data.guide.linkedinPosts[0].id;
+    const del = await s.request('DELETE', `/api/brands/${b.id}/guides/${g.id}/linkedin/${lid}`);
+    assert.equal(del.status, 200);
+    assert.equal(del.data.guide.linkedinPosts.length, 0);
+  } finally { await s.stop(); }
+});

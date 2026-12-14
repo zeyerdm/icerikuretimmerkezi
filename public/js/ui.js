@@ -369,3 +369,81 @@ export function initSuggest() {
     el.dispatchEvent(ev);
   });
 }
+
+// Kendi yazı tipiyle önizlemeli font seçici (yerel <select> Windows/Chrome'da Google Font göstermez)
+let fpBound = false;
+function ensureFontPickerEvents() {
+  if (fpBound || typeof document === 'undefined') return;
+  fpBound = true;
+  const closeAll = (except = null) => {
+    document.querySelectorAll('.fp-menu:not([hidden])').forEach(m => {
+      const fp = m.closest('.fp');
+      if (fp === except) return;
+      m.hidden = true;
+      const btn = fp && fp.querySelector('.fp-btn');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    });
+  };
+  document.addEventListener('click', e => {
+    const opt = e.target.closest('.fp-opt');
+    if (opt) {
+      const fp = opt.closest('.fp');
+      const val = opt.dataset.fpVal || '';
+      const input = fp.querySelector('input[type="hidden"]');
+      const label = fp.querySelector('.fp-val');
+      const btn = fp.querySelector('.fp-btn');
+      const menu = fp.querySelector('.fp-menu');
+      fp.querySelectorAll('.fp-opt.is-sel').forEach(x => x.classList.remove('is-sel'));
+      opt.classList.add('is-sel');
+      if (label) {
+        label.textContent = val || 'Seçilmedi';
+        label.style.fontFamily = val ? `'${val}', sans-serif` : 'inherit';
+      }
+      if (menu) menu.hidden = true;
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+      if (input) {
+        input.value = val;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      return;
+    }
+    const btn = e.target.closest('.fp-btn');
+    if (btn) {
+      const fp = btn.closest('.fp');
+      const menu = fp && fp.querySelector('.fp-menu');
+      if (!menu) return;
+      const opening = menu.hidden;
+      closeAll(fp);
+      if (opening) {
+        const list = String(fp.dataset.fpFonts || '').split('|').filter(Boolean);
+        if (list.length) loadFonts(list);
+        menu.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+        const sel = menu.querySelector('.fp-opt.is-sel');
+        if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
+      } else {
+        menu.hidden = true;
+        btn.setAttribute('aria-expanded', 'false');
+      }
+      return;
+    }
+    if (!e.target.closest('.fp')) closeAll();
+  });
+}
+
+export function fontPickerHtml({ id, value = '', fonts = [], allowEmpty = false, attr = '' } = {}) {
+  ensureFontPickerEvents();
+  if (value) loadFonts([value]);
+  const list = [...new Set(fonts.filter(Boolean))];
+  return `<div class="fp" data-fp data-fp-fonts="${esc(list.join('|'))}">
+    <input type="hidden" ${attr} value="${esc(value)}">
+    <button type="button" class="select fp-btn" id="${esc(id)}" aria-haspopup="listbox" aria-expanded="false">
+      <span class="fp-val" style="font-family:${value ? `'${esc(value)}',sans-serif` : 'inherit'}">${esc(value || 'Seçilmedi')}</span>
+    </button>
+    <div class="fp-menu" role="listbox" hidden>
+      ${allowEmpty ? `<button type="button" class="fp-opt ${!value ? 'is-sel' : ''}" data-fp-val="">Seçilmedi</button>` : ''}
+      ${list.map(f => `<button type="button" class="fp-opt ${f === value ? 'is-sel' : ''}" data-fp-val="${esc(f)}" style="font-family:'${esc(f)}',sans-serif">${esc(f)}</button>`).join('')}
+    </div>
+  </div>`;
+}

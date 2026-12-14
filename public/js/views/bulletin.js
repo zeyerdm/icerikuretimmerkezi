@@ -23,7 +23,7 @@ const shortDate = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('tr-TR'
 // Sayfa durumu sayfalar arası korunur (geri dönünce aynı hafta/ay açılır)
 const st = { mode: 'hafta', ws: null, month: null, tpl: TEMPLATES[0][0] };
 
-export async function renderBulletin(view, brand) {
+export async function renderBulletin(view, brand, { embedded = false } = {}) {
   if (!st.ws) st.ws = mondayOf(istToday());
   if (!st.month) st.month = istToday().slice(0, 7);
   let cats = {};
@@ -142,7 +142,7 @@ export async function renderBulletin(view, brand) {
   }
 
   view.innerHTML = `
-    ${pageHead({ title: 'Bülten dökümü', desc: 'Sistem her hafta tamamlanan içerikleri, işleri, kılavuz maddelerini ve rakamları toplar. Düzenle, sırala, sistem dışında yaptıklarınızı ekle; sonra tek tıkla bülten şablonuna aktar.' })}
+    ${embedded ? '' : pageHead({ title: 'Bülten dökümü', desc: 'Sistem her hafta tamamlanan içerikleri, işleri, kılavuz maddelerini ve rakamları toplar. Düzenle, sırala, sistem dışında yaptıklarınızı ekle; sonra tek tıkla bülten şablonuna aktar.' })}
     <div class="bd-bar card">
       <div class="seg" role="tablist" aria-label="Dönem">
         <button type="button" role="tab" data-bd-mode="hafta">Haftalık</button>

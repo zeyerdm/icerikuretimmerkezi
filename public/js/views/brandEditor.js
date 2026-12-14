@@ -3,7 +3,7 @@
 // Yeni marka oluştururken yalnız profil bölümü gösterilir. Kütüphane: views/library.js
 import { api } from '../api.js';
 import { aiModels, modelSelect, busyTimer, aiNote } from '../aiPicker.js';
-import { esc, icon, toast, loadFonts, pageHead, skeletonPage, openModal, suggest } from '../ui.js';
+import { esc, icon, toast, loadFonts, pageHead, skeletonPage, openModal, suggest, fontPickerHtml } from '../ui.js';
 import { state, refreshBrands, go } from '../app.js';
 import { identityHead, bindIdentityActions } from './identity.js';
 
@@ -112,11 +112,7 @@ export async function renderBrandEditor(view, brandId, initialTab) {
       </div><span class="hint">${hint}</span></div>`;
 
   const fontSelect = (key, label) => `
-    <div class="field"><label for="font-${key}">${label}</label>
-      <select class="select" id="font-${key}" data-font="${key}">
-        <option value="">Seçilmedi</option>
-        ${state.meta.fonts.map(f => `<option ${draft.fonts[key] === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}
-      </select></div>`;
+    <div class="field"><label for="font-${key}">${label}</label>${fontPickerHtml({ id: `font-${key}`, value: draft.fonts[key], fonts: state.meta.fonts, allowEmpty: true, attr: `data-font="${key}"` })}</div>`;
 
   function visualForm() {
     return `
