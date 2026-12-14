@@ -196,8 +196,9 @@ export async function renderPosts(view, brand, sub) {
   }
 
   // Ortak şablon kütüphanesi: bütün markalarda kullanılır; önizleme bu markanın renk, font, logo ve maskotuyla
-  const shCatOf = t => (t.builtin ? t.kindLabel : 'Markalardan');
-  const shCats = [...sharedTpls.reduce((m, t) => m.set(shCatOf(t), (m.get(shCatOf(t)) || 0) + 1), new Map())].sort((a, b) => (a[0] === 'Markalardan') - (b[0] === 'Markalardan') || b[1] - a[1]);
+  // Bülten şablonları (aylık / haftalık bülten, gündem notu, yeni sayı duyurusu) kendi kategorisinde ve en başta
+  const shCatOf = t => (t.builtin ? (String(t.id).startsWith('hazir-bulten-') ? 'Bülten' : t.kindLabel) : 'Markalardan');
+  const shCats = [...sharedTpls.reduce((m, t) => m.set(shCatOf(t), (m.get(shCatOf(t)) || 0) + 1), new Map())].sort((a, b) => (a[0] === 'Markalardan') - (b[0] === 'Markalardan') || (b[0] === 'Bülten') - (a[0] === 'Bülten') || b[1] - a[1]);
   view.insertAdjacentHTML('beforeend', `<section class="card mt-4" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span><button type="button" class="btn btn-sm btn-ghost" id="sh-stock" title="Şablonlardaki fotoğraf alanlarını markana uygun stok fotoğraflarla doldurur">${icon('image')} Şablon görselleri</button></div>
     ${sharedTpls.length ? `<div class="chips mb-3" id="sh-cats" role="group" aria-label="Şablon kategorisi"><button type="button" class="chip active" data-sh-cat="">Tümü <small>${sharedTpls.length}</small></button>${shCats.map(([k, n]) => `<button type="button" class="chip" data-sh-cat="${esc(k)}">${esc(k)} <small>${n}</small></button>`).join('')}</div><div class="post-grid" id="sh-grid">${sharedTpls.map(t => `<div class="post-card tpl-card" data-sh-item="${esc(shCatOf(t))}">
       <div class="post-thumb"><canvas data-shared-thumb="${esc(t.id)}" aria-hidden="true"></canvas></div>
