@@ -2,6 +2,7 @@
 // Her madde: öncelik grubu, sorun, yapılacak, roller (birden çok) + isteğe bağlı kişi, durum, not.
 import { badRequest, notFound, newId, now, text, oneOf } from '../lib/http.js';
 import { WORK_GROUPS, WORK_ROLES, WORK_STATUSES } from '../lib/workParse.js';
+import { cleanShots, saveShot, deleteShotFiles, shotFile } from '../lib/shots.js';
 
 const parseJson = (raw, fallback) => { try { return JSON.parse(raw); } catch { return fallback; } };
 
@@ -15,6 +16,7 @@ function toItem(r) {
   return {
     id: r.id, listId: r.list_id, grp: r.grp, problem: r.problem, action: r.action,
     roles: parseJson(r.roles, []), person: r.person, status: r.status, note: r.note,
+    shots: cleanShots(parseJson(r.shots || '[]', [])).map(x => ({ id: x.id, mime: x.mime, url: `/api/brands/${r.brand_id}/work-items/${r.id}/shots/${x.id}` })),
     position: r.position, doneAt: r.done_at || null, createdAt: r.created_at, updatedAt: r.updated_at
   };
 }
@@ -28,7 +30,7 @@ function counts(items) {
   };
 }
 
-export function createWorkListService({ db }) {
+export function createWorkListService({ db, uploadsDir = null }) {
   const listRow = (brandId, id) => db.prepare('SELECT * FROM work_lists WHERE id = ? AND brand_id = ?').get(id, brandId);
   const itemRow = (brandId, id) => db.prepare('SELECT * FROM work_items WHERE id = ? AND brand_id = ?').get(id, brandId);
   const itemsOf = listId => db.prepare('SELECT * FROM work_items WHERE list_id = ? ORDER BY position, created_at').all(listId).map(toItem);
@@ -67,8 +69,11 @@ export function createWorkListService({ db }) {
     return get(brandId, id);
   }
 
+  const shotsOf = r => cleanShots(parseJson(r.shots || '[]', []));
+
   function remove(brandId, id) {
     if (!listRow(brandId, id)) throw notFound('İş listesi bulunamadı.');
+    if (uploadsDir) for (const r of db.prepare('SELECT shots FROM work_items WHERE list_id = ?').all(id)) deleteShotFiles(uploadsDir, brandId, shotsOf(r));
     db.prepare('DELETE FROM work_lists WHERE id = ?').run(id);
   }
 
@@ -128,8 +133,41 @@ export function createWorkListService({ db }) {
   function removeItem(brandId, id) {
     const cur = itemRow(brandId, id);
     if (!cur) throw notFound('Madde bulunamadı.');
+    if (uploadsDir) deleteShotFiles(uploadsDir, brandId, shotsOf(cur));
     db.prepare('DELETE FROM work_items WHERE id = ?').run(id);
   }
 
-  return { list, get, create, update, remove, addItems, updateItem, removeItem };
+  // Ekran görüntüleri
+  function setShots(brandId, cur, shots) {
+    const ts = now();
+    db.prepare('UPDATE work_items SET shots = ?, updated_at = ? WHERE id = ?').run(JSON.stringify(shots), ts, cur.id);
+    db.prepare('UPDATE work_lists SET updated_at = ? WHERE id = ?').run(ts, cur.list_id);
+    return toItem(itemRow(brandId, cur.id));
+  }
+
+  function addShot(brandId, id, buffer) {
+    if (!uploadsDir) throw badRequest('Ekran görüntüsü bu kurulumda eklenemiyor.');
+    const cur = itemRow(brandId, id);
+    if (!cur) throw notFound('Madde bulunamadı.');
+    const shots = shotsOf(cur);
+    return setShots(brandId, cur, [...shots, saveShot(uploadsDir, brandId, buffer, shots)]);
+  }
+
+  function removeShot(brandId, id, shotId) {
+    const cur = itemRow(brandId, id);
+    if (!cur) throw notFound('Madde bulunamadı.');
+    const shots = shotsOf(cur);
+    const target = shots.find(x => x.id === shotId);
+    if (!target) throw notFound('Ekran görüntüsü bulunamadı.');
+    if (uploadsDir) deleteShotFiles(uploadsDir, brandId, [target]);
+    return setShots(brandId, cur, shots.filter(x => x.id !== shotId));
+  }
+
+  function getShotFile(brandId, id, shotId) {
+    const cur = itemRow(brandId, id);
+    if (!cur || !uploadsDir) throw notFound('Madde bulunamadı.');
+    return shotFile(uploadsDir, brandId, shotsOf(cur), shotId);
+  }
+
+  return { list, get, create, update, remove, addItems, updateItem, removeItem, addShot, removeShot, getShotFile };
 }

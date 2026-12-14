@@ -1009,6 +1009,10 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_work_items_list ON work_items(list_id, position);
   CREATE INDEX idx_work_items_brand ON work_items(brand_id);
+  `,
+  // İş listesi maddelerine ekran görüntüleri (JSON: [{id, file, mime, size, createdAt}])
+  `
+  ALTER TABLE work_items ADD COLUMN shots TEXT NOT NULL DEFAULT '[]';
   `
 ];
 

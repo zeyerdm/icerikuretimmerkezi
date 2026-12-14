@@ -4,6 +4,7 @@
 import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, openModal } from '../ui.js';
 import { downloadBlob, safeName } from '../titlePng.js';
+import { bindShots, shotThumbs, shotAddButton, markShotTarget } from '../shots.js';
 
 export const GROUPS = [
   { key: 'kritik', label: 'Kritik', hint: 'önce bunlar' },
@@ -187,14 +188,16 @@ async function renderList(view, brand, listId) {
     const shown = visible();
     for (const id of [...selected]) if (!shown.some(i => i.id === id)) selected.delete(id);
     const row = i => `
-      <li class="wl-item st-${i.status}${selected.has(i.id) ? ' is-sel' : ''}" data-id="${esc(i.id)}">
+      <li class="wl-item st-${i.status}${selected.has(i.id) ? ' is-sel' : ''}" data-id="${esc(i.id)}" data-shot-key="${esc(i.id)}">
         <input type="checkbox" class="wl-sel" data-wl-sel="${esc(i.id)}" ${selected.has(i.id) ? 'checked' : ''} aria-label="Seç: ${esc(clip(i.action, 60))}">
         <div class="wl-body">
           <p class="wl-action">${esc(i.action)}</p>
           ${i.problem ? `<p class="wl-problem"><b>Sorun:</b> ${esc(i.problem)}</p>` : ''}
           ${i.note ? `<p class="wl-note">${esc(i.note)}</p>` : ''}
           ${i.roles.length || i.person ? `<p class="wl-owners">${i.roles.map(r => { const m = ROLES.find(x => x.key === r); return `<span class="wl-role">${m.emoji} ${esc(m.label)}</span>`; }).join('')}${i.person ? `<span class="wl-person">${esc(i.person)}</span>` : ''}</p>` : ''}
+          ${shotThumbs(i.shots)}
         </div>
+        ${shotAddButton('wl-shot-add')}
         <select class="wl-status" data-wl-status="${esc(i.id)}" aria-label="Durum">${STATUSES.map(([k, l]) => `<option value="${k}" ${i.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
         ${moreMenu([
           `<button type="button" role="menuitem" data-wl-edit="${esc(i.id)}">${icon('edit')}Düzenle</button>`,
@@ -245,6 +248,11 @@ async function renderList(view, brand, listId) {
   }
 
   const byId = id => list.items.find(i => i.id === id);
+  const putItem = item => { list.items = list.items.map(i => (i.id === item.id ? item : i)); render(); markShotTarget(); };
+  bindShots(view, {
+    upload: async (id, file) => putItem((await api.addWorkItemShot(brand.id, id, file)).item),
+    remove: async (id, sid) => putItem((await api.deleteWorkItemShot(brand.id, id, sid)).item)
+  });
 
   view.onclick = async e => {
     const t = e.target;

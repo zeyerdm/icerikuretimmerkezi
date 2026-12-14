@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { badRequest, notFound, newId, now, text, oneOf } from '../lib/http.js';
+import { cleanShots, saveShot, deleteShotFiles, copyShots, shotFile } from '../lib/shots.js';
 
 export const GUIDE_SECTIONS = {
   weeklySummary: true,
@@ -62,7 +63,8 @@ function cleanSections(input) {
   return out;
 }
 
-function cleanItems(list, kind) {
+// shotsById: sunucudaki mevcut maddelerin ekran görüntüleri; istemci görsel listesini değiştiremez, yalnız madde id'si eşleşirse korunur.
+function cleanItems(list, kind, shotsById = new Map()) {
   if (!Array.isArray(list)) return [];
   return list
     .map(item => {
@@ -77,6 +79,8 @@ function cleanItems(list, kind) {
       if (ref) out.ref = ref;
       // Önceki haftadan aktarılan madde işaretli kalır (toplantıda tek tıkla temizlenebilsin)
       if (item.carried === true) out.carried = true;
+      const shots = shotsById.get(out.id);
+      if (shots && shots.length) out.shots = shots;
       return out;
     })
     .filter(Boolean)
@@ -106,6 +110,12 @@ function mergeMedia(current, incoming, kind) {
   return out;
 }
 
+const shotsMap = items => new Map(items.filter(x => x && x.id).map(x => [String(x.id), cleanShots(x.shots)]));
+const allShots = items => items.flatMap(x => cleanShots(x && x.shots));
+const withShotUrls = (r, items) => items.map(x => (x.shots && x.shots.length
+  ? { ...x, shots: cleanShots(x.shots).map(s => ({ id: s.id, mime: s.mime, url: `/api/brands/${r.brand_id}/guides/${r.id}/items/${x.id}/shots/${s.id}` })) }
+  : x));
+
 function toGuide(r) {
   if (!r) return null;
   const media = parseJson(r.videos, []).map(v => ({
@@ -125,8 +135,8 @@ function toGuide(r) {
     weekStart: r.week_start || '',
     weekEnd: r.week_end || '',
     sections: cleanSections(parseJson(r.sections, {})),
-    agenda: parseJson(r.agenda, []),
-    todos: parseJson(r.todos, []),
+    agenda: withShotUrls(r, parseJson(r.agenda, [])),
+    todos: withShotUrls(r, parseJson(r.todos, [])),
     notes: r.notes || '',
     doneSummary: r.done_summary || '',
     videos,
@@ -168,8 +178,15 @@ export function createBrandGuideService({ db, uploadsDir }) {
     if (body.carryOverFromId) {
       const prev = row(brandId, String(body.carryOverFromId));
       if (prev) {
-        const prevAgenda = parseJson(prev.agenda, []).filter(x => !x.done).map(x => ({ ...x, id: newId(), carried: true }));
-        const prevTodos = parseJson(prev.todos, []).filter(x => !x.done).map(x => ({ ...x, id: newId(), carried: true }));
+        const carry = x => {
+          const out = { ...x, id: newId(), carried: true };
+          delete out.shots;
+          const shots = copyShots(uploadsDir, brandId, x.shots);
+          if (shots.length) out.shots = shots;
+          return out;
+        };
+        const prevAgenda = parseJson(prev.agenda, []).filter(x => !x.done).map(carry);
+        const prevTodos = parseJson(prev.todos, []).filter(x => !x.done).map(carry);
         if (!agenda.length) agenda = prevAgenda;
         if (!todos.length) todos = prevTodos;
         if (!body.sections) sections = { ...cleanSections(parseJson(prev.sections, {})), identity: false, social: false, reels: false };
@@ -204,8 +221,14 @@ export function createBrandGuideService({ db, uploadsDir }) {
     if (!title) throw badRequest('Kılavuz başlığı boş bırakılamaz.');
 
     const nextSections = body.sections !== undefined ? cleanSections(body.sections) : parseJson(cur.sections, GUIDE_SECTIONS);
-    const nextAgenda = body.agenda !== undefined ? cleanItems(body.agenda, 'agenda') : parseJson(cur.agenda, []);
-    const nextTodos = body.todos !== undefined ? cleanItems(body.todos, 'todos') : parseJson(cur.todos, []);
+    const curAgenda = parseJson(cur.agenda, []);
+    const curTodos = parseJson(cur.todos, []);
+    const curShots = shotsMap([...curAgenda, ...curTodos]);
+    const nextAgenda = body.agenda !== undefined ? cleanItems(body.agenda, 'agenda', curShots) : curAgenda;
+    const nextTodos = body.todos !== undefined ? cleanItems(body.todos, 'todos', curShots) : curTodos;
+    // Silinen maddelerin ekran görüntüleri diskten de kalkar
+    const keptShots = new Set(allShots([...nextAgenda, ...nextTodos]).map(x => x.file));
+    deleteShotFiles(uploadsDir, brandId, allShots([...curAgenda, ...curTodos]).filter(x => !keptShots.has(x.file)));
     const curMedia = parseJson(cur.videos, []);
     const curVideos = curMedia.filter(v => kindOf(v) === 'video');
     const curPosts = curMedia.filter(v => kindOf(v) === 'post');
@@ -246,6 +269,7 @@ export function createBrandGuideService({ db, uploadsDir }) {
       if (!v.file) continue;
       try { fs.unlinkSync(path.join(videoDir(brandId), path.basename(v.file))); } catch { /* yok */ }
     }
+    deleteShotFiles(uploadsDir, brandId, allShots([...parseJson(cur.agenda, []), ...parseJson(cur.todos, [])]));
     db.prepare('DELETE FROM brand_guides WHERE id = ? AND brand_id = ?').run(id, brandId);
     return { deleted: true };
   }
@@ -304,10 +328,53 @@ export function createBrandGuideService({ db, uploadsDir }) {
     return { path: filePath, mime: v.mime || 'video/mp4', size: fs.statSync(filePath).size, title: v.title };
   }
 
+  // Gündem / yapılacak maddesine ekran görüntüsü
+  function findItem(cur, itemId) {
+    for (const key of ['agenda', 'todos']) {
+      const items = parseJson(cur[key], []);
+      const idx = items.findIndex(x => x && x.id === itemId);
+      if (idx >= 0) return { key, items, idx };
+    }
+    throw notFound('Madde bulunamadı.');
+  }
+  function saveItems(brandId, id, key, items) {
+    db.prepare(`UPDATE brand_guides SET ${key === 'agenda' ? 'agenda' : 'todos'} = ?, updated_at = ? WHERE id = ? AND brand_id = ?`)
+      .run(JSON.stringify(items), now(), id, brandId);
+    return get(brandId, id);
+  }
+  function addItemShot(brandId, id, itemId, buffer) {
+    const cur = row(brandId, id);
+    if (!cur) throw notFound('Kılavuz bulunamadı.');
+    const { key, items, idx } = findItem(cur, itemId);
+    const shots = cleanShots(items[idx].shots);
+    items[idx] = { ...items[idx], shots: [...shots, saveShot(uploadsDir, brandId, buffer, shots)] };
+    return saveItems(brandId, id, key, items);
+  }
+  function removeItemShot(brandId, id, itemId, shotId) {
+    const cur = row(brandId, id);
+    if (!cur) throw notFound('Kılavuz bulunamadı.');
+    const { key, items, idx } = findItem(cur, itemId);
+    const shots = cleanShots(items[idx].shots);
+    const target = shots.find(x => x.id === shotId);
+    if (!target) throw notFound('Ekran görüntüsü bulunamadı.');
+    deleteShotFiles(uploadsDir, brandId, [target]);
+    const rest = shots.filter(x => x.id !== shotId);
+    const next = { ...items[idx], shots: rest };
+    if (!rest.length) delete next.shots;
+    items[idx] = next;
+    return saveItems(brandId, id, key, items);
+  }
+  function getItemShotFile(brandId, id, itemId, shotId) {
+    const cur = row(brandId, id);
+    if (!cur) throw notFound('Kılavuz bulunamadı.');
+    const { items, idx } = findItem(cur, itemId);
+    return shotFile(uploadsDir, brandId, items[idx].shots, shotId);
+  }
+
   // Marka silinince kılavuz videoları da diskten kalkar (kayıtlar veritabanında CASCADE ile silinir)
   function removeBrandFiles(brandId) {
     try { fs.rmSync(videoDir(brandId), { recursive: true, force: true }); } catch { /* yok */ }
   }
 
-  return { list, get, create, update, remove, uploadVideo, removeVideo, getVideoFile, removeBrandFiles };
+  return { list, get, create, update, remove, uploadVideo, removeVideo, getVideoFile, removeBrandFiles, addItemShot, removeItemShot, getItemShotFile };
 }
