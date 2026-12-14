@@ -255,4 +255,131 @@ function announce() {
   ] } };
 }
 
-export const NEWSLETTER_TEMPLATES = [monthly(), weekly(), brief(), announce()];
+
+// --- Ferah kurumsal seri: açık mavi geçişli zemin, canlı kurumsal mavi, yuvarlak köşeli fotoğraflar, cam etkili yarı saydam kartlar,
+// kalın sade başlıklar. Kurum içi / kariyer bülteni için (çalışan hikâyesi, etkinlik takvimi, rakamlar).
+const BLUE = '#1565c0';
+const SKY = '#e6f1fb';
+const MID = '#64b5f6';
+const DEEP = '#0d2b4e';
+const SOFT = '#4a6582';
+const HEAD = 'Outfit';
+const H = 1350;
+// Açık zemin: üstten açık maviye, alta beyaza geçiş + iki büyük saydam daire (cam parıltısı)
+const airy = () => [
+  R(0, 0, W, H, SKY, { fixed: true, locked: true, gradient: { type: 'linear', angle: 90, stops: [{ c: SKY, p: 0, colorRole: 'bg:0' }, { c: '#ffffff', p: 100 }] } }),
+  C(640, -220, 680, 680, MID, { colorRole: 'secondary:0', opacity: 16, fixed: true, locked: true }),
+  C(-260, 980, 560, 560, BLUE, { colorRole: 'primary', opacity: 7, fixed: true, locked: true })
+];
+// Koyu mavi zemin: kurumsal maviden laciverte geçiş
+const deep = () => [
+  R(0, 0, W, H, BLUE, { fixed: true, locked: true, gradient: { type: 'linear', angle: 90, stops: [{ c: BLUE, p: 0, colorRole: 'primary' }, { c: DEEP, p: 100, colorRole: 'dark' }] } }),
+  C(560, -260, 760, 760, MID, { colorRole: 'secondary:0', opacity: 14, fixed: true, locked: true })
+];
+const glass = (x, y, w, h, extra = {}) => R(x, y, w, h, '#ffffff', Object.assign({ radius: 32, opacity: 82, shadow: 30, shadowColor: '#0d2b4e1f' }, extra));
+const pill = (text, x, y, w, { dark = false } = {}) => [
+  // Koyu zeminde hap koyu renkte kalır: üstündeki beyaz yazı okunur kalsın (otomatik okunurluk düzeltmesi altındaki rengi esas alır)
+  R(x, y, w, 58, dark ? DEEP : BLUE, dark ? { radius: 29, opacity: 55, colorRole: 'dark' } : { radius: 29, colorRole: 'primary' }),
+  T('topic', text, x, y + 17, w, 22, '#ffffff', SANS, { weight: 700, letterSpacing: 3, align: 'center', upper: true, maxH: 30 })
+];
+const topbar = (dark = false, right = 'AYLIK BÜLTEN') => [
+  LOGO(M, 64, 200, 70),
+  T('topic', right, M + 400, 86, CW - 400, 22, dark ? '#ffffff' : BLUE, SANS, { weight: 700, letterSpacing: 4, align: 'right', upper: true, ...(dark ? {} : { colorRole: 'primary' }), maxH: 30 })
+];
+const dots = (i, count, dark = false) => Array.from({ length: count }, (_, k) => R(M + k * 34, 1262, k === i ? 46 : 18, 8, dark ? '#ffffff' : BLUE, Object.assign({ radius: 4, fixed: true }, k === i ? (dark ? {} : { colorRole: 'primary' }) : { opacity: dark ? 35 : 25 })));
+const pageNo = (num, dark = false) => T('num', num, W - M - 200, 1254, 200, 22, dark ? '#d8e6f5' : SOFT, SANS, { weight: 600, letterSpacing: 3, align: 'right' });
+
+// 5) Kurum içi aylık · ferah mavi (6 sayfa): kapak, ayın haberi, bizden biri, rakamlar, etkinlik takvimi, kapanış
+function airyMonthly() {
+  const N = 6;
+  return {
+    id: 'hazir-bulten-ferah-aylik', name: 'Bülten · Kurum içi aylık (ferah mavi)', kind: 'carousel', data: { format: '4:5', slides: [
+      { bg: SKY, bgRole: 'bg:0', layers: [
+        ...airy(), ...topbar(false, 'AYLIK BÜLTEN · SAYI 12'),
+        ...pill('Aralık 2026', M, 190, 260),
+        T('title', 'Bu ay *birlikte* neler başardık?', M, 280, 700, 84, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', lineHeight: 1.04, maxH: 270 }),
+        PH(M, 600, CW, 560, { radius: 40 }),
+        glass(M + 470, 860, 442, 360),
+        T('topic', 'BU SAYIDA', M + 510, 900, 380, 22, BLUE, SANS, { weight: 700, letterSpacing: 4, colorRole: 'primary' }),
+        ...['Ayın haberleri', 'Bizden biri', 'Rakamlarla ay', 'Etkinlik takvimi'].flatMap((t, i) => [
+          C(M + 512, 960 + i * 58, 14, 14, BLUE, { colorRole: 'primary' }),
+          T('body', t, M + 546, 950 + i * 58, 340, 28, DEEP, SANS, { weight: 600, colorRole: 'heading', fontRole: 'body', maxH: 40 })]),
+        ...dots(0, N), pageNo(`01 / 0${N}`)
+      ] },
+      { bg: SKY, bgRole: 'bg:0', layers: [
+        ...airy(), ...topbar(),
+        PH(M, 180, CW, 560, { radius: 40 }),
+        glass(M + 40, 640, CW - 80, 520),
+        ...pill('Ayın haberi', M + 80, 680, 240),
+        T('title', 'Ayın öne çıkan haberi kısa ve net bir başlıkla', M + 80, 770, CW - 160, 50, DEEP, HEAD, { weight: 800, colorRole: 'heading', fontRole: 'heading', lineHeight: 1.12, maxH: 120 }),
+        T('body', 'Ne oldu, kimler katıldı, ekiplere ne kazandırdı? İki üç cümleyle anlatın; ayrıntı için iç portala yönlendirin.', M + 80, 920, CW - 160, 27, SOFT, SANS, { weight: 500, fontRole: 'body', lineHeight: 1.5, maxH: 200 }),
+        ...dots(1, N), pageNo(`02 / 0${N}`)
+      ] },
+      { bg: BLUE, bgRole: 'primary', layers: [
+        ...deep(), ...topbar(true),
+        ...pill('Bizden biri', M, 190, 240, { dark: true }),
+        C(M - 14, 276, 428, 428, MID, { colorRole: 'secondary:0', opacity: 30, fixed: true }),
+        PH(M, 290, 400, 400, { circle: true }),
+        T('body', 'Ad Soyad', M + 450, 400, CW - 450, 40, '#ffffff', HEAD, { weight: 800, fontRole: 'heading', maxH: 56 }),
+        T('text', 'Ekip / Görev · 4 yıldır bizimle', M + 450, 460, CW - 450, 26, '#d8e6f5', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.4, maxH: 80 }),
+        R(M, 780, CW, 400, DEEP, { radius: 32, opacity: 45, colorRole: 'dark' }),
+        V(IC.quote, M + 48, 820, 70, 70, '#ffffff'),
+        T('title', 'Burada her gün yeni bir şey öğreniyorum; en sevdiğim şey ekip olarak birlikte çözüm bulmak.', M + 48, 920, CW - 96, 38, '#ffffff', HEAD, { weight: 600, fontRole: 'heading', lineHeight: 1.3, maxH: 230 }),
+        ...dots(2, N, true), pageNo(`03 / 0${N}`, true)
+      ] },
+      { bg: SKY, bgRole: 'bg:0', layers: [
+        ...airy(), ...topbar(),
+        ...pill('Rakamlarla ay', M, 190, 280),
+        T('title', 'Bu ay *rakamlarla*', M, 280, CW, 72, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', maxH: 100 }),
+        ...[['120+', 'Eğitime katılan çalışan'], ['8', 'Yeni başlayan arkadaşımız'], ['3', 'Tamamlanan proje'], ['%96', 'Memnuniyet oranı']].flatMap(([num, label], i) => {
+          const x = M + (i % 2) * 468; const y = 430 + Math.floor(i / 2) * 390; return [
+            glass(x, y, 444, 360),
+            T('title', num, x + 40, y + 60, 370, 100, BLUE, HEAD, { weight: 800, colorRole: 'primary', fontRole: 'heading', lineHeight: 1, maxH: 120 }),
+            R(x + 40, y + 200, 60, 6, MID, { radius: 3, colorRole: 'secondary:0' }),
+            T('body', label, x + 40, y + 236, 370, 28, DEEP, SANS, { weight: 600, colorRole: 'heading', fontRole: 'body', lineHeight: 1.35, maxH: 80 })]; }),
+        ...dots(3, N), pageNo(`04 / 0${N}`)
+      ] },
+      { bg: SKY, bgRole: 'bg:0', layers: [
+        ...airy(), ...topbar(),
+        ...pill('Etkinlik takvimi', M, 190, 300),
+        T('title', 'Ocak ayında *bizi* neler bekliyor?', M, 280, CW, 64, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', lineHeight: 1.1, maxH: 150 }),
+        ...[['08', 'OCA', 'Yeni yıl buluşması', 'Genel müdürlük · 10.00'], ['15', 'OCA', 'Liderlik eğitimi', 'Çevrim içi · 14.00'], ['22', 'OCA', 'Kariyer günü', 'Kampüs · tüm gün'], ['29', 'OCA', 'Gönüllülük etkinliği', 'Şehir dışı · 09.00']].flatMap(([d, m, t, w], i) => { const y = 470 + i * 190; return [
+          glass(M, y, CW, 166, { radius: 28 }),
+          R(M + 24, y + 22, 122, 122, BLUE, { radius: 24, colorRole: 'primary' }),
+          T('title', d, M + 24, y + 34, 122, 54, '#ffffff', HEAD, { weight: 800, align: 'center', lineHeight: 1, maxH: 60 }),
+          T('topic', m, M + 24, y + 98, 122, 20, '#ffffff', SANS, { weight: 700, letterSpacing: 3, align: 'center' }),
+          T('body', t, M + 180, y + 42, CW - 220, 32, DEEP, SANS, { weight: 700, colorRole: 'heading', fontRole: 'body', maxH: 44 }),
+          T('text', w, M + 180, y + 92, CW - 220, 24, SOFT, SANS, { weight: 500, fontRole: 'body', maxH: 34 })]; }),
+        ...dots(4, N), pageNo(`05 / 0${N}`)
+      ] },
+      { bg: BLUE, bgRole: 'primary', layers: [
+        ...deep(), ...topbar(true),
+        T('title', 'Bir sonraki sayıda *görüşmek* üzere', M, 380, CW, 92, '#ffffff', HEAD, { weight: 800, highlight: MID, highlightRole: 'secondary:0', fontRole: 'heading', lineHeight: 1.05, maxH: 300 }),
+        T('body', 'Önerilerinizi ve haberlerinizi bize iletin; bir sonraki sayıda siz olun.', M, 720, 780, 30, '#d8e6f5', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.5, maxH: 100 }),
+        R(M, 860, 420, 92, '#ffffff', { radius: 46 }),
+        T('cta', 'Bize yazın  →', M, 888, 420, 30, BLUE, SANS, { weight: 700, align: 'center', colorRole: 'primary', fontRole: 'body' }),
+        ...dots(5, N, true), pageNo(`06 / 0${N}`, true)
+      ] }
+    ] }
+  };
+}
+
+// 6) Duyuru · ferah mavi (tek görsel): tam fotoğraf, alttan maviye geçiş, cam etkili tarih kartı
+function airyAnnounce() {
+  return { id: 'hazir-bulten-ferah-duyuru', name: 'Bülten · Duyuru (ferah mavi)', kind: 'post', data: { format: '4:5', slides: [
+    { bg: BLUE, bgRole: 'primary', layers: [
+      PH(0, 0, W, H),
+      R(0, 560, W, 790, DEEP, { fixed: true, gradient: { type: 'linear', angle: 90, stops: [{ c: BLUE, p: 0, a: 0, colorRole: 'primary' }, { c: BLUE, p: 55, a: 88, colorRole: 'primary' }, { c: DEEP, p: 100, a: 100, colorRole: 'dark' }] } }),
+      R(M, 64, 240, 84, '#ffffff', { radius: 24, opacity: 90 }),
+      LOGO(M + 20, 72, 200, 68),
+      ...pill('Yeni sayı yayında', M, 860, 340, { dark: true }),
+      T('title', 'Aralık bülteni *şimdi* yayında', M, 950, CW, 76, '#ffffff', HEAD, { weight: 800, highlight: MID, highlightRole: 'secondary:0', fontRole: 'heading', lineHeight: 1.05, maxH: 170 }),
+      T('body', 'Ayın haberleri, bizden hikâyeler ve etkinlik takvimi bu sayıda.', M, 1140, 760, 28, '#e3eefa', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.45, maxH: 90 }),
+      R(W - M - 170, 1100, 170, 170, '#ffffff', { radius: 32, opacity: 92 }),
+      T('title', '12', W - M - 170, 1122, 170, 76, BLUE, HEAD, { weight: 800, align: 'center', colorRole: 'primary', lineHeight: 1 }),
+      T('topic', 'SAYI', W - M - 170, 1212, 170, 20, DEEP, SANS, { weight: 700, letterSpacing: 4, align: 'center' })
+    ] }
+  ] } };
+}
+
+export const NEWSLETTER_TEMPLATES = [monthly(), weekly(), brief(), announce(), airyMonthly(), airyAnnounce()];
