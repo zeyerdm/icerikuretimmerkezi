@@ -61,7 +61,9 @@ test('ilk açılış: yönetim merkezi → marka oluştur → kimlik → kütüp
     // Görsel bölüm aynı sayfada (profil kaydedildikten sonra)
     await page.locator('#ed-gorsel').waitFor();
     await page.locator('[data-hex="primary"]').fill('#aa3300');
-    await page.getByLabel('Başlık fontu').selectOption('Poppins');
+    // Yazı tipi seçici: her yazı tipi kendi şekliyle listelenir
+    await page.getByLabel('Başlık fontu').click();
+    await page.locator('.fp-menu:not([hidden]) .fp-opt[data-fp-val="Poppins"]').click();
     assert.equal(await page.locator('.pp-title').textContent(), 'Her yudum bir mola');
     // İlk kaydın bildirimi hâlâ ekranda olabilir: yeni bir bildirimin gelmesi beklenir
     const savedToasts = () => page.getByText('Marka kimliği kaydedildi.').count();

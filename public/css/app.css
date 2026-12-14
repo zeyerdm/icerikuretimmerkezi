@@ -3041,7 +3041,6 @@ html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
 .ekg-lb-x { position: fixed; top: 14px; right: 18px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff; font-size: 16px; cursor: pointer; }
 @media print { .ekg-open img { width: 220px; height: auto; max-height: 160px; } }
 
-<<<<<<< HEAD
 /* Bülten dökümü */
 .bd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-5); padding: var(--s-3) var(--s-4); margin-bottom: var(--s-4); }
 .bd-nav { display: flex; align-items: center; gap: var(--s-2); }
