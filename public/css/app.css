@@ -3035,3 +3035,13 @@ html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
 .ekg-lightbox img { display: block; max-width: 100%; height: auto; }
 .ekg-lb-x { position: fixed; top: 14px; right: 18px; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #fff; font-size: 16px; cursor: pointer; }
 @media print { .ekg-open img { width: 220px; height: auto; max-height: 160px; } }
+
+/* Yazı tipi önizlemeli açılır liste */
+.fp { position: relative; }
+.fp-btn { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: left; cursor: pointer; gap: 6px; }
+.fp-val { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fp-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 40; max-height: 280px; overflow-y: auto; background: #fff; border: 1px solid var(--line, #e2e4ec); border-radius: 12px; padding: 4px; box-shadow: 0 12px 32px rgba(15, 23, 42, .16); display: grid; gap: 2px; }
+.fp-menu[hidden] { display: none; }
+.fp-opt { width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink, #1b1f3b); padding: 8px 10px; border-radius: 8px; font-size: 15px; line-height: 1.25; cursor: pointer; }
+.fp-opt:hover { background: #f2f4fa; }
+.fp-opt.is-sel { background: var(--brand, #5b55e6); color: #fff; }
