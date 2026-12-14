@@ -10,6 +10,7 @@ import { prepareSlide, slideBlob } from '../postCanvas.js';
 import { downloadBlob, safeName } from '../titlePng.js';
 import { brandNotes, NOTE_KINDS } from './brandNotes.js';
 import { identityHead } from './identity.js';
+import { bindShots, shotThumbs, shotAddButton, markShotTarget } from '../shots.js';
 
 const CHANNEL_GUIDE = {
   instagram: { kinds: ['carousel', 'post', 'reels', 'story'], how: 'Kaydırmalı eğitici postlar (5-7 sayfa: kanca, gelişme, kapanış), 20-40 saniyelik Reels, günlük hikâyeler. Açıklamalar uzun ve değer katar; 5 alakalı hashtag.' },
@@ -220,6 +221,15 @@ async function renderBook(view, brand, mode, sub = null) {
     }
   }
 
+  // Gündem / yapılacak maddelerine ekran görüntüsü
+  if (weeklyMode) {
+    const putGuide = guide => { guides = guides.map(g => (g.id === guide.id ? guide : g)); render(); markShotTarget(); };
+    bindShots(view, {
+      upload: async (itemId, file) => { const g = currentGuide(); if (g) putGuide((await api.addGuideItemShot(brand.id, g.id, itemId, file)).guide); },
+      remove: async (itemId, sid) => { const g = currentGuide(); if (g) putGuide((await api.deleteGuideItemShot(brand.id, g.id, itemId, sid)).guide); }
+    });
+  }
+
   // İş listesinden gelen madde haftada tiklenince listedeki maddenin durumu da güncellenir
   function syncWorkItem(item, done) {
     if (!item || !item.ref) return;
@@ -398,13 +408,14 @@ async function renderBook(view, brand, mode, sub = null) {
       ${g.agenda.length ? `
         <ul class="bb-checklist">
           ${g.agenda.map((item, idx) => `
-            <li class="${item.done ? 'is-done' : ''}">
+            <li class="${item.done ? 'is-done' : ''}" data-shot-key="${esc(item.id)}">
               <label class="bb-chk-main">
                 <input type="checkbox" data-bb-agenda-chk="${idx}" ${item.done ? 'checked' : ''} ${presentMode ? 'disabled' : ''}>
                 <span>${esc(item.text)}</span>${item.carried ? '<em class="bb-carried">geçen haftadan</em>' : ''}
               </label>
               ${item.note ? `<p class="bb-chk-note">${esc(item.note)}</p>` : ''}
-              ${!presentMode ? `<button type="button" class="bb-del no-print" data-bb-agenda-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
+              ${shotThumbs(item.shots, { canEdit: !presentMode })}
+              ${!presentMode ? `${shotAddButton()}<button type="button" class="bb-del no-print" data-bb-agenda-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
             </li>
           `).join('')}
         </ul>
@@ -428,13 +439,14 @@ async function renderBook(view, brand, mode, sub = null) {
       ${g.todos.length ? `
         <ul class="bb-checklist">
           ${g.todos.map((item, idx) => `
-            <li class="${item.done ? 'is-done' : ''}">
+            <li class="${item.done ? 'is-done' : ''}" data-shot-key="${esc(item.id)}">
               <label class="bb-chk-main">
                 <input type="checkbox" data-bb-todo-chk="${idx}" ${item.done ? 'checked' : ''} ${presentMode ? 'disabled' : ''}>
                 <span>${esc(item.text)}</span>${item.carried ? '<em class="bb-carried">geçen haftadan</em>' : ''}
                 ${item.owner ? `<em class="bb-owner">${esc(item.owner)}</em>` : ''}
               </label>
-              ${!presentMode ? `<button type="button" class="bb-del no-print" data-bb-todo-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
+              ${shotThumbs(item.shots, { canEdit: !presentMode })}
+              ${!presentMode ? `${shotAddButton()}<button type="button" class="bb-del no-print" data-bb-todo-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
             </li>
           `).join('')}
         </ul>

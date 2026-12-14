@@ -30,6 +30,7 @@ import { createImageService } from './services/images.js';
 import { createFeedbackService } from './services/feedback.js';
 import { createBrandGuideService, MAX_GUIDE_VIDEO_BYTES } from './services/brandGuides.js';
 import { createWorkListService } from './services/workLists.js';
+import { MAX_SHOT_BYTES } from './lib/shots.js';
 import { parseWorkText } from './lib/workParse.js';
 import { createDataExportService } from './services/dataExport.js';
 import { createIgImportService } from './services/igImport.js';
@@ -192,7 +193,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const linkedinStudio = createLinkedinStudioService({ db, ai, brands, posts, prompts, workspace, siteReader, ideas });
   const linkedinIntel = createLinkedinIntelService({ db, brands, siteReader, ai });
   const brandGuides = createBrandGuideService({ db, uploadsDir: path.join(dataDir, 'uploads') });
-  const workLists = createWorkListService({ db });
+  const workLists = createWorkListService({ db, uploadsDir: path.join(dataDir, 'uploads') });
   const remote = createRemoteAccess(Object.assign({ settings, available: remoteAccess }, remoteSpawn ? { spawnImpl: remoteSpawn } : {}, remoteBins ? { binPaths: remoteBins } : {}));
   const app = express();
   app.disable('x-powered-by');
@@ -770,6 +771,15 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   });
   api.patch('/brands/:brandId/work-items/:id', (req, res) => res.json({ item: workLists.updateItem(req.brand.id, req.params.id, req.body || {}) }));
   api.delete('/brands/:brandId/work-items/:id', (req, res) => { workLists.removeItem(req.brand.id, req.params.id); res.status(204).end(); });
+  // Ekran görüntüleri (iş listesi maddesi ve haftalık kılavuz maddesi)
+  const shotBody = express.raw({ type: () => true, limit: MAX_SHOT_BYTES + 64 * 1024 });
+  const sendShot = (res, f) => { res.setHeader('Content-Type', f.mime); res.setHeader('Cache-Control', 'private, max-age=86400'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.sendFile(f.path); };
+  api.post('/brands/:brandId/work-items/:id/shots', shotBody, (req, res) => res.status(201).json({ item: workLists.addShot(req.brand.id, req.params.id, req.body) }));
+  api.delete('/brands/:brandId/work-items/:id/shots/:sid', (req, res) => res.json({ item: workLists.removeShot(req.brand.id, req.params.id, req.params.sid) }));
+  api.get('/brands/:brandId/work-items/:id/shots/:sid', (req, res) => sendShot(res, workLists.getShotFile(req.brand.id, req.params.id, req.params.sid)));
+  api.post('/brands/:brandId/guides/:id/items/:itemId/shots', shotBody, (req, res) => res.status(201).json({ guide: brandGuides.addItemShot(req.brand.id, req.params.id, req.params.itemId, req.body) }));
+  api.delete('/brands/:brandId/guides/:id/items/:itemId/shots/:sid', (req, res) => res.json({ guide: brandGuides.removeItemShot(req.brand.id, req.params.id, req.params.itemId, req.params.sid) }));
+  api.get('/brands/:brandId/guides/:id/items/:itemId/shots/:sid', (req, res) => sendShot(res, brandGuides.getItemShotFile(req.brand.id, req.params.id, req.params.itemId, req.params.sid)));
 
   // --- Haftalık Marka Kılavuzu & Toplantı Çalışma Alanı ---
   api.get('/brands/:brandId/guides', (req, res) => res.json({ guides: brandGuides.list(req.brand.id) }));
