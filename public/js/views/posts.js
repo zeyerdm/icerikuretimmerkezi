@@ -1,7 +1,7 @@
 // Post stüdyosu (ilk sürüm): konudan carousel/post üretimi ve katmanlı editör.
 // Katmanı tıkla seç, sürükle taşı (ok tuşlarıyla ince ayar); yazı, renk, font, boyut sağ panelden; logo/maskot/görsel kütüphaneden.
 import { api } from '../api.js';
-import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo } from '../ui.js';
+import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo, fontPickerHtml } from '../ui.js';
 import { state, go, route, noMascot } from '../app.js';
 import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
 import { drawSlide, resolveImages, slideBlob, hitTest, layerBox, handlesOf, fitText, textMetrics, THUMB, drawThumb } from '../postCanvas.js';
@@ -1592,7 +1592,7 @@ async function renderEditor(view, brand, id, models) {
         <p class="xsmall muted">Bu tasarımı şablon olarak kaydedince, post üretirken yalnızca işaretli ve sabit olmayan alanlar yeni içerikle dolar; yerleşim, renkler ve diğer öğeler aynen kalır.</p>
         </div></details>
         <div class="form-grid">
-          <div class="field"><label for="lp-font">Font</label><select class="select" id="lp-font" data-prop="font">${fontList.map(f => `<option ${f === l.font ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select></div>
+          <div class="field"><label for="lp-font">Font</label>${fontPickerHtml({ id: 'lp-font', value: l.font, fonts: fontList, attr: 'data-prop="font"' })}</div>
           <div class="field"><label for="lp-weight">Kalınlık</label><select class="select" id="lp-weight" data-prop="weight">${[400, 500, 600, 700, 800, 900].map(w => `<option value="${w}" ${w === l.weight ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
           <div class="field"><label for="lp-size">Boyut</label><input class="input" id="lp-size" type="number" min="10" max="300" data-prop="size" value="${l.size}"></div>
           <div class="field"><label for="lp-w">Genişlik</label><input class="input" id="lp-w" type="number" min="40" max="2000" data-prop="w" value="${l.w}"></div>
