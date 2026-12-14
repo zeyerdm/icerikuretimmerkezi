@@ -1,4 +1,4 @@
-// Bülten şablonları: aylık / haftalık bülten, gündem notu ve yeni sayı duyurusu hazır tasarım olarak her markada açılır;
+// Bülten şablonları: aylık / haftalık bülten, gündem notu, yeni sayı duyurusu ve ferah mavi kurum içi seri hazır tasarım olarak her markada açılır;
 // marka renklerine çevrilir (koyu sayfada vurgu okunur kalır), marka adı künyeye yazılır, sayfa numaraları tutarlıdır.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,8 +11,8 @@ const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lu
 
 test('bülten şablonları hazır tasarımlarda en başta; sayfa numaraları sayfa sayısıyla tutarlı', () => {
   const ids = NEWSLETTER_TEMPLATES.map(t => t.id);
-  assert.deepEqual(ids, ['hazir-bulten-aylik', 'hazir-bulten-haftalik', 'hazir-bulten-gundem', 'hazir-bulten-duyuru']);
-  assert.deepEqual(BUILTIN_TEMPLATES.slice(0, 4).map(t => t.id), ids);
+  assert.deepEqual(ids, ['hazir-bulten-aylik', 'hazir-bulten-haftalik', 'hazir-bulten-gundem', 'hazir-bulten-duyuru', 'hazir-bulten-ferah-aylik', 'hazir-bulten-ferah-duyuru']);
+  assert.deepEqual(BUILTIN_TEMPLATES.slice(0, ids.length).map(t => t.id), ids);
   for (const t of NEWSLETTER_TEMPLATES) {
     assert.ok(t.name.startsWith('Bülten · '));
     assert.equal(t.data.format, '4:5');
@@ -20,7 +20,8 @@ test('bülten şablonları hazır tasarımlarda en başta; sayfa numaraları say
     slides.forEach((s, i) => {
       const folio = s.layers.find(l => l.role === 'num' && /^\d\d \/ \d\d$/.test(l.text));
       if (slides.length > 1) assert.equal(folio.text, `${String(i + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`, `${t.id} ${i + 1}. sayfa`);
-      for (const l of s.layers) { assert.ok(l.x >= 0 && l.x + (l.w || 0) <= 1080, `${t.id} yatay taşma`); assert.ok(l.y >= 0 && l.y < 1350, `${t.id} dikey taşma`); }
+      // Kilitli süs katmanları (zemin geçişi, büyük saydam daireler) kenardan taşabilir
+      for (const l of s.layers.filter(x => !x.locked)) { assert.ok(l.x >= 0 && l.x + (l.w || 0) <= 1080, `${t.id} yatay taşma`); assert.ok(l.y >= 0 && l.y < 1350, `${t.id} dikey taşma`); }
     });
   }
   const unique = new Set(NEWSLETTER_TEMPLATES.flatMap(t => t.data.slides.flatMap(s => s.layers.map(l => l.id))));
@@ -38,7 +39,9 @@ test('bülten şablonu markada kullanılınca marka kimliğine çevrilir', async
       const post = (await s.request('GET', `/api/brands/${brand.id}/posts/${used.data.post.id}`)).data.post;
       assert.equal(post.data.slides.length, t.data.slides.length);
       const first = post.data.slides[0];
-      assert.ok(first.layers.some(l => l.type === 'text' && l.text === 'DERS ARASI KAHVE'), `${t.id}: künyede marka adı`);
+      // Dergi künyeli şablonlarda marka adı yazılır; ferah mavi seride künye yerine logo alanı var
+      if (!t.id.includes('-ferah-')) assert.ok(first.layers.some(l => l.type === 'text' && l.text === 'DERS ARASI KAHVE'), `${t.id}: künyede marka adı`);
+      else assert.ok(first.layers.some(l => l.type === 'image' || /Logo alanı/.test(l.text || '')), `${t.id}: logo alanı`);
       for (const sl of post.data.slides) {
         assert.ok(sl.layers.every(l => !('colorRole' in l) && !('fontRole' in l)), 'roller çözülür');
         // Koyu sayfada vurgu (altın yerine markanın okunur canlı rengi) zeminde kaybolmaz
