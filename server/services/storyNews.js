@@ -2,7 +2,7 @@
 // Yazı sunucuda güvenli okuyucuyla okunur (Open Graph, JSON-LD, <time>), alanlar kullanıcıya düzenlenebilir gelir;
 // haberin görseli markanın görsellerine eklenir ve şablonun fotoğraf yerine oturur. Yapay zekâ kullanılmaz.
 import { badRequest, now, oneOf } from '../lib/http.js';
-import { NEWS_STORY_TEMPLATES as STORY_TEMPLATES, STORY_TEMPLATE_IDS } from './storyTemplates.js';
+import { NEWS_STORY_TEMPLATES as STORY_TEMPLATES, STORY_TEMPLATE_IDS, storyHasPhoto } from './storyTemplates.js';
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 // "2026-11-20" → "20 Kasım 2026"; başka biçimde yazılmışsa olduğu gibi kalır
@@ -52,7 +52,7 @@ export function createStoryNewsService({ db, brands, assets, shared, siteReader 
     // Haberin görseli: markanın görsellerine "haber" etiketiyle eklenir
     let asset = null; let imageError = '';
     const imageUrl = field(body.imageUrl, 2000);
-    if (body.useImage !== false && imageUrl) {
+    if (body.useImage !== false && imageUrl && storyHasPhoto(tid)) {
       try {
         if (!/^https?:\/\//i.test(imageUrl)) throw badRequest('Görsel adresi geçersiz.');
         const f = await siteReader.fetchImage(imageUrl);
