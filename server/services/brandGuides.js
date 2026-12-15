@@ -240,10 +240,27 @@ export function createBrandGuideService({ db, uploadsDir }) {
     const keep = new Set([...nextV, ...nextP].map(v => v.id));
     for (const v of curMedia) if (!keep.has(v.id) && v.file) { try { fs.unlinkSync(path.join(videoDir(brandId), path.basename(v.file))); } catch { /* yok */ } }
     const nextVideos = [...nextV, ...nextP];
+    const cleanLi = arr => (Array.isArray(arr) ? arr : []).map(x => {
+      if (!x || typeof x !== 'object') return null;
+      const t = text(x.title, { max: 200 }) || 'LinkedIn paylaşımı';
+      const bodyText = text(x.text, { max: 10000 });
+      if (!bodyText && !t) return null;
+      return {
+        id: text(x.id, { max: 60 }) || newId(),
+        contentId: text(x.contentId, { max: 80 }),
+        title: t,
+        text: bodyText,
+        hashtags: Array.isArray(x.hashtags) ? x.hashtags.map(h => text(h, { max: 60 })).filter(Boolean).slice(0, 20) : [],
+        statusLabel: text(x.statusLabel, { max: 60 }),
+        scheduledAt: text(x.scheduledAt, { max: 40 }),
+        addedAt: String(x.addedAt || now())
+      };
+    }).filter(Boolean).slice(0, 80);
+    const nextLinkedin = body.linkedinPosts !== undefined ? JSON.stringify(cleanLi(body.linkedinPosts)) : cur.linkedin_posts;
 
     db.prepare(`
       UPDATE brand_guides
-      SET title = ?, week_label = ?, week_start = ?, week_end = ?, sections = ?, agenda = ?, todos = ?, notes = ?, done_summary = ?, videos = ?, status = ?, updated_at = ?
+      SET title = ?, week_label = ?, week_start = ?, week_end = ?, sections = ?, agenda = ?, todos = ?, notes = ?, done_summary = ?, videos = ?, linkedin_posts = ?, status = ?, updated_at = ?
       WHERE id = ? AND brand_id = ?
     `).run(
       title,
@@ -256,6 +273,7 @@ export function createBrandGuideService({ db, uploadsDir }) {
       body.notes !== undefined ? text(body.notes, { max: 10000 }) : cur.notes,
       body.doneSummary !== undefined ? text(body.doneSummary, { max: 6000 }) : cur.done_summary,
       JSON.stringify(nextVideos),
+      nextLinkedin,
       body.status !== undefined ? oneOf(body.status, ['aktif', 'tamamlandi'], 'Geçersiz durum.') : cur.status,
       now(),
       id, brandId

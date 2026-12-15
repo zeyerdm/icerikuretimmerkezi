@@ -3112,3 +3112,19 @@ html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
 .sn-tpl small { color: var(--muted); font-size: 12px; }
 .sn-tpl:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
 @media (max-width: 560px) { .sn-grid { grid-template-columns: 1fr; } .sn-tpls { grid-template-columns: 1fr; } }
+
+/* Haftalık kılavuz düzenleme kontrolleri */
+.bb-sec h2 { align-items: center; }
+.bb-sec-rm { margin-left: auto; border: 1px solid #e4e2da; background: transparent; color: #6b7080; font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.bb-sec-rm:hover { border-color: #d97777; color: #a12b2b; background: #fdecec; }
+.bb-title-edit { margin-left: 8px; vertical-align: middle; opacity: .7; }
+.bb-title-edit:hover { opacity: 1; }
+.bb-edit { position: absolute; right: 34px; top: 8px; border: 0; background: transparent; color: #8c90a0; cursor: pointer; padding: 4px 6px; border-radius: 6px; line-height: 0; }
+.bb-edit svg { width: 15px; height: 15px; }
+.bb-edit:hover { background: #eef0fb; color: var(--brand, #5b55e6); }
+.bb-checklist li { padding-right: 98px; }
+.bb-checklist .bb-edit { right: 34px; top: 7px; }
+.bb-checklist .ekg-add { right: 62px; top: 6px; }
+.bb-fb-list li { position: relative; padding-right: 62px; }
+.bb-fb-list .bb-edit { right: 30px; top: 5px; }
+.bb-li-tools { display: flex; gap: 4px; flex: none; }

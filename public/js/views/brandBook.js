@@ -181,6 +181,7 @@ function reviewCard(item, kind, media, presentMode) {
           <p class="bb-fb-h">Notlar${item.feedback.length ? ` (${item.feedback.length})` : ''}</p>
           ${item.feedback.length ? `<ul class="bb-fb-list">${item.feedback.map(f => `
             <li><span class="bb-fb-text">${esc(f.text)}</span><small>${f.who ? esc(f.who) + ' · ' : ''}${esc(fbDate(f.createdAt))}</small>
+              ${!presentMode ? `<button type="button" class="bb-edit no-print" data-bb-fb-edit="${key}:${esc(f.id)}" title="Notu düzenle" aria-label="Notu düzenle">${icon('edit')}</button>` : ''}
               <button type="button" class="bb-del no-print" data-bb-fb-del="${key}:${esc(f.id)}" title="Notu sil" aria-label="Notu sil">✕</button></li>`).join('')}</ul>`
             : '<p class="muted bb-fb-empty">Henüz not yok. Ör. “Bu güzel olmuş, bunun gibi olsun” ya da “Bunu paylaşmayalım”.</p>'}
           <form class="bb-fb-form no-print" data-bb-fb-form="${key}">
@@ -276,10 +277,11 @@ async function renderBook(view, brand, mode, sub = null) {
 
     const row = (k, v) => (has(v) ? `<div class="bb-row"><dt>${esc(k)}</dt><dd>${Array.isArray(v) ? esc(v.join(', ')) : esc(v)}</dd></div>` : '');
     let n = 0;
-    const S = (title, inner) => {
+    const S = (title, inner, secKey = '') => {
       if (!inner || !inner.trim()) return '';
       n++;
-      return `<section class="bb-sec"><h2><span>${String(n).padStart(2, '0')}</span>${esc(title)}</h2>${inner}</section>`;
+      const rm = isWeekly && secKey && !presentMode ? `<button type="button" class="bb-sec-rm no-print" data-bb-sec-hide="${esc(secKey)}" title="Bu bölümü kılavuzdan çıkar">Bölümü çıkar</button>` : '';
+      return `<section class="bb-sec"><h2><span>${String(n).padStart(2, '0')}</span>${esc(title)}${rm}</h2>${inner}</section>`;
     };
 
     const g = currentGuide();
@@ -407,7 +409,7 @@ async function renderBook(view, brand, mode, sub = null) {
              <button type="button" class="btn btn-sm" data-bb-save-summary>Özeti kaydet</button>
            </div>`
       }
-    `) : '';
+    `, 'weeklySummary') : '';
 
     const agendaHtml = isWeekly && secEnabled('agenda') ? S('Toplantı gündem maddeleri', `
       <div class="bb-progress-row">
@@ -425,7 +427,7 @@ async function renderBook(view, brand, mode, sub = null) {
               </label>
               ${item.note ? `<p class="bb-chk-note">${esc(item.note)}</p>` : ''}
               ${shotThumbs(item.shots, { canEdit: !presentMode })}
-              ${!presentMode ? `${shotAddButton()}<button type="button" class="bb-del no-print" data-bb-agenda-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
+              ${!presentMode ? `${shotAddButton()}<button type="button" class="bb-edit no-print" data-bb-agenda-edit="${idx}" title="Düzenle" aria-label="Düzenle">${icon('edit')}</button><button type="button" class="bb-del no-print" data-bb-agenda-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
             </li>
           `).join('')}
         </ul>
@@ -438,7 +440,7 @@ async function renderBook(view, brand, mode, sub = null) {
           <button type="button" class="btn btn-sm" data-bb-paste-agenda title="Numaralı gündemi tek seferde ekle">${icon('copy')}Toplu yapıştır</button>
         </form>
       ` : ''}
-    `) : '';
+    `, 'agenda') : '';
 
     const todosHtml = isWeekly && secEnabled('todos') ? S('Yapılacaklar listesi', `
       <div class="bb-progress-row">
@@ -456,7 +458,7 @@ async function renderBook(view, brand, mode, sub = null) {
                 ${item.owner ? `<em class="bb-owner">${esc(item.owner)}</em>` : ''}
               </label>
               ${shotThumbs(item.shots, { canEdit: !presentMode })}
-              ${!presentMode ? `${shotAddButton()}<button type="button" class="bb-del no-print" data-bb-todo-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
+              ${!presentMode ? `${shotAddButton()}<button type="button" class="bb-edit no-print" data-bb-todo-edit="${idx}" title="Düzenle" aria-label="Düzenle">${icon('edit')}</button><button type="button" class="bb-del no-print" data-bb-todo-del="${idx}" title="Sil" aria-label="Sil">✕</button>` : ''}
             </li>
           `).join('')}
         </ul>
@@ -468,7 +470,7 @@ async function renderBook(view, brand, mode, sub = null) {
           <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Ekle</button>
         </form>
       ` : ''}
-    `) : '';
+    `, 'todos') : '';
 
     const wls = (data.workLists || []).filter(l => l.items.length);
     const worklistsHtml = isWeekly && secEnabled('worklists') && wls.length ? S('İş listeleri durumu', `
@@ -485,7 +487,7 @@ async function renderBook(view, brand, mode, sub = null) {
           </div>`;
         }).join('')}
       </div>
-    `) : '';
+    `, 'worklists') : '';
 
     const notesHtml = isWeekly && secEnabled('notes') ? S('Toplantı notları', `
       ${presentMode
@@ -498,7 +500,7 @@ async function renderBook(view, brand, mode, sub = null) {
              <button type="button" class="btn btn-sm" data-bb-save-notes>Notları kaydet</button>
            </div>`
       }
-    `) : '';
+    `, 'notes') : '';
 
     const videosHtml = isWeekly && secEnabled('videos') ? S('Editlenen videolar', `
       ${g.videos.length ? `<div class="bb-reviews">${g.videos.map(v => reviewCard(v, 'videos', `<video controls preload="metadata" src="${esc(v.url)}"></video>`, presentMode)).join('')}</div>`
@@ -511,7 +513,7 @@ async function renderBook(view, brand, mode, sub = null) {
           <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Videoyu ekle</button>
         </form>
       ` : ''}
-    `) : '';
+    `, 'videos') : '';
 
     const allPosts = data.allPosts || [];
     const postMedia = item => {
@@ -537,7 +539,7 @@ async function renderBook(view, brand, mode, sub = null) {
           </form>
         </div>
       ` : ''}
-    `) : '';
+    `, 'posts') : '';
 
     // Klasik marka kimliği bölümleri (hem klasik görünümde hem haftalık kılavuzda seçiliyse görünür)
     const linkedinList = (g && Array.isArray(g.linkedinPosts)) ? g.linkedinPosts : [];
@@ -549,13 +551,13 @@ async function renderBook(view, brand, mode, sub = null) {
               <b>${esc(lp.title)}</b>
               <span class="xsmall muted">${[lp.statusLabel, lp.scheduledAt ? dateTr(lp.scheduledAt) : ''].filter(Boolean).join(' · ')}</span>
             </div>
-            ${!presentMode ? `<button type="button" class="btn btn-sm btn-ghost no-print" data-bb-li-del="${esc(lp.id)}" title="Kılavuzdan kaldır">Kaldır</button>` : ''}
+            ${!presentMode ? `<div class="bb-li-tools no-print"><button type="button" class="btn btn-sm btn-ghost" data-bb-li-edit="${esc(lp.id)}" title="Düzenle">Düzenle</button><button type="button" class="btn btn-sm btn-ghost" data-bb-li-del="${esc(lp.id)}" title="Kılavuzdan kaldır">Kaldır</button></div>` : ''}
           </div>
           ${lp.text ? `<p class="bb-pre bb-li-text">${esc(lp.text)}</p>` : ''}
           ${(lp.hashtags || []).length ? `<p class="bb-tags">${esc(lp.hashtags.join(' '))}</p>` : ''}
         </article>`).join('')}</div>`
         : '<p class="muted">Bu haftaya henüz LinkedIn paylaşımı eklenmedi. LinkedIn → Yazılarım bölümünden "Kılavuza ekle" ile ekleyebilirsin.</p>'}
-    `) : '';
+    `, 'linkedin') : '';
 
     const identityHtml = secEnabled('identity') ? `
       ${S('Marka', `<dl>${row('Marka adı', b.name)}${row('Sektör', b.sector)}${row('Slogan', b.slogan)}</dl>
@@ -600,7 +602,7 @@ async function renderBook(view, brand, mode, sub = null) {
           <div class="bb-maker"><img src="/img/logo.svg" alt="" class="bb-k-logo"><div><b>Zanvas</b><span>Markanın içerik atölyesi</span></div></div>
           ${d.logo ? `<img class="bb-logo" src="${esc(d.logo.url)}" alt="${esc(b.name)} logosu">` : ''}
           <p class="bb-kicker">${esc(coverKicker)}</p>
-          <h1>${esc(coverTitle)}</h1>
+          <h1>${esc(coverTitle)}${isWeekly && !presentMode ? `<button type="button" class="btn btn-sm btn-ghost icon-btn bb-title-edit no-print" data-bb-edit-meta title="Başlığı ve tarihi düzenle" aria-label="Başlığı ve tarihi düzenle">${icon('edit')}</button>` : ''}</h1>
           ${isWeekly && g.weekLabel ? `<p class="bb-sector">${esc(g.weekLabel)}</p>` : ''}
           ${!isWeekly && has(b.slogan) ? `<p class="bb-slogan">“${esc(b.slogan)}”</p>` : ''}
           ${!isWeekly && has(b.sector) ? `<p class="bb-sector">${esc(b.sector)}</p>` : ''}
@@ -1095,13 +1097,132 @@ async function renderBook(view, brand, mode, sub = null) {
       if (await saveGuidePatch(g.id, { [kind]: next }, true)) render();
       return;
     }
+    if (t.closest('[data-bb-sec-hide]')) {
+      const key = t.closest('[data-bb-sec-hide]').dataset.bbSecHide;
+      const label = (SECTION_META.find(s => s.key === key) || {}).label || 'Bu bölüm';
+      if (await saveGuidePatch(g.id, { sections: { ...g.sections, [key]: false } }, true)) {
+        toast(`"${label}" bu haftadan çıkarıldı. İstersen ⋯ > Bölümleri seç ile geri açabilirsin.`, 'ok', 3500);
+        render();
+      }
+      return;
+    }
+    if (t.closest('[data-bb-edit-meta]')) {
+      openModal({
+        title: 'Kılavuz başlığı ve tarihi',
+        submitLabel: 'Kaydet',
+        body: `
+          <label class="field"><span>Kılavuz başlığı</span><input class="input" name="title" value="${esc(g.title)}" required maxlength="140"></label>
+          <div class="bb-form-grid mt-3">
+            <label class="field"><span>Tarih yazısı</span><input class="input" name="weekLabel" value="${esc(g.weekLabel || '')}" maxlength="100" placeholder="Ör. 14 – 20 Aralık 2026"></label>
+            <label class="field"><span>Başlangıç</span><input class="input" type="date" name="weekStart" value="${esc(g.weekStart || '')}"></label>
+            <label class="field"><span>Bitiş</span><input class="input" type="date" name="weekEnd" value="${esc(g.weekEnd || '')}"></label>
+          </div>`,
+        onSubmit: async fd => {
+          const title = String(fd.get('title') || '').trim();
+          const weekStart = String(fd.get('weekStart') || '');
+          const weekEnd = String(fd.get('weekEnd') || '');
+          const weekLabel = String(fd.get('weekLabel') || '').trim() || formatRangeLabel(weekStart, weekEnd);
+          if (await saveGuidePatch(g.id, { title, weekStart, weekEnd, weekLabel })) render();
+        }
+      });
+      return;
+    }
+    if (t.closest('[data-bb-agenda-edit]')) {
+      const idx = Number(t.closest('[data-bb-agenda-edit]').dataset.bbAgendaEdit);
+      const cur = g.agenda[idx];
+      if (!cur) return;
+      openModal({
+        title: 'Gündem maddesini düzenle',
+        submitLabel: 'Kaydet',
+        body: `
+          <label class="field"><span>Gündem maddesi</span><input class="input" name="text" value="${esc(cur.text)}" required maxlength="350"></label>
+          <label class="field mt-3"><span>Kısa not</span><textarea class="textarea" name="note" rows="3" maxlength="600">${esc(cur.note || '')}</textarea></label>`,
+        onSubmit: async fd => {
+          const text = String(fd.get('text') || '').trim();
+          const note = String(fd.get('note') || '').trim();
+          const next = g.agenda.map((x, i) => (i === idx ? { ...x, text, note } : x));
+          if (await saveGuidePatch(g.id, { agenda: next })) render();
+        }
+      });
+      return;
+    }
+    if (t.closest('[data-bb-todo-edit]')) {
+      const idx = Number(t.closest('[data-bb-todo-edit]').dataset.bbTodoEdit);
+      const cur = g.todos[idx];
+      if (!cur) return;
+      openModal({
+        title: 'Yapılacak maddeyi düzenle',
+        submitLabel: 'Kaydet',
+        body: `
+          <label class="field"><span>Yapılacak</span><input class="input" name="text" value="${esc(cur.text)}" required maxlength="350"></label>
+          <label class="field mt-3"><span>Sorumlu</span><input class="input" name="owner" value="${esc(cur.owner || '')}" maxlength="80"></label>`,
+        onSubmit: async fd => {
+          const text = String(fd.get('text') || '').trim();
+          const owner = String(fd.get('owner') || '').trim();
+          const next = g.todos.map((x, i) => (i === idx ? { ...x, text, owner } : x));
+          if (await saveGuidePatch(g.id, { todos: next })) render();
+        }
+      });
+      return;
+    }
+    if (t.closest('[data-bb-li-edit]')) {
+      const lid = t.closest('[data-bb-li-edit]').dataset.bbLiEdit;
+      const cur = (g.linkedinPosts || []).find(x => x.id === lid);
+      if (!cur) return;
+      openModal({
+        title: 'LinkedIn paylaşımını düzenle',
+        submitLabel: 'Kaydet',
+        body: `
+          <label class="field"><span>Başlık</span><input class="input" name="title" value="${esc(cur.title)}" required maxlength="200"></label>
+          <label class="field mt-3"><span>Metin</span><textarea class="textarea" name="text" rows="7" maxlength="10000">${esc(cur.text || '')}</textarea></label>
+          <label class="field mt-3"><span>Etiketler</span><input class="input" name="hashtags" value="${esc((cur.hashtags || []).join(' '))}" placeholder="#etiket1 #etiket2"></label>`,
+        onSubmit: async fd => {
+          const title = String(fd.get('title') || '').trim();
+          const text = String(fd.get('text') || '').trim();
+          const hashtags = String(fd.get('hashtags') || '').split(/\s+/).filter(Boolean);
+          const next = (g.linkedinPosts || []).map(x => (x.id === lid ? { ...x, title, text, hashtags } : x));
+          if (await saveGuidePatch(g.id, { linkedinPosts: next })) render();
+        }
+      });
+      return;
+    }
+    if (t.closest('[data-bb-fb-edit]')) {
+      const [kind, id, fid] = rv(t.closest('[data-bb-fb-edit]').dataset.bbFbEdit);
+      const item = (g[kind] || []).find(v => v.id === id);
+      const fb = item && (item.feedback || []).find(f => f.id === fid);
+      if (!fb) return;
+      openModal({
+        title: 'Notu düzenle',
+        submitLabel: 'Kaydet',
+        body: `
+          <label class="field"><span>Not</span><textarea class="textarea" name="text" rows="3" required maxlength="600">${esc(fb.text)}</textarea></label>
+          <label class="field mt-3"><span>Kim?</span><input class="input" name="who" value="${esc(fb.who || '')}" maxlength="60"></label>`,
+        onSubmit: async fd => {
+          const text = String(fd.get('text') || '').trim();
+          const who = String(fd.get('who') || '').trim();
+          const next = g[kind].map(v => (v.id === id ? { ...v, feedback: v.feedback.map(f => (f.id === fid ? { ...f, text, who } : f)) } : v));
+          if (await saveGuidePatch(g.id, { [kind]: next })) render();
+        }
+      });
+      return;
+    }
     if (t.closest('[data-bb-rv-rename]')) {
       const [kind, id] = rv(t.closest('[data-bb-rv-rename]').dataset.bbRvRename);
       const cur = g[kind].find(v => v.id === id);
-      const title = prompt('Yeni başlık', cur?.title || '');
-      if (!title || !title.trim()) return;
-      const next = g[kind].map(v => (v.id === id ? { ...v, title: title.trim() } : v));
-      if (await saveGuidePatch(g.id, { [kind]: next }, true)) render();
+      if (!cur) return;
+      openModal({
+        title: 'Başlığı ve açıklamayı düzenle',
+        submitLabel: 'Kaydet',
+        body: `
+          <label class="field"><span>Başlık</span><input class="input" name="title" value="${esc(cur.title || '')}" required maxlength="140"></label>
+          <label class="field mt-3"><span>Kısa açıklama / not</span><textarea class="textarea" name="note" rows="3" maxlength="500">${esc(cur.note || '')}</textarea></label>`,
+        onSubmit: async fd => {
+          const title = String(fd.get('title') || '').trim();
+          const note = String(fd.get('note') || '').trim();
+          const next = g[kind].map(v => (v.id === id ? { ...v, title, note } : v));
+          if (await saveGuidePatch(g.id, { [kind]: next })) render();
+        }
+      });
       return;
     }
     if (t.closest('[data-bb-rv-del]')) {
