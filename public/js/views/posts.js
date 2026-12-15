@@ -647,6 +647,7 @@ async function fromIdeaFlow(brand, models, templates, designs = [], { idea: firs
   let given = firstIdea; // İçerik fikirlerinden "Post üret" ile gelen fikir: rastgele çekilmez, o fikir seçili gelir
   const pull = async () => {
     try {
+      if (!given) box.innerHTML = '<span class="small muted">Yeni fikir çekiliyor…</span>';
       const r = given ? { idea: given } : await api.randomIdea(brand.id, { format: m.form.querySelector('#fi-format').value, exclude: seen });
       given = null;
       idea = r.idea;
@@ -684,7 +685,17 @@ async function fromIdeaFlow(brand, models, templates, designs = [], { idea: firs
     }
     const del = e.target.closest('[data-fi-del]');
     if (del && idea) {
-      try { await busy(del, () => api.deleteIdea(brand.id, idea.id)); toast(`"${idea.title}" havuzdan silindi (çöp kutusundan geri alınabilir).`, 'success'); pull(); } catch (err) { toast(err.message, 'error'); }
+      const target = idea;
+      idea = null;
+      try {
+        await busy(del, () => api.deleteIdea(brand.id, target.id));
+        toast(`"${target.title}" havuzdan silindi (çöp kutusundan geri alınabilir).`, 'success');
+        box.innerHTML = '<span class="small muted">Silindi, yeni fikir çekiliyor…</span>';
+        await pull();
+      } catch (err) {
+        idea = target;
+        toast(err.message, 'error');
+      }
       return;
     }
     const sim = e.target.closest('[data-fi-similar]');
