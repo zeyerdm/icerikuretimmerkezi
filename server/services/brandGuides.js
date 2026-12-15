@@ -13,7 +13,7 @@ export const GUIDE_SECTIONS = {
   videos: true,
   posts: true,
   linkedin: true,
-  worklists: true,
+  worklists: false,
   identity: false,
   social: false,
   reels: false
@@ -143,6 +143,8 @@ function toGuide(r) {
     videos,
     posts,
     linkedinPosts: parseJson(r.linkedin_posts, []),
+    sectionOrder: parseJson(r.section_order, []),
+    customSections: parseJson(r.custom_sections, []),
     status: r.status || 'aktif',
     createdAt: r.created_at,
     updatedAt: r.updated_at
@@ -177,6 +179,9 @@ export function createBrandGuideService({ db, uploadsDir }) {
     let sections = cleanSections(body.sections);
 
     // Önceki haftanın kılavuzundan tamamlanmayan gündem ve yapılacakları aktar
+    let sectionOrder = Array.isArray(body.sectionOrder) ? body.sectionOrder.map(x => text(x, { max: 80 })).filter(Boolean).slice(0, 40) : [];
+    let customSections = Array.isArray(body.customSections) ? body.customSections.map(c => c && typeof c === 'object' ? { id: text(c.id, { max: 60 }) || newId(), title: text(c.title, { max: 140 }) || 'Özel bölüm', body: text(c.body, { max: 10000 }) } : null).filter(Boolean).slice(0, 30) : [];
+
     if (body.carryOverFromId) {
       const prev = row(brandId, String(body.carryOverFromId));
       if (prev) {
@@ -192,12 +197,13 @@ export function createBrandGuideService({ db, uploadsDir }) {
         if (!agenda.length) agenda = prevAgenda;
         if (!todos.length) todos = prevTodos;
         if (!body.sections) sections = { ...cleanSections(parseJson(prev.sections, {})), identity: false, social: false, reels: false };
+        if (!sectionOrder.length) sectionOrder = parseJson(prev.section_order, []).filter(k => !String(k).startsWith('custom:'));
       }
     }
 
     db.prepare(`
-      INSERT INTO brand_guides (id, brand_id, title, week_label, week_start, week_end, sections, agenda, todos, notes, done_summary, videos, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO brand_guides (id, brand_id, title, week_label, week_start, week_end, sections, agenda, todos, notes, done_summary, videos, section_order, custom_sections, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id, brandId, title,
       text(body.weekLabel, { max: 100 }),
@@ -209,6 +215,8 @@ export function createBrandGuideService({ db, uploadsDir }) {
       text(body.notes, { max: 10000 }),
       text(body.doneSummary, { max: 6000 }),
       '[]',
+      JSON.stringify(sectionOrder),
+      JSON.stringify(customSections),
       oneOf(body.status || 'aktif', ['aktif', 'tamamlandi'], 'Geçersiz durum.'),
       ts, ts
     );
@@ -257,10 +265,16 @@ export function createBrandGuideService({ db, uploadsDir }) {
       };
     }).filter(Boolean).slice(0, 80);
     const nextLinkedin = body.linkedinPosts !== undefined ? JSON.stringify(cleanLi(body.linkedinPosts)) : cur.linkedin_posts;
+    const nextOrder = body.sectionOrder !== undefined
+      ? JSON.stringify((Array.isArray(body.sectionOrder) ? body.sectionOrder : []).map(x => text(x, { max: 80 })).filter(Boolean).slice(0, 40))
+      : cur.section_order;
+    const nextCustom = body.customSections !== undefined
+      ? JSON.stringify((Array.isArray(body.customSections) ? body.customSections : []).map(c => (c && typeof c === 'object' ? { id: text(c.id, { max: 60 }) || newId(), title: text(c.title, { max: 140 }) || 'Özel bölüm', body: text(c.body, { max: 10000 }) } : null)).filter(Boolean).slice(0, 30))
+      : cur.custom_sections;
 
     db.prepare(`
       UPDATE brand_guides
-      SET title = ?, week_label = ?, week_start = ?, week_end = ?, sections = ?, agenda = ?, todos = ?, notes = ?, done_summary = ?, videos = ?, linkedin_posts = ?, status = ?, updated_at = ?
+      SET title = ?, week_label = ?, week_start = ?, week_end = ?, sections = ?, agenda = ?, todos = ?, notes = ?, done_summary = ?, videos = ?, linkedin_posts = ?, section_order = ?, custom_sections = ?, status = ?, updated_at = ?
       WHERE id = ? AND brand_id = ?
     `).run(
       title,
@@ -274,6 +288,8 @@ export function createBrandGuideService({ db, uploadsDir }) {
       body.doneSummary !== undefined ? text(body.doneSummary, { max: 6000 }) : cur.done_summary,
       JSON.stringify(nextVideos),
       nextLinkedin,
+      nextOrder,
+      nextCustom,
       body.status !== undefined ? oneOf(body.status, ['aktif', 'tamamlandi'], 'Geçersiz durum.') : cur.status,
       now(),
       id, brandId

@@ -39,17 +39,17 @@ const SECTION_META = [
   { key: 'notes', label: 'Toplantı notları', desc: 'Toplantı notları tut veya marka notlarından aktar' },
   { key: 'videos', label: 'Editlenen videolar', desc: 'Videoları yükle, toplantıda izlet; her videoya not ve karar ekle' },
   { key: 'posts', label: 'Haftanın postları', desc: 'Post stüdyosundan seç ya da görsel yükle; her posta not ve karar ekle' },
-  { key: 'linkedin', label: 'LinkedIn paylaşımları', desc: 'LinkedIn bölümünden kılavuza eklediğin paylaşımlar' },
-  { key: 'worklists', label: 'İş listeleri durumu', desc: 'SEO, kurulum gibi kalıcı listelerin ilerlemesi ve açık kritik maddeler' },
+  { key: 'linkedin', label: 'LinkedIn paylaşımları', desc: 'LinkedIn bölümünden veya sistem dışından eklenen paylaşımlar' },
   { key: 'identity', brandLevel: true, label: 'Marka kimliği ve ses', desc: 'Logo, renk paleti, yazı tipleri, ses ve dil' },
   { key: 'social', brandLevel: true, label: 'Sosyal medya planı ve örnekler', desc: 'Kanallar, içerik başlıkları ve tasarım örnekleri' },
   { key: 'reels', brandLevel: true, label: 'Reels senaryo örnekleri', desc: 'Kayıtlı Reels sahne planları' }
 ];
 
 const DEFAULT_SECTIONS = {
-  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true, posts: true, linkedin: true, worklists: true,
+  weeklySummary: true, agenda: true, todos: true, notes: true, videos: true, posts: true, linkedin: true,
   identity: false, social: false, reels: false
 };
+const DEFAULT_ORDER = ['weeklySummary', 'agenda', 'todos', 'notes', 'videos', 'posts', 'linkedin'];
 
 const dateTr = iso => (iso ? new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : '');
 const clip = (t, n) => { const v = String(t || '').replace(/\s+/g, ' ').trim(); return v.length > n ? v.slice(0, n - 1).trimEnd() + '…' : v; };
@@ -280,8 +280,13 @@ async function renderBook(view, brand, mode, sub = null) {
     const S = (title, inner, secKey = '') => {
       if (!inner || !inner.trim()) return '';
       n++;
-      const rm = isWeekly && secKey && !presentMode ? `<button type="button" class="bb-sec-rm no-print" data-bb-sec-hide="${esc(secKey)}" title="Bu bölümü kılavuzdan çıkar">Bölümü çıkar</button>` : '';
-      return `<section class="bb-sec"><h2><span>${String(n).padStart(2, '0')}</span>${esc(title)}${rm}</h2>${inner}</section>`;
+      const tools = isWeekly && secKey && !presentMode ? `
+        <span class="bb-sec-tools no-print">
+          <button type="button" class="bb-sec-mv" data-bb-sec-up="${esc(secKey)}" title="Yukarı taşı" aria-label="Yukarı taşı">↑</button>
+          <button type="button" class="bb-sec-mv" data-bb-sec-down="${esc(secKey)}" title="Aşağı taşı" aria-label="Aşağı taşı">↓</button>
+          <button type="button" class="bb-sec-rm" data-bb-sec-hide="${esc(secKey)}" title="Bu bölümü kılavuzdan çıkar">Çıkar</button>
+        </span>` : '';
+      return `<section class="bb-sec"><h2><span>${String(n).padStart(2, '0')}</span>${esc(title)}${tools}</h2>${inner}</section>`;
     };
 
     const g = currentGuide();
@@ -446,7 +451,7 @@ async function renderBook(view, brand, mode, sub = null) {
       <div class="bb-progress-row">
         <span>${todosDone} / ${g.todos.length} tamamlandı</span>
         ${!presentMode && g.todos.some(x => x.carried) ? `<button type="button" class="link no-print" data-bb-clear-carried="todos">Geçen haftadan gelenleri kaldır</button>` : ''}
-        ${!presentMode ? `<button type="button" class="btn btn-sm no-print" data-bb-pull-tasks>Marka görevlerinden çek</button>` : ''}
+        ${!presentMode ? `<div class="row no-print"><button type="button" class="btn btn-sm" data-bb-pull-worklists>İş listelerinden çek</button><button type="button" class="btn btn-sm" data-bb-pull-tasks>Marka görevlerinden çek</button></div>` : ''}
       </div>
       ${g.todos.length ? `
         <ul class="bb-checklist">
@@ -472,22 +477,7 @@ async function renderBook(view, brand, mode, sub = null) {
       ` : ''}
     `, 'todos') : '';
 
-    const wls = (data.workLists || []).filter(l => l.items.length);
-    const worklistsHtml = isWeekly && secEnabled('worklists') && wls.length ? S('İş listeleri durumu', `
-      <div class="bb-wl">
-        ${wls.map(l => {
-          const done = l.items.filter(i => i.status === 'tamamlandi').length;
-          const pct = Math.round((done / l.items.length) * 100);
-          const crit = l.items.filter(i => i.grp === 'kritik' && i.status === 'yapilacak');
-          const doing = l.items.filter(i => i.status === 'devam');
-          return `<div class="bb-wl-item">
-            <div class="bb-progress-row"><a class="link" href="#/m/${esc(brand.id)}/is-listeleri/${esc(l.id)}">${esc(l.title)}</a><span>${done} / ${l.items.length} tamamlandı</span><div class="bb-progress"><i style="width:${pct}%"></i></div></div>
-            ${crit.length ? `<p class="bb-wl-h">Bekleyen kritik maddeler (${crit.length})</p><ul class="bb-wl-list">${crit.slice(0, 5).map(i => `<li>${esc(clip(i.action, 140))}${ownerText(i) ? ` <em class="bb-owner">${esc(ownerText(i))}</em>` : ''}</li>`).join('')}</ul>` : ''}
-            ${doing.length ? `<p class="bb-wl-h">Devam edenler (${doing.length})</p><ul class="bb-wl-list">${doing.slice(0, 5).map(i => `<li>${esc(clip(i.action, 140))}${ownerText(i) ? ` <em class="bb-owner">${esc(ownerText(i))}</em>` : ''}</li>`).join('')}</ul>` : ''}
-          </div>`;
-        }).join('')}
-      </div>
-    `, 'worklists') : '';
+    const worklistsHtml = '';
 
     const notesHtml = isWeekly && secEnabled('notes') ? S('Toplantı notları', `
       ${presentMode
@@ -556,7 +546,20 @@ async function renderBook(view, brand, mode, sub = null) {
           ${lp.text ? `<p class="bb-pre bb-li-text">${esc(lp.text)}</p>` : ''}
           ${(lp.hashtags || []).length ? `<p class="bb-tags">${esc(lp.hashtags.join(' '))}</p>` : ''}
         </article>`).join('')}</div>`
-        : '<p class="muted">Bu haftaya henüz LinkedIn paylaşımı eklenmedi. LinkedIn → Yazılarım bölümünden "Kılavuza ekle" ile ekleyebilirsin.</p>'}
+        : '<p class="muted">Bu haftaya henüz LinkedIn paylaşımı eklenmedi.</p>'}
+      ${!presentMode ? `
+        <form class="bb-li-manual no-print" data-bb-add-li-manual>
+          <p class="bb-pick-title" style="margin:0">Sistem dışı LinkedIn paylaşımı ekle</p>
+          <div class="bb-li-manual-row">
+            <input class="input" type="text" name="title" placeholder="Paylaşım başlığı / konusu…" required maxlength="200">
+            <input class="input" type="date" name="date" title="Paylaşım tarihi">
+          </div>
+          <textarea class="textarea" name="text" rows="2" placeholder="Paylaşım metni veya kısa özeti (isteğe bağlı)…" maxlength="10000"></textarea>
+          <div class="bb-li-manual-row">
+            <input class="input" type="text" name="hashtags" placeholder="Etiketler (ör. #LegalTech #Zanvas)" maxlength="300">
+            <button type="submit" class="btn btn-sm btn-primary">${icon('plus')}Paylaşımı ekle</button>
+          </div>
+        </form>` : ''}
     `, 'linkedin') : '';
 
     const identityHtml = secEnabled('identity') ? `
@@ -596,6 +599,27 @@ async function renderBook(view, brand, mode, sub = null) {
     const coverTitle = isWeekly ? g.title : b.name;
     const coverKicker = isWeekly ? `${b.name} · Haftalık toplantı kılavuzu` : 'Marka kimliği kılavuzu';
 
+    const customList = isWeekly && Array.isArray(g.customSections) ? g.customSections : [];
+    const secMap = {
+      weeklySummary: weeklySummaryHtml,
+      agenda: agendaHtml,
+      todos: todosHtml,
+      notes: notesHtml,
+      videos: videosHtml,
+      posts: postsHtml,
+      linkedin: linkedinHtml
+    };
+    for (const cs of customList) {
+      secMap['custom:' + cs.id] = S(cs.title, `
+        ${cs.body ? `<p class="bb-lead bb-pre">${esc(cs.body)}</p>` : '<p class="muted">İçerik yok.</p>'}
+        ${!presentMode ? `<div class="no-print mt-2"><button type="button" class="btn btn-sm" data-bb-custom-edit="${esc(cs.id)}">${icon('edit')}Bölümü düzenle</button></div>` : ''}
+      `, 'custom:' + cs.id);
+    }
+    const baseOrder = isWeekly
+      ? [...new Set([...(Array.isArray(g.sectionOrder) ? g.sectionOrder : []), ...DEFAULT_ORDER, ...customList.map(c => 'custom:' + c.id)])]
+      : DEFAULT_ORDER;
+    const weeklyBlocks = baseOrder.map(k => secMap[k] || '').join('');
+
     const doc = `
       <article class="bb-doc" id="bb-doc" style="--bb-brand:${esc(b.colors.primary || '#5b55e6')};--bb-head:'${esc(b.fonts.heading || 'inherit')}';--bb-body:'${esc(b.fonts.body || 'inherit')}'">
         <header class="bb-cover">
@@ -610,14 +634,7 @@ async function renderBook(view, brand, mode, sub = null) {
             <dl class="bb-prep">${has(profile.managerName) ? `<div><dt>Hazırlayan</dt><dd>${esc(profile.managerName)}${has(profile.managerTitle) ? `<small>${esc(profile.managerTitle)}</small>` : ''}</dd></div>` : ''}<div><dt>Tarih</dt><dd class="bb-date">${esc(today)}</dd></div></dl>
           </div>
         </header>
-        ${weeklySummaryHtml}
-        ${agendaHtml}
-        ${todosHtml}
-        ${worklistsHtml}
-        ${notesHtml}
-        ${videosHtml}
-        ${postsHtml}
-        ${linkedinHtml}
+        ${weeklyBlocks}
         ${isWeekly && (identityHtml || socialHtml || reelsHtml) && !presentMode ? `<div class="bb-brandlevel no-print">${icon('alert')}<span>Aşağıdaki marka bilgileri her hafta aynıdır; toplantıda tekrar konuşmayacaksan bu haftadan kaldır. Kapaktaki logo kalır.</span><button type="button" class="btn btn-sm" data-bb-hide-brandlevel>Bu haftadan kaldır</button></div>` : ''}
         ${identityHtml}
         ${socialHtml}
@@ -714,6 +731,7 @@ async function renderBook(view, brand, mode, sub = null) {
           <span class="tag ${g.status === 'tamamlandi' ? 'tag-done' : ''}">${g.status === 'tamamlandi' ? 'Tamamlandı' : 'Aktif'}</span>
           <b class="bb-bar-title">${esc(g.weekLabel || g.title)}</b>
           <span class="grow"></span>
+          <button type="button" class="btn btn-sm" data-bb-add-custom-section>${icon('plus')}Bölüm ekle</button>
           <button type="button" class="btn btn-sm ${presentMode ? 'btn-primary' : ''}" data-bb-present>${icon(presentMode ? 'edit' : 'expand')}${presentMode ? 'Düzenlemeye dön' : 'Sunum modu'}</button>
           <button type="button" class="btn btn-sm" data-bb-toggle-status>${icon('check')}${g.status === 'tamamlandi' ? 'Yeniden aç' : 'Haftayı tamamla'}</button>
           ${moreMenu([
@@ -913,6 +931,29 @@ async function renderBook(view, brand, mode, sub = null) {
       }
       return;
     }
+    if (form.matches('[data-bb-add-li-manual]')) {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const title = String(fd.get('title') || '').trim();
+      const text = String(fd.get('text') || '').trim();
+      const d = String(fd.get('date') || '');
+      const hashtags = String(fd.get('hashtags') || '').split(/\s+/).filter(Boolean);
+      if (!title) return;
+      try {
+        const res = await api.addGuideLinkedinPost(brand.id, g.id, {
+          title,
+          text,
+          hashtags,
+          statusLabel: 'Paylaşıldı (sistem dışı)',
+          scheduledAt: d ? new Date(d + 'T12:00:00').toISOString() : ''
+        });
+        guides = guides.map(x => (x.id === g.id ? res.guide : x));
+        toast('LinkedIn paylaşımı eklendi.', 'ok');
+        render();
+      } catch (err) { toast(err.message, 'error'); }
+      return;
+    }
+
     if (form.matches('[data-bb-upload-video]')) {
       e.preventDefault();
       const file = form.querySelector('input[type="file"]')?.files?.[0];
@@ -1097,8 +1138,78 @@ async function renderBook(view, brand, mode, sub = null) {
       if (await saveGuidePatch(g.id, { [kind]: next }, true)) render();
       return;
     }
+    if (t.closest('[data-bb-pull-worklists]')) {
+      const existing = new Set(g.todos.map(x => (x.ref || x.text.toLowerCase())));
+      const openWl = (data.workLists || []).flatMap(l => (l.items || []).filter(it => it.status !== 'tamamlandi' && !existing.has(it.id) && !existing.has(String(it.action || '').toLowerCase())));
+      if (!openWl.length) return toast('İş listelerinden aktarılacak açık madde bulunamadı.', 'info');
+      const next = [...g.todos, ...openWl.slice(0, 20).map(it => ({ id: uid(), text: it.action, owner: ownerText(it), ref: it.id, done: false }))];
+      if (await saveGuidePatch(g.id, { todos: next })) render();
+      return;
+    }
+    if (t.closest('[data-bb-add-custom-section]')) {
+      openModal({
+        title: 'Yeni bölüm ekle',
+        submitLabel: 'Ekle',
+        body: `
+          <label class="field"><span>Bölüm başlığı</span><input class="input" name="title" placeholder="Ör. Reklam bütçesi, Rakip analizi…" required maxlength="140"></label>
+          <label class="field mt-3"><span>İçerik / notlar</span><textarea class="textarea" name="body" rows="5" placeholder="Bu bölümde yer alacak maddeler veya açıklamalar…"></textarea></label>`,
+        onSubmit: async fd => {
+          const title = String(fd.get('title') || '').trim();
+          const body = String(fd.get('body') || '').trim();
+          const cs = { id: uid(), title, body };
+          const curOrder = [...new Set([...(Array.isArray(g.sectionOrder) ? g.sectionOrder : []), ...DEFAULT_ORDER, ...(g.customSections || []).map(c => 'custom:' + c.id)])];
+          const nextCustom = [...(g.customSections || []), cs];
+          const nextOrder = [...curOrder, 'custom:' + cs.id];
+          if (await saveGuidePatch(g.id, { customSections: nextCustom, sectionOrder: nextOrder })) render();
+        }
+      });
+      return;
+    }
+    if (t.closest('[data-bb-custom-edit]')) {
+      const cid = t.closest('[data-bb-custom-edit]').dataset.bbCustomEdit;
+      const cur = (g.customSections || []).find(x => x.id === cid);
+      if (!cur) return;
+      openModal({
+        title: 'Bölümü düzenle',
+        submitLabel: 'Kaydet',
+        body: `
+          <label class="field"><span>Bölüm başlığı</span><input class="input" name="title" value="${esc(cur.title)}" required maxlength="140"></label>
+          <label class="field mt-3"><span>İçerik / notlar</span><textarea class="textarea" name="body" rows="6">${esc(cur.body || '')}</textarea></label>`,
+        onSubmit: async fd => {
+          const title = String(fd.get('title') || '').trim();
+          const body = String(fd.get('body') || '').trim();
+          const nextCustom = (g.customSections || []).map(x => (x.id === cid ? { ...x, title, body } : x));
+          if (await saveGuidePatch(g.id, { customSections: nextCustom })) render();
+        }
+      });
+      return;
+    }
+    if (t.closest('[data-bb-sec-up]') || t.closest('[data-bb-sec-down]')) {
+      const upBtn = t.closest('[data-bb-sec-up]');
+      const key = upBtn ? upBtn.dataset.bbSecUp : t.closest('[data-bb-sec-down]').dataset.bbSecDown;
+      const dir = upBtn ? -1 : 1;
+      const curCustom = g.customSections || [];
+      const order = [...new Set([...(Array.isArray(g.sectionOrder) ? g.sectionOrder : []), ...DEFAULT_ORDER, ...curCustom.map(c => 'custom:' + c.id)])];
+      const activeOrder = order.filter(k => k.startsWith('custom:') ? curCustom.some(c => 'custom:' + c.id === k) : g.sections?.[k]);
+      const pos = activeOrder.indexOf(key);
+      const swapPos = pos + dir;
+      if (pos < 0 || swapPos < 0 || swapPos >= activeOrder.length) return;
+      const swapKey = activeOrder[swapPos];
+      const fullA = order.indexOf(key);
+      const fullB = order.indexOf(swapKey);
+      [order[fullA], order[fullB]] = [order[fullB], order[fullA]];
+      if (await saveGuidePatch(g.id, { sectionOrder: order }, true)) render();
+      return;
+    }
     if (t.closest('[data-bb-sec-hide]')) {
       const key = t.closest('[data-bb-sec-hide]').dataset.bbSecHide;
+      if (key.startsWith('custom:')) {
+        const cid = key.slice('custom:'.length);
+        const nextCustom = (g.customSections || []).filter(x => x.id !== cid);
+        const nextOrder = (g.sectionOrder || []).filter(x => x !== key);
+        if (await saveGuidePatch(g.id, { customSections: nextCustom, sectionOrder: nextOrder }, true)) { toast('Özel bölüm kaldırıldı.', 'ok', 2500); render(); }
+        return;
+      }
       const label = (SECTION_META.find(s => s.key === key) || {}).label || 'Bu bölüm';
       if (await saveGuidePatch(g.id, { sections: { ...g.sections, [key]: false } }, true)) {
         toast(`"${label}" bu haftadan çıkarıldı. İstersen ⋯ > Bölümleri seç ile geri açabilirsin.`, 'ok', 3500);

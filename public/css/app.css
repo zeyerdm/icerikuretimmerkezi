@@ -3128,3 +3128,9 @@ html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
 .bb-fb-list li { position: relative; padding-right: 62px; }
 .bb-fb-list .bb-edit { right: 30px; top: 5px; }
 .bb-li-tools { display: flex; gap: 4px; flex: none; }
+.bb-sec-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.bb-sec-mv { border: 1px solid #e4e2da; background: transparent; color: #6b7080; font: inherit; font-size: 12px; font-weight: 700; width: 26px; height: 26px; border-radius: 999px; cursor: pointer; display: inline-grid; place-items: center; }
+.bb-sec-mv:hover { border-color: var(--brand, #5b55e6); color: var(--brand, #5b55e6); background: #eef0fb; }
+.bb-li-manual { margin-top: 12px; padding: 12px; border: 1px dashed #d9d6cc; border-radius: 12px; background: #faf9f6; display: grid; gap: 8px; }
+.bb-li-manual-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.bb-li-manual-row input[type="text"] { flex: 1 1 200px; }

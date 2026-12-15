@@ -1033,6 +1033,11 @@ const MIGRATIONS = [
   // Haftalık marka kılavuzuna eklenen LinkedIn paylaşımları
   `
   ALTER TABLE brand_guides ADD COLUMN linkedin_posts TEXT NOT NULL DEFAULT '[]';
+  `,
+  // Haftalık kılavuzda bölüm sıralaması ve özel bölümler
+  `
+  ALTER TABLE brand_guides ADD COLUMN section_order TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE brand_guides ADD COLUMN custom_sections TEXT NOT NULL DEFAULT '[]';
   `
 ];
 
