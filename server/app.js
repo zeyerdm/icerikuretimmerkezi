@@ -31,7 +31,7 @@ import { createFeedbackService } from './services/feedback.js';
 import { createBrandGuideService, MAX_GUIDE_VIDEO_BYTES } from './services/brandGuides.js';
 import { createWorkListService } from './services/workLists.js';
 import { createBulletinService, BULLETIN_CATS } from './services/bulletins.js';
-import { MAX_SHOT_BYTES } from './lib/shots.js';
+import { MAX_SHOT_BYTES, isImageMime } from './lib/shots.js';
 import { parseWorkText } from './lib/workParse.js';
 import { createDataExportService } from './services/dataExport.js';
 import { createIgImportService } from './services/igImport.js';
@@ -780,11 +780,23 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.delete('/brands/:brandId/work-items/:id', (req, res) => { workLists.removeItem(req.brand.id, req.params.id); res.status(204).end(); });
   // Ekran görüntüleri (iş listesi maddesi ve haftalık kılavuz maddesi)
   const shotBody = express.raw({ type: () => true, limit: MAX_SHOT_BYTES + 64 * 1024 });
-  const sendShot = (res, f) => { res.setHeader('Content-Type', f.mime); res.setHeader('Cache-Control', 'private, max-age=86400'); res.setHeader('X-Content-Type-Options', 'nosniff'); res.sendFile(f.path); };
-  api.post('/brands/:brandId/work-items/:id/shots', shotBody, (req, res) => res.status(201).json({ item: workLists.addShot(req.brand.id, req.params.id, req.body) }));
+  // Görseller sayfada açılır; belgeler her zaman indirilir (tarayıcıda çalıştırılmaz), indirme adı kullanıcının verdiği addır
+  const sendShot = (res, f) => {
+    const image = isImageMime(f.mime);
+    res.setHeader('Content-Type', f.mime.startsWith('text/') ? `${f.mime}; charset=utf-8` : f.mime);
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (!image) {
+      res.setHeader('Content-Disposition', `attachment; filename="${String(f.name).replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(f.name)}`);
+      res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    }
+    res.sendFile(f.path);
+  };
+  const fileName = req => { try { return decodeURIComponent(String(req.get('X-File-Name') || '')); } catch { return ''; } };
+  api.post('/brands/:brandId/work-items/:id/shots', shotBody, (req, res) => res.status(201).json({ item: workLists.addShot(req.brand.id, req.params.id, req.body, fileName(req)) }));
   api.delete('/brands/:brandId/work-items/:id/shots/:sid', (req, res) => res.json({ item: workLists.removeShot(req.brand.id, req.params.id, req.params.sid) }));
   api.get('/brands/:brandId/work-items/:id/shots/:sid', (req, res) => sendShot(res, workLists.getShotFile(req.brand.id, req.params.id, req.params.sid)));
-  api.post('/brands/:brandId/guides/:id/items/:itemId/shots', shotBody, (req, res) => res.status(201).json({ guide: brandGuides.addItemShot(req.brand.id, req.params.id, req.params.itemId, req.body) }));
+  api.post('/brands/:brandId/guides/:id/items/:itemId/shots', shotBody, (req, res) => res.status(201).json({ guide: brandGuides.addItemShot(req.brand.id, req.params.id, req.params.itemId, req.body, fileName(req)) }));
   api.delete('/brands/:brandId/guides/:id/items/:itemId/shots/:sid', (req, res) => res.json({ guide: brandGuides.removeItemShot(req.brand.id, req.params.id, req.params.itemId, req.params.sid) }));
   api.get('/brands/:brandId/guides/:id/items/:itemId/shots/:sid', (req, res) => sendShot(res, brandGuides.getItemShotFile(req.brand.id, req.params.id, req.params.itemId, req.params.sid)));
   api.post('/brands/:brandId/guides/:id/linkedin', (req, res) => res.status(201).json({ guide: brandGuides.addLinkedinPost(req.brand.id, req.params.id, req.body || {}) }));

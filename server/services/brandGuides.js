@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { badRequest, notFound, newId, now, text, oneOf } from '../lib/http.js';
-import { cleanShots, saveShot, deleteShotFiles, copyShots, shotFile } from '../lib/shots.js';
+import { cleanShots, saveShot, deleteShotFiles, copyShots, shotFile, shotOut } from '../lib/shots.js';
 
 export const GUIDE_SECTIONS = {
   weeklySummary: true,
@@ -114,7 +114,7 @@ function mergeMedia(current, incoming, kind) {
 const shotsMap = items => new Map(items.filter(x => x && x.id).map(x => [String(x.id), cleanShots(x.shots)]));
 const allShots = items => items.flatMap(x => cleanShots(x && x.shots));
 const withShotUrls = (r, items) => items.map(x => (x.shots && x.shots.length
-  ? { ...x, shots: cleanShots(x.shots).map(s => ({ id: s.id, mime: s.mime, url: `/api/brands/${r.brand_id}/guides/${r.id}/items/${x.id}/shots/${s.id}` })) }
+  ? { ...x, shots: cleanShots(x.shots).map(s => shotOut(s, `/api/brands/${r.brand_id}/guides/${r.id}/items/${x.id}/shots/${s.id}`)) }
   : x));
 
 function toGuide(r) {
@@ -344,12 +344,12 @@ export function createBrandGuideService({ db, uploadsDir }) {
       .run(JSON.stringify(items), now(), id, brandId);
     return get(brandId, id);
   }
-  function addItemShot(brandId, id, itemId, buffer) {
+  function addItemShot(brandId, id, itemId, buffer, name = '') {
     const cur = row(brandId, id);
     if (!cur) throw notFound('Kılavuz bulunamadı.');
     const { key, items, idx } = findItem(cur, itemId);
     const shots = cleanShots(items[idx].shots);
-    items[idx] = { ...items[idx], shots: [...shots, saveShot(uploadsDir, brandId, buffer, shots)] };
+    items[idx] = { ...items[idx], shots: [...shots, saveShot(uploadsDir, brandId, buffer, shots, name)] };
     return saveItems(brandId, id, key, items);
   }
   function removeItemShot(brandId, id, itemId, shotId) {

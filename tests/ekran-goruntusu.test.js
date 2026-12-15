@@ -156,3 +156,83 @@ test('arayüz: iş listesinde Ctrl+V ile, haftalık kılavuzda dosya seçerek ek
     assert.deepEqual(problems, []);
   } finally { await browser.close(); await s.stop(); }
 });
+
+test('maddelere dosya eklenir: PDF / Office / metin kabul, belge indirme olarak sunulur, tanınmayan tür reddedilir', async () => {
+  const s = await startServer();
+  try {
+    const { data: { brand } } = await s.request('POST', '/api/brands', { name: 'Dosya Marka' });
+    const bid = brand.id;
+    const { data: { guide } } = await s.request('POST', `/api/brands/${bid}/guides`, { title: 'Bu hafta', agenda: [{ id: 'g1', text: 'LinkedIn premium', note: 'Uzun açıklama' }] });
+    const up = (buf, name, type = 'application/octet-stream') => s.request('POST', `/api/brands/${bid}/guides/${guide.id}/items/g1/shots`, buf, { 'Content-Type': type, 'X-File-Name': encodeURIComponent(name) });
+
+    const pdf = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF');
+    let r = await up(pdf, 'LinkedIn teklif ğüş.pdf', 'application/pdf');
+    assert.equal(r.status, 201);
+    let shot = r.data.guide.agenda[0].shots[0];
+    assert.equal(shot.name, 'LinkedIn teklif ğüş.pdf');
+    assert.equal(shot.mime, 'application/pdf');
+    assert.equal(shot.image, false);
+    const file = await s.request('GET', shot.url);
+    assert.equal(file.status, 200);
+    assert.match(file.headers.get('content-disposition'), /^attachment;/);
+    assert.match(file.headers.get('content-disposition'), /filename\*=UTF-8''LinkedIn%20teklif%20%C4%9F%C3%BC%C5%9F\.pdf/);
+    assert.ok(file.data.equals(pdf));
+
+    // Word (ZIP kabuğu) ad uzantısıyla, CSV metin olarak
+    const docx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.alloc(40)]);
+    assert.equal((await up(docx, 'rapor.docx')).status, 201);
+    r = await up(Buffer.from('ad;sayı\nLinkedIn;12\n'), 'veriler.csv', 'text/csv');
+    assert.equal(r.status, 201);
+    const csv = r.data.guide.agenda[0].shots.find(x => x.name === 'veriler.csv');
+    assert.equal(csv.mime, 'text/csv');
+    assert.match((await s.request('GET', csv.url)).headers.get('content-type'), /text\/csv; charset=utf-8/);
+
+    // Görsel yine sayfada açılır (indirme zorlanmaz)
+    r = await up(PNG_1PX, 'ekran.png', 'image/png');
+    const img = r.data.guide.agenda[0].shots.find(x => x.name === 'ekran.png');
+    assert.equal(img.image, true);
+    assert.equal((await s.request('GET', img.url)).headers.get('content-disposition'), null);
+
+    // Çalıştırılabilir / tanınmayan dosya ve uzantısı tutmayan içerik reddedilir
+    assert.equal((await up(Buffer.from('MZ\x90\x00binary'), 'kur.exe')).status, 400);
+    assert.equal((await up(Buffer.from([0, 1, 2, 3, 0, 0]), 'sahte.txt')).status, 400);
+    assert.equal((await up(Buffer.from('düz yazı'), 'belge.docx')).status, 400);
+    assert.equal((await s.request('GET', `/api/brands/${bid}/guides/${guide.id}`)).data.guide.agenda[0].shots.length, 4);
+  } finally { await s.stop(); }
+});
+
+test('arayüz: kılavuz maddesine dosya seçilir, belge kartı görünür; yalnız items içinde gelen yapıştırma da eklenir', { skip }, async () => {
+  const s = await startServer();
+  const browser = await chromium.launch();
+  try {
+    const { data: { brand } } = await s.request('POST', '/api/brands', { name: 'Ek Marka' });
+    const bid = brand.id;
+    const { data: { guide } } = await s.request('POST', `/api/brands/${bid}/guides`, { title: 'Bu hafta', agenda: [{ id: 'g1', text: 'linkedin premium meselesi', note: 'Lexonomi için en değerli özellikler' }] });
+    const page = await browser.newPage({ viewport: { width: 1300, height: 900 } });
+    const problems = [];
+    page.on('pageerror', e => problems.push('pageerror: ' + e.message));
+    await page.goto(`${s.base}/#/m/${bid}/haftalik/${guide.id}`);
+    const li = page.locator('.bb-checklist li', { hasText: 'linkedin premium meselesi' });
+    await li.locator('[data-shot-add]').click();
+    await li.locator('.ekg-hint', { hasText: 'PDF' }).waitFor();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), li.locator('[data-shot-pick]').click()]);
+    await chooser.setFiles({ name: 'premium-teklif.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF') });
+    await li.locator('.ekg-doc', { hasText: 'premium-teklif.pdf' }).waitFor();
+    assert.match(await li.locator('.ekg-doc').textContent(), /PDF/);
+
+    // Ekran görüntüsü araçlarının bazıları dosyayı yalnız clipboardData.items içinde verir
+    await page.evaluate(b64 => {
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const file = new File([bytes], 'image.png', { type: 'image/png' });
+      const cd = { files: [], items: [{ kind: 'file', getAsFile: () => file }], types: ['Files'], getData: () => '' };
+      const ev = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'clipboardData', { value: cd });
+      document.dispatchEvent(ev);
+    }, PNG_1PX.toString('base64'));
+    await li.locator('.ekg img').waitFor();
+    const stored = (await s.request('GET', `/api/brands/${bid}/guides/${guide.id}`)).data.guide.agenda[0].shots;
+    assert.equal(stored.length, 2);
+    assert.match(stored[1].name, /^ekran-goruntusu-\d+-0\.png$/);
+    assert.deepEqual(problems, []);
+  } finally { await browser.close(); await s.stop(); }
+});

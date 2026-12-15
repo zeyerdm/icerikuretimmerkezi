@@ -157,12 +157,13 @@ test('arayüz: liste yapıştırılarak oluşturulur, filtrelenir, durum değiş
     page.on('dialog', d => d.accept());
 
     await page.goto(`${s.base}/#/m/${a.id}`);
-    await page.locator('.sidebar a', { hasText: 'İş listeleri' }).click();
-    await page.waitForURL(/\/is-listeleri$/);
+    // İş listeleri artık Haftalık kılavuzun sekmesi
+    await page.locator('.sidebar a', { hasText: 'Haftalık kılavuz' }).click();
+    await page.locator('[data-bb-select="worklists"]').click();
     await page.locator('.empty', { hasText: 'Henüz iş listesi yok' }).waitFor();
 
     // Yeni liste: yapıştır → önizleme → ekle
-    await page.locator('.page-head [data-wl-new]').click();
+    await page.locator('[data-wl-new]').first().click();
     await page.locator('.modal textarea[name=text]').fill(TABLE);
     await page.locator('.modal button[type=submit]').click();
     await page.locator('.modal h3', { hasText: '6 madde bulundu' }).waitFor();
