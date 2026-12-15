@@ -22,7 +22,8 @@
     "cheerio": "1.2.0",
     "express": "5.1.0",
     "linkedom": "0.18.15",
-    "tesseract.js": "7.0.0"
+    "tesseract.js": "7.0.0",
+    "yoga-layout": "^3.2.1"
   },
   "updates": {
     "repo": "zeyerdm/icerikuretimmerkezi",

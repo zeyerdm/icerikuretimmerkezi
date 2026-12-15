@@ -7,6 +7,7 @@ import { newId, now, badRequest, HEX } from '../lib/http.js';
 import { FONT_OPTIONS } from './brands.js';
 import { POST_FORMATS, POST_KINDS } from './posts.js';
 import { polish } from './reels/rules.js';
+import { reflowCollidingStack } from './layoutEngine.js';
 
 const clamp = (v, a, b, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(b, Math.max(a, n)) : d; };
 const hex = (v, d) => (HEX.test(String(v || '')) ? String(v).toLowerCase() : d);
@@ -27,7 +28,7 @@ const TYPE_TASK = {
   story: 'Bir Instagram story (9:16) için TEK slayt yerleşimi üret (part: "tek"): üst %14 ve alt %18 boş; etkileşim (anket/soru) için alan bırak; kısa başlık ve tek mesaj.',
   diger: 'Görseldeki tasarımın türüne uygun TEK slayt yerleşimi üret (part: "tek"); oranı görselden çıkar.'
 };
-function analysisPrompt(brand, count = 1, type = 'carousel', combine = true) {
+function analysisPrompt(brand, count = 1, type = 'carousel', combine = true, ocrHints = []) {
   const c = brand.colors || {};
   const f = brand.fonts || {};
   const paletteHint = [
@@ -49,6 +50,7 @@ function analysisPrompt(brand, count = 1, type = 'carousel', combine = true) {
     'Koordinatlar tasarımın genişliğine/yüksekliğine göre 0 ile 1 arasında oran olsun (x, y sol üst köşe; metinde h, yazının sığması gereken kutu yüksekliği). Yazı boyutu "size" tasarım genişliğinin oranı (ör. 0.08). Metin kutuları asla üst üste binmesin, kenarlardan en az 0.05 boşluk bırak; tüm metinler altındaki zeminle yüksek kontrastta olsun.',
     'Kart/rozet şekillerinde (shape) gerekirse opacity (5-100), shadow (0-40) ve radius (0-0.5) ver. Fotoğraf/görsel alanlarında (image) köşe yuvarlatması için radius (ör. 0.025) verebilirsin.',
     `Fontları şu listeden en yakın olanlarla eşle: ${FONT_OPTIONS.join(', ')}.`,
+    ocrHints.length ? `Referans görselde OCR ile tespit edilen gerçek metin bölgeleri (0-1 oranlı): ${JSON.stringify(ocrHints.slice(0, 8))}. Metin kutularını mümkünse bu gerçek bölgelere oturt.` : '',
     'Her slaytta en fazla 14 blok; arka plandaki büyük renk alanlarını veya dekoratif daireleri shape (gerekirse düşük opacity ile), fotoğraf/illüstrasyon/maskot/logo alanlarını image olarak ver.',
     '',
     'Sadece şu JSON biçiminde yanıt ver:',
@@ -72,7 +74,7 @@ function analysisPrompt(brand, count = 1, type = 'carousel', combine = true) {
   ].join('\n');
 }
 
-export function createDesignRefService({ db, ai, brands, assets }) {
+export function createDesignRefService({ db, ai, brands, assets, ocr = null }) {
   // Analiz çıktısını 1080 px tuval katmanlarına çevirir
   function toPostData(a, b) {
     const format = POST_FORMATS[a.format] ? a.format : '4:5';
@@ -184,21 +186,8 @@ export function createDesignRefService({ db, ai, brands, assets }) {
       }
       for (const l of layers) if (l.role === 'bubble' && l.type === 'shape') l.radius = Math.max(l.radius || 0, Math.round(Math.min(l.w, l.h) * 0.3));
 
-      // Yerleşim ve kontrast denetimi: tuval içi metin kutularının çakışmasını ve düşük kontrastı düzeltir
-      const textLayers = layers
-        .filter(l => l.type === 'text' && l.role !== 'label' && l.role !== 'speech' && l.x >= 0 && l.y >= 0 && l.x < F.w && l.y < F.h)
-        .sort((p, q) => p.y - q.y);
-      for (let i = 1; i < textLayers.length; i++) {
-        const prev = textLayers[i - 1];
-        const curr = textLayers[i];
-        const overlapX = Math.min(prev.x + prev.w, curr.x + curr.w) - Math.max(prev.x, curr.x);
-        if (overlapX <= 24) continue;
-        const prevH = prev.maxH || Math.round(prev.size * (prev.lineHeight || 1.25));
-        const prevBottom = prev.y + prevH;
-        if (curr.y < prevBottom + 12 && curr.y >= prev.y) {
-          curr.y = Math.min(F.h - Math.round(curr.size * 1.5), prevBottom + 16);
-        }
-      }
+      // Yerleşim ve kontrast denetimi: tuval içi metin kutularının çakışmasını Yoga Flexbox ile çözer ve düşük kontrastı düzeltir
+      reflowCollidingStack(layers, { canvasW: F.w, canvasH: F.h });
       for (const l of layers) {
         if (l.type !== 'text' || l.role === 'label' || l.role === 'speech') continue;
         if (l.y >= 0 && l.y < F.h && l.maxH && l.y + l.maxH > F.h - 24) {
@@ -243,7 +232,16 @@ export function createDesignRefService({ db, ai, brands, assets }) {
         if (!/^image\/(png|jpeg|webp|gif)$/.test(f.mime)) throw badRequest('Bu dosya türü okunamıyor.');
         return { mime: f.mime, data: fs.readFileSync(f.path) };
       });
-      const r = await ai.run({ task: 'yazim', brandId: b.id, prompt: analysisPrompt(b, images.length, tp, combine !== false), json: true, modelRef, temperature: 0.3, images });
+      let ocrHints = [];
+      if (ocr && typeof ocr.readBoxes === 'function' && images[0] && images[0].data && images[0].data.length > 256) {
+        try {
+          ocrHints = await Promise.race([
+            ocr.readBoxes(images[0].data),
+            new Promise(resolve => setTimeout(() => resolve([]), 4000))
+          ]);
+        } catch { ocrHints = []; }
+      }
+      const r = await ai.run({ task: 'yazim', brandId: b.id, prompt: analysisPrompt(b, images.length, tp, combine !== false, ocrHints), json: true, modelRef, temperature: 0.3, images });
       const o = r.output || {};
       // Oran türe göre sabitlenir (koordinatlar bu orana göre hesaplanır); tek tasarım türlerinde yalnız ilk slayt
       if (REF_TYPES[tp].format) o.format = REF_TYPES[tp].format;

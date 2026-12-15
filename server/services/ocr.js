@@ -16,6 +16,26 @@ export function cleanOcrText(t) {
     .join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 5000);
 }
 
+// Görselin piksel boyutunu başlıktan okur (PNG/JPEG/WebP)
+function imageSize(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 30) return null;
+  if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  }
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 < buf.length) {
+      if (buf[i] !== 0xff) { i++; continue; }
+      const m = buf[i + 1];
+      if (m >= 0xc0 && m <= 0xc3) return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) };
+      const len = buf.readUInt16BE(i + 2);
+      if (len < 2) break;
+      i += 2 + len;
+    }
+  }
+  return null;
+}
+
 export function createOcrService({ dataDir, idleMs = 60000 } = {}) {
   let worker = null; let starting = null; let timer = null; let chain = Promise.resolve(); let closed = false;
   const langDir = path.join(dataDir, 'ocr-lang');
@@ -60,11 +80,43 @@ export function createOcrService({ dataDir, idleMs = 60000 } = {}) {
     chain = job.catch(() => {});
     return job;
   }
+  // Görseldeki yazı satırlarının 0-1 oranlı konumları: [{ text, x, y, w, h }]
+  function readBoxes(buffer) {
+    if (closed) return Promise.reject(new Error('Yazı okuma kapalı.'));
+    const dim = imageSize(buffer);
+    if (!dim || !dim.w || !dim.h) return Promise.resolve([]);
+    const job = chain.then(async () => {
+      const w = await getWorker();
+      try {
+        const r = await w.recognize(buffer, {}, { blocks: true });
+        const lines = [];
+        for (const blk of (r && r.data && r.data.blocks) || []) {
+          for (const par of blk.paragraphs || []) {
+            for (const ln of par.lines || []) {
+              const t = cleanOcrText(ln.text);
+              const b = ln.bbox;
+              if (!t || !b || Number(ln.confidence || 0) < 40) continue;
+              lines.push({
+                text: t.slice(0, 80),
+                x: Number((b.x0 / dim.w).toFixed(3)),
+                y: Number((b.y0 / dim.h).toFixed(3)),
+                w: Number(((b.x1 - b.x0) / dim.w).toFixed(3)),
+                h: Number(((b.y1 - b.y0) / dim.h).toFixed(3))
+              });
+            }
+          }
+        }
+        return lines.slice(0, 12);
+      } finally { idle(); }
+    });
+    chain = job.catch(() => {});
+    return job;
+  }
   async function close() {
     closed = true; clearTimeout(timer);
     const w = worker || (starting ? await starting.catch(() => null) : null);
     worker = null;
     if (w) await w.terminate().catch(() => {});
   }
-  return { read, close };
+  return { read, readBoxes, close };
 }

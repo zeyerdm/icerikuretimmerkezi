@@ -182,7 +182,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const recipes = createRecipeService({ db, ownerId, brands, prompts });
   const images = createImageService({ db, ai, brands, assets });
   const imageTemplates = createImageTemplateService({ prompts, images });
-  const designRef = createDesignRefService({ db, ai, brands, assets });
+  const ocr = createOcrService({ dataDir });
+  const designRef = createDesignRefService({ db, ai, brands, assets, ocr });
   const assetTags = createAssetTagService({ ai, brands, assets });
   const thumbnails = createThumbnailService({ ai, brands, identity: promptIdentity });
   const captions = createCaptionService({ db, ai, brands, workspace, reels });
@@ -199,7 +200,6 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const workLists = createWorkListService({ db, uploadsDir: path.join(dataDir, 'uploads') });
   const bulletins = createBulletinService({ db, brands, shared });
   const storyNews = createStoryNewsService({ db, brands, assets, shared, siteReader });
-  const ocr = createOcrService({ dataDir });
   const remote = createRemoteAccess(Object.assign({ settings, available: remoteAccess }, remoteSpawn ? { spawnImpl: remoteSpawn } : {}, remoteBins ? { binPaths: remoteBins } : {}));
   const app = express();
   app.disable('x-powered-by');
