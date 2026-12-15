@@ -32,6 +32,7 @@ import { createBrandGuideService, MAX_GUIDE_VIDEO_BYTES } from './services/brand
 import { createWorkListService } from './services/workLists.js';
 import { createBulletinService, BULLETIN_CATS } from './services/bulletins.js';
 import { createStoryNewsService, STORY_NEWS_TEMPLATES } from './services/storyNews.js';
+import { createOcrService, canOcr } from './services/ocr.js';
 import { MAX_SHOT_BYTES, isImageMime } from './lib/shots.js';
 import { parseWorkText } from './lib/workParse.js';
 import { createDataExportService } from './services/dataExport.js';
@@ -198,6 +199,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const workLists = createWorkListService({ db, uploadsDir: path.join(dataDir, 'uploads') });
   const bulletins = createBulletinService({ db, brands, shared });
   const storyNews = createStoryNewsService({ db, brands, assets, shared, siteReader });
+  const ocr = createOcrService({ dataDir });
   const remote = createRemoteAccess(Object.assign({ settings, available: remoteAccess }, remoteSpawn ? { spawnImpl: remoteSpawn } : {}, remoteBins ? { binPaths: remoteBins } : {}));
   const app = express();
   app.disable('x-powered-by');
@@ -809,6 +811,19 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.post('/brands/:brandId/guides/:id/items/:itemId/shots', shotBody, (req, res) => res.status(201).json({ guide: brandGuides.addItemShot(req.brand.id, req.params.id, req.params.itemId, req.body, fileName(req)) }));
   api.delete('/brands/:brandId/guides/:id/items/:itemId/shots/:sid', (req, res) => res.json({ guide: brandGuides.removeItemShot(req.brand.id, req.params.id, req.params.itemId, req.params.sid) }));
   api.get('/brands/:brandId/guides/:id/items/:itemId/shots/:sid', (req, res) => sendShot(res, brandGuides.getItemShotFile(req.brand.id, req.params.id, req.params.itemId, req.params.sid)));
+  // Ekteki görselin yazısını okur (Tesseract, çevrimdışı); sonuç ekin üstüne kaydedilir, bir daha okunmaz
+  const ocrShot = async f => {
+    if (!canOcr(f.mime)) throw badRequest('Yalnız PNG, JPG ve WebP görsellerin yazısı okunabilir.');
+    try { return await ocr.read(fs.readFileSync(f.path)); } catch { throw badRequest('Görseldeki yazı okunamadı.'); }
+  };
+  api.post('/brands/:brandId/guides/:id/items/:itemId/shots/:sid/ocr', route(async (req, res) => {
+    const r = await ocrShot(brandGuides.getItemShotFile(req.brand.id, req.params.id, req.params.itemId, req.params.sid));
+    res.json({ text: r.text, confidence: r.confidence, guide: brandGuides.setItemShotText(req.brand.id, req.params.id, req.params.itemId, req.params.sid, r.text) });
+  }));
+  api.post('/brands/:brandId/work-items/:id/shots/:sid/ocr', route(async (req, res) => {
+    const r = await ocrShot(workLists.getShotFile(req.brand.id, req.params.id, req.params.sid));
+    res.json({ text: r.text, confidence: r.confidence, item: workLists.setShotText(req.brand.id, req.params.id, req.params.sid, r.text) });
+  }));
   api.post('/brands/:brandId/guides/:id/linkedin', (req, res) => res.status(201).json({ guide: brandGuides.addLinkedinPost(req.brand.id, req.params.id, req.body || {}) }));
   api.delete('/brands/:brandId/guides/:id/linkedin/:lid', (req, res) => res.json({ guide: brandGuides.removeLinkedinPost(req.brand.id, req.params.id, req.params.lid) }));
 
@@ -1388,5 +1403,5 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   app.use(express.static(path.join(ROOT, 'public'), { index: 'index.html', setHeaders: res => res.setHeader('Cache-Control', 'no-cache') }));
   app.use(errorHandler);
 
-  return { app, db, backups, remote, ai, close: () => { remote.stopTunnel(); db.close(); } };
+  return { app, db, backups, remote, ai, close: () => { remote.stopTunnel(); ocr.close().catch(() => {}); db.close(); } };
 }

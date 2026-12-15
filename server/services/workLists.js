@@ -2,7 +2,7 @@
 // Her madde: öncelik grubu, sorun, yapılacak, roller (birden çok) + isteğe bağlı kişi, durum, not.
 import { badRequest, notFound, newId, now, text, oneOf } from '../lib/http.js';
 import { WORK_GROUPS, WORK_ROLES, WORK_STATUSES } from '../lib/workParse.js';
-import { cleanShots, saveShot, deleteShotFiles, shotFile, shotOut } from '../lib/shots.js';
+import { cleanShots, saveShot, deleteShotFiles, shotFile, shotOut, withShotText } from '../lib/shots.js';
 
 const parseJson = (raw, fallback) => { try { return JSON.parse(raw); } catch { return fallback; } };
 
@@ -163,11 +163,17 @@ export function createWorkListService({ db, uploadsDir = null }) {
     return setShots(brandId, cur, shots.filter(x => x.id !== shotId));
   }
 
+  function setShotText(brandId, id, shotId, text) {
+    const cur = itemRow(brandId, id);
+    if (!cur) throw notFound('Madde bulunamadı.');
+    return setShots(brandId, cur, withShotText(shotsOf(cur), shotId, text));
+  }
+
   function getShotFile(brandId, id, shotId) {
     const cur = itemRow(brandId, id);
     if (!cur || !uploadsDir) throw notFound('Madde bulunamadı.');
     return shotFile(uploadsDir, brandId, shotsOf(cur), shotId);
   }
 
-  return { list, get, create, update, remove, addItems, updateItem, removeItem, addShot, removeShot, getShotFile };
+  return { list, get, create, update, remove, addItems, updateItem, removeItem, addShot, removeShot, getShotFile, setShotText };
 }

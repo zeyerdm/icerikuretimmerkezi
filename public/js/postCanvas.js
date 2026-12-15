@@ -285,8 +285,9 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
         const k = (cover ? Math.max : Math.min)(l.w / img.naturalWidth, l.h / img.naturalHeight);
         const w = img.naturalWidth * k;
         const h = img.naturalHeight * k;
-        const ix = cover ? l.x + (l.w - w) / 2 : l.align === 'left' ? l.x : l.align === 'right' ? l.x + l.w - w : l.x + (l.w - w) / 2;
-        const iy = l.y + (l.h - h) / 2;
+        const cp = cover ? coverPos(l, w, h) : null;
+        const ix = cover ? cp.ix : l.align === 'left' ? l.x : l.align === 'right' ? l.x + l.w - w : l.x + (l.w - w) / 2;
+        const iy = cover ? cp.iy : l.y + (l.h - h) / 2;
         const f = [];
         if (l.brightness != null && l.brightness !== 100) f.push(`brightness(${l.brightness}%)`);
         if (l.contrast != null && l.contrast !== 100) f.push(`contrast(${l.contrast}%)`);
@@ -384,7 +385,39 @@ export async function resolveImages(slide) {
   await prepareSlide(slide);
   const srcs = [...slide.layers.filter(l => l.type === 'image').map(l => l.src), ...slide.layers.filter(l => l.type === 'vector').map(vectorUrl), ...(slide.bgImage ? [slide.bgImage.src] : [])];
   await Promise.all(srcs.map(async src => { const p = imageCache.get(src); if (p) p.resolved = await p; }));
+  await Promise.all(slide.layers.filter(needsFocus).map(l => smartFocus(l)));
 }
+
+// Akıllı kırpma (smartcrop.js, MIT): kutuyu dolduran görselde ortası değil en ilgi çekici bölge (yüz, ten, kenar yoğunluğu,
+// doygun renk) seçilir. Sonuç görsel + kutu oranı için önbelleğe alınır; elle odak (focusX/Y) verilmişse ya da
+// "smartCrop: false" ise dokunulmaz.
+const focusCache = new Map();
+let smartcrop = null;
+const isCover = l => l.fit === 'cover' || l.circle || l.radius > 0;
+const focusKey = l => `${l.src}|${(l.w / l.h).toFixed(2)}`;
+function needsFocus(l) { return l.type === 'image' && l.src && isCover(l) && l.focusX == null && l.smartCrop !== false && !focusCache.has(focusKey(l)); }
+async function smartFocus(l) {
+  const key = focusKey(l);
+  const p = imageCache.get(l.src); const img = p && p.resolved;
+  if (!img || !img.naturalWidth) return;
+  // Kutu oranı görselle neredeyse aynıysa kırpılacak bir şey yok
+  if (Math.abs(img.naturalWidth / img.naturalHeight - l.w / l.h) < 0.02) { focusCache.set(key, null); return; }
+  try {
+    if (!smartcrop) smartcrop = (await import(new URL('../vendor/smartcrop.js', import.meta.url).href)).default;
+    const r = await smartcrop.crop(img, { width: Math.round(200 * l.w / l.h), height: 200, minScale: 1 });
+    const c = r && r.topCrop;
+    focusCache.set(key, c ? { x: (c.x + c.width / 2) / img.naturalWidth, y: (c.y + c.height / 2) / img.naturalHeight } : null);
+  } catch { focusCache.set(key, null); }
+}
+// Kapak görselinin kutudaki konumu: odak noktası kutunun ortasına gelir, görsel kutunun dışına kaymaz
+function coverPos(l, w, h) {
+  const f = l.focusX != null ? { x: l.focusX, y: l.focusY != null ? l.focusY : 0.5 } : l.smartCrop === false ? null : focusCache.get(focusKey(l));
+  if (!f) return { ix: l.x + (l.w - w) / 2, iy: l.y + (l.h - h) / 2 };
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  return { ix: clamp(l.x + l.w / 2 - f.x * w, l.x + l.w - w, l.x), iy: clamp(l.y + l.h / 2 - f.y * h, l.y + l.h - h, l.y) };
+}
+export const pendingFocus = slide => slide.layers.some(needsFocus);
+export const smartFocusOf = l => (l.focusX != null ? { x: l.focusX, y: l.focusY } : focusCache.get(focusKey(l)) || null);
 
 export async function slideBlob(slide, format) {
   await resolveImages(slide);

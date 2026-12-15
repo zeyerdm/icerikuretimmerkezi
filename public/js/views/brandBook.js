@@ -232,7 +232,8 @@ async function renderBook(view, brand, mode, sub = null) {
     const putGuide = guide => { guides = guides.map(g => (g.id === guide.id ? guide : g)); render(); markShotTarget(); };
     bindShots(view, {
       upload: async (itemId, file) => { const g = currentGuide(); if (g) putGuide((await api.addGuideItemShot(brand.id, g.id, itemId, file)).guide); },
-      remove: async (itemId, sid) => { const g = currentGuide(); if (g) putGuide((await api.deleteGuideItemShot(brand.id, g.id, itemId, sid)).guide); }
+      remove: async (itemId, sid) => { const g = currentGuide(); if (g) putGuide((await api.deleteGuideItemShot(brand.id, g.id, itemId, sid)).guide); },
+      ocr: async (itemId, sid) => { const g = currentGuide(); if (!g) return { text: '' }; const r = await api.guideItemShotOcr(brand.id, g.id, itemId, sid); putGuide(r.guide); return r; }
     });
   }
 

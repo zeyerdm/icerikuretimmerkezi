@@ -43,11 +43,15 @@ export const cleanName = v => String(v || '').normalize('NFC').replace(/[\u0000-
 export function cleanShots(list) {
   if (!Array.isArray(list)) return [];
   return list.filter(s => s && typeof s === 'object' && FILE_RE.test(String(s.file || '')))
-    .map(s => ({ id: String(s.id), file: String(s.file), mime: String(s.mime || 'image/png'), size: Number(s.size) || 0, createdAt: String(s.createdAt || ''), ...(s.name ? { name: cleanName(s.name) } : {}) }))
+    .map(s => ({ id: String(s.id), file: String(s.file), mime: String(s.mime || 'image/png'), size: Number(s.size) || 0, createdAt: String(s.createdAt || ''), ...(s.name ? { name: cleanName(s.name) } : {}),
+      // Görseldeki yazı (Tesseract ile okunduysa): ocr = okundu, text boş olabilir
+      ...(s.ocr ? { ocr: true, text: String(s.text || '').slice(0, 5000) } : {}) }))
     .slice(0, MAX_SHOTS_PER_ITEM);
 }
 // İstemciye giden biçim
-export const shotOut = (s, url) => ({ id: s.id, mime: s.mime, url, name: s.name || '', size: s.size || 0, image: isImageMime(s.mime) });
+export const shotOut = (s, url) => ({ id: s.id, mime: s.mime, url, name: s.name || '', size: s.size || 0, image: isImageMime(s.mime), ...(s.ocr ? { ocr: true, text: s.text || '' } : {}) });
+// Okunan yazıyı listedeki ekin üstüne yazar
+export const withShotText = (shots, shotId, text) => cleanShots(shots).map(x => (x.id === shotId ? { ...x, ocr: true, text: String(text || '').slice(0, 5000) } : x));
 
 export function saveShot(uploadsDir, brandId, buffer, current = [], name = '') {
   if (!Buffer.isBuffer(buffer) || !buffer.length) throw badRequest('Boş dosya yüklenemez.');

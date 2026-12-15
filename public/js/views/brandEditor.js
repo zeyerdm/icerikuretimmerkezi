@@ -6,6 +6,7 @@ import { aiModels, modelSelect, busyTimer, aiNote } from '../aiPicker.js';
 import { esc, icon, toast, loadFonts, pageHead, skeletonPage, openModal, suggest, fontPickerHtml } from '../ui.js';
 import { state, refreshBrands, go } from '../app.js';
 import { identityHead, bindIdentityActions } from './identity.js';
+import { dominantColors } from '../colors.js';
 
 const LONG_FIELDS = new Set(['description', 'audience', 'character', 'tone', 'goals', 'competitors']);
 const PLACEHOLDERS = {
@@ -114,6 +115,15 @@ export async function renderBrandEditor(view, brandId, initialTab) {
   const fontSelect = (key, label) => `
     <div class="field"><label for="font-${key}">${label}</label>${fontPickerHtml({ id: `font-${key}`, value: draft.fonts[key], fonts: state.meta.fonts, allowEmpty: true, attr: `data-font="${key}"` })}</div>`;
 
+  async function logoColorSuggest(btn) {
+    const box = view.querySelector('[data-logo-cols]');
+    try {
+      btn.disabled = true;
+      const cols = await dominantColors(logoUrl, { n: 6, skipWhite: true });
+      if (box) box.innerHTML = cols.length ? cols.map(c => `<button type="button" class="swatch-btn" style="background:${esc(c)}" data-logo-col="${esc(c)}" title="${esc(c)} · marka renklerine ekle" aria-label="${esc(c)} rengini ekle"></button>`).join('') : '<span class="xsmall muted">Logoda belirgin bir renk bulunamadı.</span>';
+    } catch { toast('Logonun renkleri okunamadı.', 'error'); } finally { btn.disabled = false; }
+  }
+
   function visualForm() {
     return `
       <div class="form-grid">
@@ -123,6 +133,7 @@ export async function renderBrandEditor(view, brandId, initialTab) {
         ${colorInput('primary', draft.colors.primary, 'Ana renk')}
         <div class="field pal-ai"><label>Renk paleti</label>
           <button type="button" class="btn btn-sm" data-action="palette-ai">${icon('sparkle')}AI ile palet öner</button>
+          ${logoUrl ? `<button type="button" class="btn btn-sm" data-action="logo-colors">${icon('palette')}Logodan renk öner</button><span class="swatch-row" data-logo-cols></span>` : ''}
           <span class="hint">Elindeki renk(ler) sabit kalır; AI ana, ikincil, vurgu ve zemin olarak 4 ana rengi tamamlar, yazı renklerini okunaklı seçer.</span></div>
         ${colorList('secondary', 'İkincil renkler', `En fazla ${MAX_COLORS} renk.`)}
         ${colorList('backgrounds', 'Arka plan renkleri', 'Tasarımlarda zemin olarak kullanılır; ilki varsayılan zemindir.')}
@@ -320,6 +331,14 @@ export async function renderBrandEditor(view, brandId, initialTab) {
     else if (t.dataset.action === 'ai-fill') aiFill();
     else if (t.dataset.action === 'site-read') readSite(t);
     else if (t.dataset.action === 'palette-ai') paletteAi(t);
+    else if (t.dataset.action === 'logo-colors') logoColorSuggest(t);
+    else if (t.dataset.logoCol) {
+      // Önerilen renge tıklayınca: ana renk boşsa ana renk, değilse ikincil renklere eklenir
+      const c = t.dataset.logoCol; const sec = draft.colors.secondary;
+      if (!draft.colors.primary || draft.colors.primary === EMPTY_BRAND.colors.primary) draft.colors.primary = c;
+      else if (!sec.includes(c) && sec.length < MAX_COLORS) sec.push(c);
+      markDirty(); renderTab(); toast(`${c} marka renklerine eklendi.`, 'success');
+    }
     else if (t.dataset.addColor) {
       const list = draft.colors[t.dataset.addColor];
       if (list.length < MAX_COLORS) { list.push(t.dataset.addColor === 'backgrounds' ? '#ffffff' : '#888888'); markDirty(); renderTab(); }

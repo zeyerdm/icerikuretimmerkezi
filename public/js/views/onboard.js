@@ -10,6 +10,7 @@ import { refreshBrands, go } from '../app.js';
 import { busyTimer } from '../aiPicker.js';
 import { deleteBrandFlow } from './identity.js';
 import { makeThumb } from '../thumbs.js';
+import { dominantColors } from '../colors.js';
 
 const KINDS = { logo: 'Logo', maskot: 'Maskot', palet: 'Renk paleti', referans: 'Tasarım referansı', urun: 'Ürün fotoğrafı', gorsel: 'Marka görseli', diger: 'Diğer' };
 const guessKind = name => {
@@ -24,32 +25,8 @@ const guessKind = name => {
 
 // Görselin baskın renkleri (tarayıcıda; sunucuya renk tahmini için hiçbir şey gitmez). Saydam pikseller ve logolarda
 // beyaz zemin sayılmaz.
-export async function dominantColors(file, { n = 5, skipWhite = false } = {}) {
-  const bmp = await createImageBitmap(file);
-  const c = document.createElement('canvas');
-  c.width = 80; c.height = Math.max(1, Math.round(80 * bmp.height / bmp.width));
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(bmp, 0, 0, c.width, c.height);
-  const d = ctx.getImageData(0, 0, c.width, c.height).data;
-  const counts = new Map();
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] < 128) continue;
-    const r = d[i], g = d[i + 1], b = d[i + 2];
-    if (skipWhite && r > 238 && g > 238 && b > 238) continue;
-    const k = [r, g, b].map(v => Math.min(255, Math.round(v / 24) * 24)).join(',');
-    // Kovadaki gerçek renklerin ortalaması tutulur: önerilen renk logodaki renkle aynı çıkar (yuvarlanmış değil)
-    const e = counts.get(k) || [0, 0, 0, 0];
-    e[0]++; e[1] += r; e[2] += g; e[3] += b;
-    counts.set(k, e);
-  }
-  const sorted = [...counts.values()].sort((a, z) => z[0] - a[0]).map(e => [e[1] / e[0], e[2] / e[0], e[3] / e[0]].map(Math.round));
-  const out = [];
-  for (const col of sorted) {
-    if (out.every(o => Math.hypot(o[0] - col[0], o[1] - col[1], o[2] - col[2]) > 60)) out.push(col);
-    if (out.length >= n) break;
-  }
-  return out.map(([r, g, b]) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join(''));
-}
+// Logodan renk: ortak renk modülü (node-vibrant + sayım)
+export { dominantColors };
 
 export async function renderOnboard(view, brand = null) {
   view.onclick = view.onkeydown = view.oninput = view.onchange = null;

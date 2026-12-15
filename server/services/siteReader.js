@@ -6,6 +6,7 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import { badRequest } from '../lib/http.js';
+import { loadHtml, visibleText, metaOf, readable } from '../lib/html.js';
 
 const PAGE_TIMEOUT_MS = 10000;
 const MAX_BYTES = 1500000;
@@ -20,50 +21,40 @@ export const decode = s => String(s || '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/
   if (e[0] === '#') { const n = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1)); return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }
   return ENTITIES[e] != null ? ENTITIES[e] : m;
 });
-const attr = (tag, name) => { const m = tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i')); return m ? decode(m[2] ?? m[3] ?? m[4] ?? '') : ''; };
-const meta = (html, re) => { for (const t of html.match(/<meta\b[^>]*>/gi) || []) if (re.test(attr(t, 'name') || attr(t, 'property'))) return attr(t, 'content').trim(); return ''; };
 
-// Görünen metin: betik, stil ve gizli bloklar atılır; başlık ve paragraflar satır olur
-export function pageText(html) {
-  const body = String(html).replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|svg|template|iframe|canvas|form)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<head\b[\s\S]*?<\/head>/i, ' ')
-    .replace(/<(br|\/p|\/h[1-6]|\/li|\/div|\/section|\/article|\/tr|\/header|\/footer|\/td)\b[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ');
-  const seen = new Set();
-  return decode(body).split('\n').map(l => l.replace(/\s+/g, ' ').trim())
-    .filter(l => l.length > 1 && !seen.has(l) && seen.add(l)).join('\n');
-}
+// Görünen metin: betik, stil ve gizli bloklar atılır; başlık ve paragraflar satır olur (cheerio)
+export function pageText(html) { return visibleText(String(html || '')); }
 
 export function parsePage(html, baseUrl) {
-  const title = decode((String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s+/g, ' ').trim();
+  const $ = loadHtml(html);
+  const title = $('title').first().text().replace(/\s+/g, ' ').trim();
   const links = [];
-  for (const m of String(html).matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
-    const href = attr(`<a ${m[1]}>`, 'href');
-    if (!href) continue;
-    let url; try { url = new URL(href, baseUrl); } catch { continue; }
-    links.push({ url, text: decode(m[2].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 80), href });
-  }
+  $('a[href]').each((_, el) => {
+    const href = String($(el).attr('href') || '').trim();
+    if (!href) return;
+    let url; try { url = new URL(href, baseUrl); } catch { return; }
+    links.push({ url, text: $(el).text().replace(/\s+/g, ' ').trim().slice(0, 80), href });
+  });
   return {
     title,
-    description: meta(html, /^(description|og:description)$/i),
-    siteName: meta(html, /^og:site_name$/i),
-    themeColor: (meta(html, /^theme-color$/i).match(/^#[0-9a-f]{6}$/i) || [''])[0].toLowerCase(),
-    text: pageText(html),
+    description: metaOf($, /^(description|og:description)$/i),
+    siteName: metaOf($, /^og:site_name$/i),
+    themeColor: (metaOf($, /^theme-color$/i).match(/^#[0-9a-f]{6}$/i) || [''])[0].toLowerCase(),
+    text: visibleText($),
     links
   };
 }
 
 // JSON-LD (schema.org) blokları: NewsArticle / BlogPosting / Article; @graph içindekiler de
-function jsonLd(html) {
+function jsonLd($) {
   const out = [];
-  for (const m of String(html).matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+  $('script[type="application/ld+json"]').each((_, el) => {
     try {
-      const v = JSON.parse(m[1].trim());
+      const v = JSON.parse(String($(el).text() || '').trim());
       const walk = x => { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') { out.push(x); if (x['@graph']) walk(x['@graph']); } };
       walk(v);
     } catch { /* bozuk blok atlanır */ }
-  }
+  });
   return out;
 }
 const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
@@ -77,32 +68,35 @@ function splitTitle(t, site) {
 }
 export function parseArticle(html, baseUrl) {
   const base = baseUrl instanceof URL ? baseUrl : new URL(String(baseUrl));
-  const ld = jsonLd(html);
+  const $ = loadHtml(html);
+  const meta = re => metaOf($, re);
+  const ld = jsonLd($);
   const art = ld.find(x => /Article|BlogPosting|NewsArticle|Report|Event/i.test([].concat(x['@type'] || []).join(' '))) || {};
   const orgLd = ld.find(x => /Organization|CollegeOrUniversity|EducationalOrganization/i.test([].concat(x['@type'] || []).join(' '))) || {};
   const pub = art.publisher && typeof art.publisher === 'object' ? art.publisher : orgLd;
-  const h1 = decode((String(html).match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i) || [])[1] || '').replace(/<[^>]+>/g, ' ');
-  const rawTitle = meta(html, /^(og:title|twitter:title)$/i) || art.headline || decode((String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '') || h1;
-  const siteName = meta(html, /^(og:site_name|application-name)$/i) || (pub && pub.name) || '';
-  const st = splitTitle(decode(rawTitle).replace(/\s+/g, ' ').trim(), siteName);
-  const abs = u => { try { const x = new URL(decode(String(u || '')), base); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+  const h1 = $('h1').first().text();
+  // Asıl metin: Readability menü, reklam ve alt bilgiyi ayırır; okunamazsa sayfanın görünen metni
+  const rd = readable(html, base.href);
+  const rawTitle = meta(/^(og:title|twitter:title)$/i) || art.headline || $('title').first().text() || h1 || (rd && rd.title) || '';
+  const siteName = meta(/^(og:site_name|application-name)$/i) || (pub && pub.name) || (rd && rd.siteName) || '';
+  const st = splitTitle(String(rawTitle).replace(/\s+/g, ' ').trim(), siteName);
+  const abs = u => { try { const x = new URL(String(u || ''), base); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
   const ldImg = v => (typeof v === 'string' ? v : Array.isArray(v) ? ldImg(v[0]) : v && (v.url || v.contentUrl)) || '';
-  const image = abs(meta(html, /^(og:image|og:image:secure_url|twitter:image|twitter:image:src)$/i) || ldImg(art.image));
+  const image = abs(meta(/^(og:image|og:image:secure_url|twitter:image|twitter:image:src)$/i) || ldImg(art.image));
   const logoLd = pub && pub.logo ? ldImg(pub.logo) : '';
   const icon = (() => {
-    const tags = String(html).match(/<link\b[^>]*>/gi) || [];
-    const pick = re => { const t = tags.find(x => re.test(attr(x, 'rel')) && !/\.svg(\?|$)/i.test(attr(x, 'href'))); return t ? attr(t, 'href') : ''; };
+    const pick = re => { let href = ''; $('link[rel][href]').each((_, el) => { const h = $(el).attr('href'); if (!href && re.test($(el).attr('rel')) && !/\.svg(\?|$)/i.test(h)) href = h; }); return href; };
     return pick(/apple-touch-icon/i) || pick(/^(shortcut )?icon$/i);
   })();
-  const timeTag = (String(html).match(/<time\b[^>]*datetime\s*=\s*["']([^"']+)["']/i) || [])[1];
-  const date = isoDay(meta(html, /^(article:published_time|og:published_time|date|pubdate|publishdate|dc\.date)$/i) || art.datePublished || art.startDate || timeTag);
-  const text = pageText(html);
-  const description = meta(html, /^(og:description|description|twitter:description)$/i) || art.description || '';
+  const timeTag = $('time[datetime]').first().attr('datetime');
+  const date = isoDay(meta(/^(article:published_time|og:published_time|date|pubdate|publishdate|dc\.date|datePublished)$/i) || art.datePublished || art.startDate || timeTag || (rd && rd.publishedTime));
+  const text = rd ? rd.text : visibleText($);
+  const description = meta(/^(og:description|description|twitter:description)$/i) || art.description || (rd && rd.excerpt) || '';
   // Kurum adı: site adı, başlık eki ya da alan adı (ör. itu.edu.tr → İTÜ yazılamaz; alan adı olduğu gibi kalır)
   const org = clip(siteName || st.org || (pub && pub.name) || base.hostname.replace(/^www\./, ''), 80);
   return {
     url: base.href, org, host: base.hostname.replace(/^www\./, ''),
-    title: clip(decode(st.title || h1), 200), description: clip(decode(description), 400),
+    title: clip(st.title || h1, 200), description: clip(description, 400),
     date, image, logo: abs(logoLd || icon),
     text: clip(text, 1200)
   };
@@ -194,22 +188,24 @@ export function createSiteReader({ fetchImpl = fetch, lookup = (h) => dns.lookup
       const out = []; const seen = new Set();
       const add = (src, base, alt, w, h) => {
         if (!src || /^data:/i.test(src)) return;
-        let u; try { u = new URL(decode(src), base); } catch { return; }
+        let u; try { u = new URL(String(src).trim(), base); } catch { return; }
         if (!/^https?:$/.test(u.protocol) || /\.(svg|gif|ico)(\?|$)/i.test(u.pathname)) return;
         if (/sprite|favicon|pixel|spacer|loader|placeholder|1x1|emoji|avatar-default/i.test(u.pathname)) return;
         if ((w && w < 200) || (h && h < 200)) return;
         const key = u.origin + u.pathname;
         if (seen.has(key)) return;
-        seen.add(key); out.push({ url: u.href, alt: decode(alt || '').replace(/\s+/g, ' ').trim().slice(0, 80) });
+        seen.add(key); out.push({ url: u.href, alt: String(alt || '').replace(/\s+/g, ' ').trim().slice(0, 80) });
       };
       for (const pg of pages) {
-        for (const tag of pg.html.match(/<meta\b[^>]*>/gi) || []) if (/^(og:image|twitter:image)(:src|:secure_url)?$/i.test(attr(tag, 'property') || attr(tag, 'name'))) add(attr(tag, 'content'), pg.url, '');
-        for (const tag of pg.html.match(/<img\b[^>]*>/gi) || []) {
+        const $ = loadHtml(pg.html);
+        $('meta').each((_, el) => { if (/^(og:image|twitter:image)(:src|:secure_url)?$/i.test($(el).attr('property') || $(el).attr('name') || '')) add($(el).attr('content'), pg.url, ''); });
+        $('img').each((_, el) => {
+          const a = k => String($(el).attr(k) || '');
           // srcset varsa en geniş sürüm; tembel yüklenen görsellerde data-src
-          const set = attr(tag, 'srcset') || attr(tag, 'data-srcset');
-          const best = set ? set.split(',').map(x => x.trim().split(/\s+/)).map(([u, d]) => ({ u, n: parseFloat(d) || 0 })).sort((a, b) => b.n - a.n)[0] : null;
-          add((best && best.u) || attr(tag, 'data-src') || attr(tag, 'data-lazy-src') || attr(tag, 'src'), pg.url, attr(tag, 'alt'), Number(attr(tag, 'width')) || 0, Number(attr(tag, 'height')) || 0);
-        }
+          const set = a('srcset') || a('data-srcset');
+          const best = set ? set.split(',').map(x => x.trim().split(/\s+/)).map(([u, d]) => ({ u, n: parseFloat(d) || 0 })).sort((x, y) => y.n - x.n)[0] : null;
+          add((best && best.u) || a('data-src') || a('data-lazy-src') || a('src'), pg.url, a('alt'), Number(a('width')) || 0, Number(a('height')) || 0);
+        });
         if (out.length >= 80) break;
       }
       return { url: home.url.href, pages: pages.length, items: out.slice(0, 80) };
@@ -263,10 +259,9 @@ export function createSiteReader({ fetchImpl = fetch, lookup = (h) => dns.lookup
         return { url: home.url.href, rawXml: home.html, html: '' };
       }
       // Sayfa içindeki <link rel="alternate" type="application/rss+xml|atom+xml"> etiketinden besleme bul
-      for (const tag of home.html.match(/<link\b[^>]*>/gi) || []) {
-        const type = attr(tag, 'type');
-        const rel = attr(tag, 'rel');
-        const href = attr(tag, 'href');
+      const $h = loadHtml(home.html);
+      const feeds = $h('link[href]').toArray().map(el => ({ type: String($h(el).attr('type') || ''), rel: String($h(el).attr('rel') || ''), href: String($h(el).attr('href') || '') }));
+      for (const { type, rel, href } of feeds) {
         if (href && (/rss|atom/i.test(type) || (/alternate/i.test(rel) && /(rss|atom|feed)/i.test(href)))) {
           try {
             const feedUrl = new URL(href, home.url);
@@ -286,14 +281,14 @@ export function createSiteReader({ fetchImpl = fetch, lookup = (h) => dns.lookup
       let start;
       try { start = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : 'https://' + input); } catch { throw badRequest('Geçerli bir adres yaz.'); }
       const page = await fetchPage(start);
-      const stripped = String(page.html || '')
-        .replace(/<!--[\s\S]*?-->/g, ' ')
-        .replace(/<(script|style|noscript|svg|template|iframe|canvas|form|nav|header|footer|aside)\b[\s\S]*?<\/\1>/gi, ' ');
-      const mainBlock = (stripped.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i) || [])[1]
-        || (stripped.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i) || [])[1]
-        || stripped;
-      const bodyText = pageText(mainBlock);
-      const fallback = bodyText.length >= 120 ? bodyText : pageText(stripped);
+      // Önce Readability (asıl metin); okunamazsa <article> / <main> bloğu, o da yoksa bütün sayfa
+      const rd = readable(page.html, page.url.href);
+      if (rd) return { url: page.url.href, title: parsePage(page.html, page.url).title || rd.title, text: rd.text.slice(0, 3500) };
+      const $ = loadHtml(page.html);
+      $('script,style,noscript,svg,template,iframe,canvas,form,nav,header,footer,aside').remove();
+      const block = $('article').first().length ? $('article').first() : $('main').first().length ? $('main').first() : null;
+      const bodyText = block ? visibleText(loadHtml(`<body>${block.html()}</body>`)) : visibleText($);
+      const fallback = bodyText.length >= 120 ? bodyText : visibleText($);
       return { url: page.url.href, title: parsePage(page.html, page.url).title, text: fallback.slice(0, 3500) };
     }
   };

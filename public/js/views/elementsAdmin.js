@@ -105,6 +105,17 @@ export async function renderElementsAdmin(view) {
   };
 }
 
+// Uygulamanın kullandığı açık kaynak kütüphaneler (hepsi ticari kullanıma uygun; GPL / AGPL yok)
+const LIBS = [
+  ['cheerio', 'Web sayfalarını okuma (başlık, açıklama, görseller)', 'MIT', 'https://github.com/cheeriojs/cheerio'],
+  ['Mozilla Readability', 'Haber / blog yazısının asıl metnini menü ve reklamdan ayırma', 'Apache-2.0', 'https://github.com/mozilla/readability'],
+  ['linkedom', 'Readability için sunucuda sayfa yapısı', 'ISC', 'https://github.com/WebReflection/linkedom'],
+  ['smartcrop.js', 'Akıllı kırpma: fotoğrafın en ilgi çekici bölgesini kutuya getirme', 'MIT', 'https://github.com/jwagner/smartcrop.js', '/vendor/smartcrop.LICENSE.txt'],
+  ['node-vibrant', 'Logodan ve fotoğraftan renk çıkarma', 'MIT', 'https://github.com/Vibrant-Colors/node-vibrant', '/vendor/vibrant.LICENSE.txt'],
+  ['Tesseract.js', 'Ekran görüntüsündeki yazıyı okuma (Türkçe + İngilizce, çevrimdışı)', 'Apache-2.0 (dil dosyaları: Apache-2.0 / MIT)', 'https://github.com/naptha/tesseract.js'],
+  ['Express', 'Sunucu', 'MIT', 'https://github.com/expressjs/express']
+];
+
 export async function renderLicenses(view) {
   const [reg, { custom }] = await Promise.all([loadRegistry(), api.elementLicenses()]);
   view.innerHTML = `
@@ -116,6 +127,11 @@ export async function renderLicenses(view) {
           <td class="small">${esc(p.license.title)}${p.license.holder ? `<div class="xsmall muted">© ${esc(p.license.holder)}</div>` : ''}${p.license.note ? `<div class="xsmall muted">${esc(p.license.note)}</div>` : ''}</td><td>${p.license.commercial ? 'Uygun' : 'Uygun değil'}</td></tr>`).join('')}
       </tbody></table></div>
       <p class="xsmall muted mt-2">Lisans metinleri: <a class="link" href="/vendor/packs/LICENSES.txt" target="_blank" rel="noopener">LICENSES.txt</a> · <a class="link" href="/vendor/packs/LICENSE-Apache-2.0.txt" target="_blank" rel="noopener">Apache 2.0</a></p>
+    </section>
+    <section class="card mt-4"><div class="card-head"><h3>Kullanılan açık kaynak kütüphaneler</h3></div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Kütüphane lisansları"><table class="table"><thead><tr><th>Kütüphane</th><th>Ne için</th><th>Lisans</th></tr></thead><tbody>
+        ${LIBS.map(([n, what, lic, url, file]) => `<tr><td><b>${esc(n)}</b><div><a class="link xsmall" href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https:\/\//, ''))}</a></div></td><td class="small">${esc(what)}</td><td class="small">${esc(lic)}${file ? ` · <a class="link xsmall" href="${esc(file)}" target="_blank" rel="noopener">metin</a>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>
     </section>
     <section class="card mt-4"><div class="card-head"><h3>Yüklenen öğeler</h3></div>
       ${custom.length ? `<div class="table-wrap" tabindex="0" role="region" aria-label="Yüklenen öğe lisansları"><table class="table"><thead><tr><th>Lisans</th><th>Hak sahibi / atıf</th><th>Paket</th><th>Öğe</th></tr></thead><tbody>

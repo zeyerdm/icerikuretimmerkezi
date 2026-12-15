@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { badRequest, notFound, newId, now, text, oneOf } from '../lib/http.js';
-import { cleanShots, saveShot, deleteShotFiles, copyShots, shotFile, shotOut } from '../lib/shots.js';
+import { cleanShots, saveShot, deleteShotFiles, copyShots, shotFile, shotOut, withShotText } from '../lib/shots.js';
 
 export const GUIDE_SECTIONS = {
   weeklySummary: true,
@@ -400,6 +400,13 @@ export function createBrandGuideService({ db, uploadsDir }) {
     items[idx] = next;
     return saveItems(brandId, id, key, items);
   }
+  function setItemShotText(brandId, id, itemId, shotId, text) {
+    const cur = row(brandId, id);
+    if (!cur) throw notFound('Kılavuz bulunamadı.');
+    const { key, items, idx } = findItem(cur, itemId);
+    items[idx] = { ...items[idx], shots: withShotText(items[idx].shots, shotId, text) };
+    return saveItems(brandId, id, key, items);
+  }
   function getItemShotFile(brandId, id, itemId, shotId) {
     const cur = row(brandId, id);
     if (!cur) throw notFound('Kılavuz bulunamadı.');
@@ -448,5 +455,5 @@ export function createBrandGuideService({ db, uploadsDir }) {
     try { fs.rmSync(videoDir(brandId), { recursive: true, force: true }); } catch { /* yok */ }
   }
 
-  return { list, get, create, update, remove, uploadVideo, removeVideo, getVideoFile, removeBrandFiles, addItemShot, removeItemShot, getItemShotFile, addLinkedinPost, removeLinkedinPost };
+  return { list, get, create, update, remove, uploadVideo, removeVideo, getVideoFile, removeBrandFiles, addItemShot, removeItemShot, getItemShotFile, setItemShotText, addLinkedinPost, removeLinkedinPost };
 }
