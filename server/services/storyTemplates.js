@@ -35,7 +35,7 @@ function pressDark() {
       R(0, 740, W, 540, NAVY, { fixed: true, gradient: { type: 'linear', angle: 90, stops: [{ c: NAVY, p: 0, a: 0, colorRole: 'dark' }, { c: NAVY, p: 100, a: 100, colorRole: 'dark' }] } }),
       C(680, 1380, 560, 560, TEAL, { locked: true, opacity: 16, colorRole: 'secondary:0' }),
       C(-140, 1020, 420, 420, GOLD, { locked: true, opacity: 12, colorRole: 'accent' }),
-      R(M - 20, 1020, CW + 40, 730, NAVY, { radius: 32, opacity: 92, colorRole: 'dark', strokeColor: GOLD, strokeWidth: 2, strokeColorRole: 'accent' }),
+      R(M - 20, 1020, CW + 40, 730, NAVY, { radius: 32, opacity: 92, colorRole: 'dark', strokeColor: GOLD, strokeW: 2, strokeColorRole: 'accent' }),
       R(M + 12, 1060, 90, 6, GOLD, { colorRole: 'accent' }),
       T('topic', 'BİZDEN BAHSETTİLER', M + 12, 1090, CW - 24, 26, GOLD, SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 6, upper: true, colorRole: 'accent', maxH: 36 }),
       T('text', 'Üniversite Adı', M + 12, 1140, CW - 24, 38, '#ffffff', SANS, { id: 'hs-org', weight: 700, fontRole: 'body', lineHeight: 1.25, maxH: 100 }),
@@ -250,8 +250,72 @@ function teamTable() {
   ] } };
 }
 
-export const STORY_TEMPLATES = [pressDark(), campusCard(), quoteFull(), moments(), shieldBadge(), thoughts(), nightSeason(), scaleVision(), keepGoing(), collage(), teamTable()];
-// "Haberden story" akışının doldurabildiği şablonlar (haber başlığı ve fotoğraf yeri olanlar)
-export const NEWS_STORY_TEMPLATES = STORY_TEMPLATES.filter(t => t.data.slides[0].layers.some(l => l.id === 'hs-title') && t.data.slides[0].layers.some(l => l.id === 'hs-photo'));
+// --- Kampüs duyuruları: kurumun ürünü açtığı üniversiteyi büyük adıyla duyuran story'ler ---
+const CYAN = '#3fe0d2';
+
+// 12) Kampüs gece · üstte gece kampüs fotoğrafı, ortada çerçeveli etiket, dev üniversite adı, açık turkuaz düğme
+function campusNight() {
+  const D = '#06101a';
+  return { id: 'hazir-story-kampus-gece', name: 'Story · Kampüste (gece fotoğrafı, dev ad)', kind: 'story', data: { format: '9:16', slides: [
+    { bg: D, bgRole: 'dark', layers: [
+      PH(0, 0, W, 1120),
+      fade(0, 470, D, [[0, 78], [55, 30], [100, 0]]),
+      fade(560, 580, D, [[0, 0], [55, 82], [100, 100]]),
+      LOGO(290, 70, 500, 130, { align: 'center' }),
+      T('topic', 'KAMPÜSLERDE', M, 228, CW, 34, CYAN, SANS, { weight: 700, letterSpacing: 20, align: 'center', upper: true, fixed: true, maxH: 44 }),
+      R(250, 858, 580, 86, D, { radius: 43, opacity: 85, strokeColor: CYAN, strokeW: 3 }),
+      T('topic', 'DENEME ERİŞİMİ', 270, 882, 540, 32, CYAN, SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 9, align: 'center', upper: true, maxH: 40 }),
+      T('title', 'Örnek Üniversitesi', 60, 985, W - 120, 132, '#ffffff', SANS, { id: 'hs-org', weight: 800, align: 'center', lineHeight: 1.0, letterSpacing: -2, fontRole: 'heading', maxH: 300 }),
+      T('body', 'Öğrenciler ve akademisyenler için deneme erişimine açıldı.', 110, 1325, W - 220, 44, '#c9d0d6', SANS, { id: 'hs-title', weight: 400, align: 'center', lineHeight: 1.3, fontRole: 'body', maxH: 180 }),
+      R(140, 1545, 800, 140, '#7fd2dc', { radius: 70, colorRole: 'secondary:0' }),
+      T('cta', 'Erişim detaylarını incele ↗', 170, 1594, 740, 44, '#0a1620', SANS, { id: 'hs-cta', weight: 800, align: 'center', fontRole: 'body', maxH: 54 }),
+      T('text', '20 Kasım 2026', M, 1712, CW, 22, '#7d8a94', SANS, { id: 'hs-date', weight: 500, letterSpacing: 3, align: 'center', upper: true, maxH: 32 })
+    ] }
+  ] } };
+}
+
+// Açık kitap (yelpaze sayfalar + ağ noktaları) ve adalet terazisi; tek renkli, markanın rengine boyanır
+const BOOK = (() => {
+  const leaf = (ex, ey, bend) => {
+    const one = x => `M200 188 Q${x((200 + ex) / 2 - 8)} ${ey - bend} ${x(ex)} ${ey} Q${x((200 + ex) / 2 + 20)} ${(188 + ey) / 2 + 40} 200 188Z`;
+    return one(v => v) + ' ' + one(v => 400 - v);
+  };
+  const pages = [[4, 176, 6], [14, 146, 22], [30, 116, 30], [54, 90, 34], [84, 70, 34], [118, 58, 30]].map(([x, y, b]) => `<path d="${leaf(x, y, b)}" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-opacity=".55" stroke-width="1.2"/>`).join('');
+  const dots = [[50, 150], [92, 128], [128, 146], [150, 112], [250, 112], [272, 146], [308, 128], [350, 150], [80, 168], [320, 168]];
+  const net = `<path d="M50 150 92 128 128 146 150 112M250 112 272 146 308 128 350 150M92 128 80 168M308 128 320 168" stroke="currentColor" stroke-opacity=".5" stroke-width=".8" fill="none"/>`;
+  return `<svg viewBox="0 0 400 200">${pages}${net}${dots.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6" fill="currentColor"/>`).join('')}<ellipse cx="200" cy="192" rx="150" ry="5" fill="currentColor" fill-opacity=".18"/></svg>`;
+})();
+const SCALE = '<svg viewBox="0 0 240 220" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><circle cx="120" cy="12" r="7" fill="currentColor"/><path d="M120 19v190M24 46Q72 30 120 34Q168 30 216 46"/><path d="M30 46 6 120M30 46l24 74M210 46l-24 74M210 46l24 74" stroke-width="1.4"/><path d="M0 120h60Q56 136 30 136T0 120zM180 120h60q-4 16-30 16t-30-16z" fill="currentColor" fill-opacity=".35"/><path d="M104 209h32" stroke-width="6"/></svg>';
+const WAVES = '<svg viewBox="0 0 400 300" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M0 300C120 250 220 210 400 60"/><path d="M40 300C150 260 250 220 400 100" stroke-opacity=".7"/><path d="M90 300C190 268 280 236 400 140" stroke-opacity=".5"/><path d="M150 300C230 276 310 250 400 180" stroke-opacity=".35"/></svg>';
+
+// 13) Kampüs açık · nane tonlu açık zemin, kitap ve terazi çizimi, serif dev üniversite adı, lacivert düğme
+function campusLight() {
+  const BG = '#f7f8f5';
+  const MINT = '#5fd9c6';
+  return { id: 'hazir-story-kampus-acik', name: 'Story · Kampüste (açık, kitap ve terazi)', kind: 'story', data: { format: '9:16', slides: [
+    { bg: BG, bgRole: 'bg:0', layers: [
+      C(-260, -200, 640, 640, MINT, { locked: true, opacity: 10, colorRole: 'secondary:0' }),
+      C(760, 1500, 620, 620, MINT, { locked: true, opacity: 9, colorRole: 'secondary:0' }),
+      V(WAVES, 540, 1560, 540, 360, MINT, { locked: true, opacity: 70, colorRole: 'secondary:0', fit: 'stretch' }),
+      LOGO(290, 70, 500, 130, { align: 'center' }),
+      V(BOOK, 40, 320, 1000, 480, MINT, { colorRole: 'secondary:0' }),
+      V(SCALE, 390, 214, 300, 278, '#6f8f8c'),
+      R(M, 846, 90, 2, NAVY, { colorRole: 'primary' }),
+      T('topic', '{{BRAND}} KAMPÜSLERDE', 200, 830, 680, 30, NAVY, SANS, { id: 'hs-kicker', weight: 600, letterSpacing: 8, align: 'center', upper: true, colorRole: 'primary', maxH: 40 }),
+      R(W - M - 90, 846, 90, 2, NAVY, { colorRole: 'primary' }),
+      T('title', 'Örnek Üniversitesi', 50, 930, W - 100, 140, NAVY, SERIF, { id: 'hs-org', weight: 400, align: 'center', lineHeight: 1.0, colorRole: 'primary', fontRole: 'heading', maxH: 300 }),
+      T('body', 'Öğrenciler ve akademisyenler için deneme erişimi başladı.', 130, 1335, W - 260, 42, NAVY, SANS, { id: 'hs-title', weight: 400, align: 'center', lineHeight: 1.3, colorRole: 'primary', fontRole: 'body', maxH: 170 }),
+      R(262, 1540, 556, 108, NAVY, { radius: 54, colorRole: 'primary' }),
+      T('cta', 'Erişim detayları ↗', 282, 1574, 516, 38, '#ffffff', SANS, { id: 'hs-cta', weight: 700, align: 'center', fontRole: 'body', maxH: 46 }),
+      T('text', '20 Kasım 2026', M, 1690, CW, 22, INK2, SANS, { id: 'hs-date', weight: 500, letterSpacing: 3, align: 'center', upper: true, maxH: 32 })
+    ] }
+  ] } };
+}
+
+export const STORY_TEMPLATES = [pressDark(), campusCard(), quoteFull(), moments(), shieldBadge(), thoughts(), nightSeason(), scaleVision(), keepGoing(), collage(), teamTable(), campusNight(), campusLight()];
+// "Haberden story" akışının doldurabildiği şablonlar (kurum, başlık ve tarih alanı olanlar; fotoğraf yeri isteğe bağlı)
+const has = (t, id) => t.data.slides[0].layers.some(l => l.id === id);
+export const NEWS_STORY_TEMPLATES = STORY_TEMPLATES.filter(t => has(t, 'hs-title') && has(t, 'hs-org') && has(t, 'hs-date'));
+export const storyHasPhoto = id => { const t = STORY_TEMPLATES.find(x => x.id === id); return !!t && has(t, 'hs-photo'); };
 
 export const STORY_TEMPLATE_IDS = NEWS_STORY_TEMPLATES.map(t => t.id);

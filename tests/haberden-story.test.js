@@ -47,7 +47,7 @@ test('story şablonları 9:16, tekil kimlikli ve doldurulacak alanları taşır'
     assert.equal(t.data.format, '9:16');
     const ids = t.data.slides.flatMap(s => s.layers.map(l => l.id));
     assert.equal(new Set(ids).size, ids.length, t.id);
-    if (NEWS_STORY_TEMPLATES.includes(t)) for (const k of ['hs-org', 'hs-title', 'hs-date', 'hs-kicker', 'hs-cta', 'hs-photo']) assert.ok(ids.includes(k), `${t.id}: ${k}`);
+    if (NEWS_STORY_TEMPLATES.includes(t)) for (const k of ['hs-org', 'hs-title', 'hs-date', 'hs-kicker', 'hs-cta']) assert.ok(ids.includes(k), `${t.id}: ${k}`);
     // Yazılar Instagram'ın üst ve alt şeritlerinden uzak durur
     for (const l of t.data.slides[0].layers) if (l.type === 'text') assert.ok(l.y >= 220 && l.y + (l.maxH || l.size) <= 1760, `${t.id}: ${l.id} güvenli alanda değil`);
   }
@@ -146,5 +146,28 @@ test('fotoğraf alanları her tasarımda aynı stok görselle dolmaz, en az kull
     const { data: { post } } = await s.request('POST', `/api/brands/${brand.id}/shared-templates/hazir-story-haber-kolaj/use`, {});
     const L = (await s.request('GET', `/api/brands/${brand.id}/posts/${post.id}`)).data.post.data.slides[0].layers;
     assert.equal(new Set(['hs-photo', 'hs-photo2', 'hs-photo3'].map(id => L.find(l => l.id === id).assetId)).size, 3);
+  } finally { await s.stop(); }
+});
+
+test('kampüs duyuru story\'leri: üniversite adı büyük, fotoğrafsız açık şablon haber görselini indirmez', async () => {
+  const { storyHasPhoto } = await import('../server/services/storyTemplates.js');
+  const ids = NEWS_STORY_TEMPLATES.map(t => t.id);
+  for (const id of ['hazir-story-kampus-gece', 'hazir-story-kampus-acik']) assert.ok(ids.includes(id), id);
+  assert.equal(storyHasPhoto('hazir-story-kampus-gece'), true);
+  assert.equal(storyHasPhoto('hazir-story-kampus-acik'), false);
+  // Çerçeveli etiketin kenarı çizilir (çizim strokeW okur)
+  const gece = STORY_TEMPLATES.find(t => t.id === 'hazir-story-kampus-gece').data.slides[0].layers;
+  assert.ok(gece.some(l => l.type === 'shape' && l.strokeW > 0));
+  for (const t of STORY_TEMPLATES) for (const l of t.data.slides[0].layers) assert.equal(l.strokeWidth, undefined, `${t.id}: strokeWidth yerine strokeW`);
+  const s = await startServer({ siteFetch, siteAllowPrivate: true });
+  try {
+    const { data: { brand } } = await s.request('POST', '/api/brands', { name: 'Lexonomi' });
+    const r = await s.request('POST', `/api/brands/${brand.id}/story-news/create`, { templateId: 'hazir-story-kampus-acik', org: 'Pamukkale Üniversitesi', title: 'Öğrenciler için deneme erişimi başladı', imageUrl: 'https://ornek.edu.tr/img/seminer.png' });
+    assert.equal(r.status, 201, JSON.stringify(r.data));
+    assert.equal(r.data.image, null);
+    const L = (await s.request('GET', `/api/brands/${brand.id}/posts/${r.data.post.id}`)).data.post.data.slides[0].layers;
+    assert.equal(L.find(l => l.id === 'hs-org').text, 'Pamukkale Üniversitesi');
+    const assets = (await s.request('GET', `/api/brands/${brand.id}/assets`)).data.assets || [];
+    assert.equal(assets.filter(a => /haber/.test(a.tags || '')).length, 0);
   } finally { await s.stop(); }
 });
