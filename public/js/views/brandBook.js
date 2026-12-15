@@ -1139,11 +1139,27 @@ async function renderBook(view, brand, mode, sub = null) {
       return;
     }
     if (t.closest('[data-bb-pull-worklists]')) {
-      const existing = new Set(g.todos.map(x => (x.ref || x.text.toLowerCase())));
-      const openWl = (data.workLists || []).flatMap(l => (l.items || []).filter(it => it.status !== 'tamamlandi' && !existing.has(it.id) && !existing.has(String(it.action || '').toLowerCase())));
-      if (!openWl.length) return toast('İş listelerinden aktarılacak açık madde bulunamadı.', 'info');
-      const next = [...g.todos, ...openWl.slice(0, 20).map(it => ({ id: uid(), text: it.action, owner: ownerText(it), ref: it.id, done: false }))];
-      if (await saveGuidePatch(g.id, { todos: next })) render();
+      try {
+        const freshWls = await api.workLists(brand.id).then(r => Promise.all((r.lists || []).map(l => api.workList(brand.id, l.id).then(x => x.list))));
+        data.workLists = freshWls;
+        const existingRefs = new Set(g.todos.map(x => x.ref).filter(Boolean));
+        const existingTexts = new Set(g.todos.map(x => String(x.text || '').trim().toLowerCase()).filter(Boolean));
+        const openWl = freshWls.flatMap(l => (l.items || []).filter(it => {
+          if (it.status === 'tamamlandi') return false;
+          const act = String(it.action || '').trim();
+          if (!act) return false;
+          return !existingRefs.has(it.id) && !existingTexts.has(act.toLowerCase());
+        }));
+        if (!openWl.length) return toast('İş listelerinden aktarılacak yeni açık madde bulunamadı.', 'info');
+        const next = [...g.todos, ...openWl.slice(0, 50).map(it => ({
+          id: uid(),
+          text: String(it.action || '').trim().slice(0, 400),
+          owner: ownerText(it).slice(0, 80),
+          ref: it.id,
+          done: false
+        }))];
+        if (await saveGuidePatch(g.id, { todos: next })) render();
+      } catch (err) { toast(err.message, 'error'); }
       return;
     }
     if (t.closest('[data-bb-add-custom-section]')) {
