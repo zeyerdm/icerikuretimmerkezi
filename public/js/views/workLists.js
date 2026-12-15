@@ -178,7 +178,7 @@ async function renderList(view, brand, listId) {
     return list.items.filter(i =>
       (filters.status === 'hepsi' || (filters.status === 'acik' ? i.status !== 'tamamlandi' : i.status === 'tamamlandi'))
       && (filters.role === 'hepsi' || (filters.role.startsWith('kisi:') ? i.person === filters.role.slice(5) : i.roles.includes(filters.role)))
-      && (!q || [i.action, i.problem, i.note, i.person].join(' ').toLocaleLowerCase('tr').includes(q)));
+      && (!q || [i.action, i.problem, i.note, i.person, ...(i.shots || []).map(s => s.text || '')].join(' ').toLocaleLowerCase('tr').includes(q)));
   }
 
   function render() {
@@ -253,7 +253,8 @@ async function renderList(view, brand, listId) {
   const putItem = item => { list.items = list.items.map(i => (i.id === item.id ? item : i)); render(); markShotTarget(); };
   bindShots(view, {
     upload: async (id, file) => putItem((await api.addWorkItemShot(brand.id, id, file)).item),
-    remove: async (id, sid) => putItem((await api.deleteWorkItemShot(brand.id, id, sid)).item)
+    remove: async (id, sid) => putItem((await api.deleteWorkItemShot(brand.id, id, sid)).item),
+    ocr: async (id, sid) => { const r = await api.workItemShotOcr(brand.id, id, sid); putItem(r.item); return r; }
   });
 
   view.onclick = async e => {

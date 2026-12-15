@@ -4,10 +4,11 @@ import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo, fontPickerHtml } from '../ui.js';
 import { state, go, route, noMascot } from '../app.js';
 import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
-import { drawSlide, resolveImages, slideBlob, hitTest, layerBox, handlesOf, fitText, textMetrics, THUMB, drawThumb } from '../postCanvas.js';
+import { drawSlide, resolveImages, pendingFocus, slideBlob, hitTest, layerBox, handlesOf, fitText, textMetrics, THUMB, drawThumb } from '../postCanvas.js';
 import { downloadBlob, safeName, drawTitle, ensureTitleFonts } from '../titlePng.js';
 import { reviewBox } from './review.js';
 import { canvasesToPdf } from '../pdf.js';
+import { vibrantPalette } from '../colors.js';
 import { filesToZip } from '../zip.js';
 import { openColorPicker, gradCss } from '../colorPicker.js';
 import { checkDesign, applyFix } from '../designCheck.js';
@@ -1474,6 +1475,8 @@ async function renderEditor(view, brand, id, models) {
     const s = slide(); const t = tileInfo(); const opts = () => ({ selectedId: multi || selected, handles: true, showHidden: true, guides, tile: t });
     drawSlide(c, s, format(), opts());
     if (s.layers.some(l => l.type === 'vector')) resolveImages(s).then(() => { const c2 = $('#stage'); if (c2 && slide() === s) drawSlide(c2, s, format(), opts()); });
+    // Kutu oranı değişen görselin akıllı odağı, sürükleme bitince bir kez hesaplanır
+    else if (pendingFocus(s)) { clearTimeout(view._focusT); view._focusT = setTimeout(() => resolveImages(s).then(() => { const c2 = $('#stage'); if (c2 && slide() === s) drawSlide(c2, s, format(), opts()); }), 180); }
   };
 
   function drawList() {
@@ -1705,6 +1708,7 @@ async function renderEditor(view, brand, id, models) {
           <div class="field"><label for="lp-ih">Yükseklik</label><input class="input" id="lp-ih" type="number" min="10" max="4000" data-prop="h" value="${l.h}"></div></div>
         <details class="ed-fx" open><summary>Görsel ayarları</summary><div class="stack-sm mt-2">
           <label class="chip-check"><input type="checkbox" data-flag="fit" ${l.fit === 'cover' ? 'checked' : ''}><span>Kutuyu doldur (taşanı kırp)</span></label>
+          <label class="chip-check" title="Kırparken görselin ortasını değil en ilgi çekici bölgesini (kişiler, sahne) kutuya getirir"><input type="checkbox" data-flag="smartCrop" ${l.smartCrop !== false ? 'checked' : ''}><span>Akıllı kırpma</span></label>
           ${range('radius', 'Köşe yuvarlaklığı', l.radius || 0, 0, Math.round(Math.min(l.w, l.h) / 2), 1, 'px')}
           <div class="row"><label class="chip-check"><input type="checkbox" data-flag="circle" ${l.circle ? 'checked' : ''}><span>Daire</span></label><label class="chip-check"><input type="checkbox" data-flag="flipX" ${l.flipX ? 'checked' : ''}><span>Aynala</span></label></div>
           ${range('brightness', 'Parlaklık', l.brightness != null ? l.brightness : 100, 0, 200, 5, '%')}
@@ -2051,7 +2055,15 @@ async function renderEditor(view, brand, id, models) {
       box.innerHTML = `${head}<h4 class="ed-sub">Logo</h4>${assetGrid(list.filter(a => a.category === 'logo'), 'Logo yüklenmemiş.')}
         <h4 class="ed-sub">Maskot pozları</h4>${assetGrid(list.filter(a => a.category === 'mascot'), 'Maskot pozu yok.')}
         <h4 class="ed-sub">Marka renkleri</h4><div class="swatch-row">${palette.map(c => `<button type="button" class="swatch-btn" style="background:${esc(c)}" data-brand-color="${esc(c)}" title="Seçili öğeye ya da zemine uygula" aria-label="${esc(c)}"></button>`).join('')}</div>
-        <p class="xsmall muted mt-1">Renge tıklayınca seçili öğeye, öğe seçili değilse slayt zeminine uygulanır.</p>`;
+        <p class="xsmall muted mt-1">Renge tıklayınca seçili öğeye, öğe seçili değilse slayt zeminine uygulanır.</p>
+        <div id="ed-img-cols"></div>`;
+      // Bu slayttaki fotoğrafların renkleri (Vibrant): yazıyı ya da zemini fotoğrafla uyumlu boyamak için
+      const imgs = [...new Set(slide().layers.filter(l => l.type === 'image' && l.src && l.role !== 'logo').map(l => l.src))].slice(0, 3);
+      if (imgs.length) Promise.all(imgs.map(vibrantPalette)).then(pals => {
+        const el = box.querySelector('#ed-img-cols'); if (!el) return;
+        const seen = new Set(); const sw = pals.flat().filter(p => !seen.has(p.hex) && seen.add(p.hex)).slice(0, 12);
+        if (sw.length) el.innerHTML = `<h4 class="ed-sub mt-3">Görsellerdeki renkler</h4><div class="swatch-row">${sw.map(p => `<button type="button" class="swatch-btn" style="background:${esc(p.hex)}" data-brand-color="${esc(p.hex)}" title="${esc(p.name)} · ${esc(p.hex)}" aria-label="${esc(p.name)} ${esc(p.hex)}"></button>`).join('')}</div><p class="xsmall muted mt-1">Bu slayttaki fotoğraflardan çıkarıldı.</p>`;
+      });
       return;
     }
     if (panel === 'stok') return drawStock(box, head);
@@ -3232,6 +3244,7 @@ async function renderEditor(view, brand, id, models) {
       if (f === 'bgBox') { if (t.checked) lf.bgColor = lf.bgColor || '#ffffff'; else delete lf.bgColor; }
       else if (f === 'fit') { if (t.checked) lf.fit = 'cover'; else delete lf.fit; }
       else if (f === 'stretch') { if (t.checked) lf.fit = 'stretch'; else delete lf.fit; }
+      else if (f === 'smartCrop') { if (t.checked) delete lf.smartCrop; else lf.smartCrop = false; delete lf.focusX; delete lf.focusY; resolveImages(slide()).then(() => { markDirty(); quick(); }); drawProps(); return; }
       else if (t.checked) lf[f] = true; else delete lf[f];
       markDirty(); quick(); drawProps(); return;
     }

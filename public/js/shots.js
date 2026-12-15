@@ -1,7 +1,7 @@
 // Madde ekleri: haftalık kılavuz ve iş listesi maddelerine ekran görüntüsü ve dosya (PDF, Word, Excel, PowerPoint, ZIP, TXT, CSV).
 // Bir maddede 📎 düğmesine basınca madde "hedef" olur: Ctrl+V ile yapıştırılan ekran görüntüsü ya da seçilen dosyalar ona eklenir.
 // Dosya maddenin üstüne sürüklenip bırakılarak da eklenebilir. Küçük resme tıklayınca büyük açılır, belgeler indirilir.
-import { esc, icon, toast } from './ui.js';
+import { esc, icon, toast, openModal } from './ui.js';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const EXTS = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'docx', 'xlsx', 'pptx', 'zip', 'doc', 'xls', 'ppt', 'txt', 'csv'];
@@ -21,6 +21,7 @@ export function shotThumbs(shots, { canEdit = true } = {}) {
   return `<div class="ekg-row">${shots.map(s => isImg(s) ? `
     <span class="ekg">
       <button type="button" class="ekg-open" data-shot-open="${esc(s.url)}" title="Büyüt" aria-label="Ekran görüntüsünü büyüt"><img src="${esc(s.url)}" alt="${esc(s.name || 'Ekran görüntüsü')}" loading="lazy"></button>
+      ${/^image\/(png|jpeg|webp)$/.test(s.mime || '') ? `<button type="button" class="ekg-ocr no-print${s.ocr ? ' done' : ''}" data-shot-ocr="${esc(s.id)}" ${s.ocr ? `data-shot-text="${esc(s.text || '')}"` : ''} title="${s.ocr ? 'Görseldeki yazıyı göster' : 'Görseldeki yazıyı oku'}" aria-label="Görseldeki yazıyı oku">Aa</button>` : ''}
       ${del(s)}
     </span>` : `
     <span class="ekg ekg-file">
@@ -118,6 +119,22 @@ function openLarge(url) {
   lightbox.showModal();
 }
 
+// Görseldeki yazı (Tesseract, sunucuda ve çevrimdışı): okunur, kaydedilir, kopyalanabilir
+async function showText(key, btn) {
+  let text = btn.dataset.shotText;
+  if (text == null) {
+    if (!current || !current.ocr) return;
+    btn.classList.add('is-loading'); btn.disabled = true;
+    try { text = (await current.ocr(key, btn.dataset.shotOcr)).text || ''; } catch (err) { toast(err.message, 'error'); return; } finally { btn.classList.remove('is-loading'); btn.disabled = false; }
+  }
+  if (!text.trim()) { toast('Bu görselde okunabilir bir yazı bulunamadı.', 'info'); return; }
+  openModal({
+    title: 'Görseldeki yazı', submitLabel: 'Kopyala',
+    body: `<textarea class="textarea" name="text" rows="10" aria-label="Görseldeki yazı">${esc(text)}</textarea><p class="xsmall muted mt-2">Yazı görselden otomatik okundu (Tesseract); harf hatası olabilir, düzeltip kopyalayabilirsin.</p>`,
+    onSubmit: async fd => { const v = String(fd.get('text') || ''); try { await navigator.clipboard.writeText(v); toast('Yazı kopyalandı.', 'success', 1600); } catch { toast('Kopyalanamadı; metni seçip Ctrl+C ile kopyala.', 'error'); throw new Error('Kopyalanamadı.'); } }
+  });
+}
+
 let installed = false;
 function installOnce() {
   if (installed) return;
@@ -133,6 +150,8 @@ function installOnce() {
     if (t.closest('[data-shot-add]') && key) { e.preventDefault(); return target === key ? clearTarget() : setTarget(key); }
     if (t.closest('[data-shot-pick]') && key) { e.preventDefault(); return pick(key); }
     if (t.closest('[data-shot-cancel]')) { e.preventDefault(); return clearTarget(); }
+    const oc = t.closest('[data-shot-ocr]');
+    if (oc && key) { e.preventDefault(); return showText(key, oc); }
     const del = t.closest('[data-shot-del]');
     if (del && key) {
       e.preventDefault();
