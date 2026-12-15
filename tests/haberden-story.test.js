@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { startServer, PNG_1PX } from './helpers.js';
 import { parseArticle } from '../server/services/siteReader.js';
 import { trDate } from '../server/services/storyNews.js';
-import { STORY_TEMPLATES } from '../server/services/storyTemplates.js';
+import { STORY_TEMPLATES, NEWS_STORY_TEMPLATES } from '../server/services/storyTemplates.js';
 
 let chromium = null;
 try { chromium = createRequire(import.meta.url)('playwright').chromium; } catch { chromium = null; }
@@ -40,13 +40,14 @@ test('haber sayfası ayrıştırılır, tarih Türkçe yazılır', () => {
 });
 
 test('story şablonları 9:16, tekil kimlikli ve doldurulacak alanları taşır', () => {
-  assert.equal(STORY_TEMPLATES.length, 3);
+  assert.ok(STORY_TEMPLATES.length >= 10);
+  assert.ok(NEWS_STORY_TEMPLATES.length >= 9);
   for (const t of STORY_TEMPLATES) {
     assert.equal(t.kind, 'story');
     assert.equal(t.data.format, '9:16');
     const ids = t.data.slides.flatMap(s => s.layers.map(l => l.id));
     assert.equal(new Set(ids).size, ids.length, t.id);
-    for (const k of ['hs-org', 'hs-title', 'hs-date', 'hs-kicker', 'hs-cta', 'hs-photo']) assert.ok(ids.includes(k), `${t.id}: ${k}`);
+    if (NEWS_STORY_TEMPLATES.includes(t)) for (const k of ['hs-org', 'hs-title', 'hs-date', 'hs-kicker', 'hs-cta', 'hs-photo']) assert.ok(ids.includes(k), `${t.id}: ${k}`);
     // Yazılar Instagram'ın üst ve alt şeritlerinden uzak durur
     for (const l of t.data.slides[0].layers) if (l.type === 'text') assert.ok(l.y >= 220 && l.y + (l.maxH || l.size) <= 1760, `${t.id}: ${l.id} güvenli alanda değil`);
   }
@@ -125,4 +126,25 @@ test('arayüz: Post stüdyosunda "Haberden story" adresi okur ve düzenleyiciyi 
     assert.equal(post.data.slides[0].layers.find(l => l.id === 'hs-org').text, 'Ankara Üniversitesi Hukuk Fakültesi');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await s.stop(); }
+});
+
+test('fotoğraf alanları her tasarımda aynı stok görselle dolmaz, en az kullanılan öne geçer', async () => {
+  const s = await startServer();
+  try {
+    const { data: { brand } } = await s.request('POST', '/api/brands', { name: 'Görsel Marka' });
+    const up = async i => (await fetch(`${s.base}/api/brands/${brand.id}/assets?category=brand_image&label=stok${i}&tags=stok`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: PNG_1PX })).json();
+    const ids = [];
+    for (let i = 0; i < 3; i++) ids.push((await up(i)).asset.id);
+    const first = [];
+    for (let k = 0; k < 3; k++) {
+      const { data: { post } } = await s.request('POST', `/api/brands/${brand.id}/shared-templates/hazir-story-haber-anlar/use`, {});
+      const full = (await s.request('GET', `/api/brands/${brand.id}/posts/${post.id}`)).data.post;
+      first.push(full.data.slides[0].layers.find(l => l.id === 'hs-photo').assetId);
+    }
+    assert.equal(new Set(first).size, 3, `üç tasarımda üç farklı görsel: ${first}`);
+    // Kolajın üç şeridi de ayrı görsel alır
+    const { data: { post } } = await s.request('POST', `/api/brands/${brand.id}/shared-templates/hazir-story-haber-kolaj/use`, {});
+    const L = (await s.request('GET', `/api/brands/${brand.id}/posts/${post.id}`)).data.post.data.slides[0].layers;
+    assert.equal(new Set(['hs-photo', 'hs-photo2', 'hs-photo3'].map(id => L.find(l => l.id === id).assetId)).size, 3);
+  } finally { await s.stop(); }
 });

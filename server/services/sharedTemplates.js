@@ -101,7 +101,11 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
     // Fotoğraf alanları markanın stoktan indirdiği görsellerle dolar ("stok" etiketli; markanın konusuna göre aranmış).
     // Her alana sıradaki fotoğraf gelir; hiç stok görsel yoksa "Görsel alanı" yer tutucusu kalır.
     const own = assets.list(b.id, 'brand_image');
-    const stockPool = [...own.filter(a => (a.tags || []).includes('site')), ...own.filter(a => (a.tags || []).includes('stok'))].slice(0, 12);
+    // Her tasarımda aynı fotoğraf gelmesin: markanın tasarımlarında en az kullanılmış görseller öne alınır
+    const cand = [...own.filter(a => (a.tags || []).includes('site')), ...own.filter(a => (a.tags || []).includes('stok'))].slice(0, 40);
+    const used = new Map(cand.map(a => [a.id, 0]));
+    if (cand.length > 1) for (const r of db.prepare('SELECT data FROM posts WHERE brand_id = ?').all(b.id)) for (const a of cand) if (String(r.data).includes(a.id)) used.set(a.id, used.get(a.id) + 1);
+    const stockPool = cand.map((a, i) => [a, i]).sort((x, y) => used.get(x[0].id) - used.get(y[0].id) || x[1] - y[1]).map(x => x[0]).slice(0, 12);
     let stockAt = 0;
     const slides = tpl.slides.map(s => {
       const bg = s.bgRole ? roleColor(b, s.bgRole, s.bg) : s.bg;

@@ -180,6 +180,7 @@ export const api = {
   saveBulletinWeek: (id, ws, body) => request('PUT', `${b(id)}/bulletins/week/${ws}`, body),
   bulletinMonth: (id, m) => request('GET', `${b(id)}/bulletins/month/${m}`),
   bulletinToPost: (id, body) => request('POST', `${b(id)}/bulletins/to-post`, body),
+  storyNewsTemplates: id => request('GET', `${b(id)}/story-news/templates`),
   storyNewsRead: (id, url) => request('POST', `${b(id)}/story-news/read`, { url }),
   storyNewsCreate: (id, body) => request('POST', `${b(id)}/story-news/create`, body),
   workList: (id, lid) => request('GET', `${b(id)}/work-lists/${encodeURIComponent(lid)}`),

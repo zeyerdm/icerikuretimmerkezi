@@ -198,7 +198,7 @@ export async function renderPosts(view, brand, sub) {
 
   // Ortak şablon kütüphanesi: bütün markalarda kullanılır; önizleme bu markanın renk, font, logo ve maskotuyla
   // Bülten şablonları (aylık / haftalık bülten, gündem notu, yeni sayı duyurusu) kendi kategorisinde ve en başta
-  const shCatOf = t => (t.builtin ? (String(t.id).startsWith('hazir-bulten-') ? 'Bülten' : String(t.id).startsWith('hazir-story-haber-') ? 'Duyuru story' : t.kindLabel) : 'Markalardan');
+  const shCatOf = t => (t.builtin ? (String(t.id).startsWith('hazir-bulten-') ? 'Bülten' : String(t.id).startsWith('hazir-story-') ? 'Duyuru story' : t.kindLabel) : 'Markalardan');
   const shCats = [...sharedTpls.reduce((m, t) => m.set(shCatOf(t), (m.get(shCatOf(t)) || 0) + 1), new Map())].sort((a, b) => (a[0] === 'Markalardan') - (b[0] === 'Markalardan') || (b[0] === 'Bülten') - (a[0] === 'Bülten') || b[1] - a[1]);
   view.insertAdjacentHTML('beforeend', `<section class="card mt-4" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span><button type="button" class="btn btn-sm btn-ghost" id="sh-stock" title="Şablonlardaki fotoğraf alanlarını markana uygun stok fotoğraflarla doldurur">${icon('image')} Şablon görselleri</button></div>
     ${sharedTpls.length ? `<div class="chips mb-3" id="sh-cats" role="group" aria-label="Şablon kategorisi"><button type="button" class="chip active" data-sh-cat="">Tümü <small>${sharedTpls.length}</small></button>${shCats.map(([k, n]) => `<button type="button" class="chip" data-sh-cat="${esc(k)}">${esc(k)} <small>${n}</small></button>`).join('')}</div><div class="post-grid" id="sh-grid">${sharedTpls.map(t => `<div class="post-card tpl-card" data-sh-item="${esc(shCatOf(t))}">
@@ -1034,7 +1034,6 @@ async function referenceFlow(brand, models, refresh) {
 // Haberden story: kurumun (ör. üniversitenin) markayı anlattığı haber / blog yazısının adresi okunur, alanlar düzenlenir,
 // haberin görseli ve bilgileriyle 9:16 duyuru story'si açılır. Yapay zekâ kullanılmaz.
 function openStoryNewsModal(brand) {
-  const TPLS = [['hazir-story-haber-koyu', 'Basında biz', 'koyu panel, üstte fotoğraf'], ['hazir-story-haber-kart', 'Kampüs kartı', 'açık zemin, fotoğraf kartı'], ['hazir-story-haber-alinti', 'Alıntı', 'tam ekran fotoğraf']];
   const m = openModal({
     title: 'Haberden story', submitLabel: "Story'yi oluştur",
     body: `<p class="small muted mb-3">Seni anlatan haberin ya da blog yazısının adresini yapıştır; başlık, kurum, tarih ve görsel sayfadan okunur. Hepsini değiştirebilirsin.</p>
@@ -1052,7 +1051,7 @@ function openStoryNewsModal(brand) {
             <div class="field full"><label for="sn-desc">Kısa metin <span class="xsmall muted">(paylaşım açıklamasına girer)</span></label><textarea class="textarea" id="sn-desc" name="desc" rows="3" maxlength="600"></textarea></div>
           </div>
         </div>
-        <div class="field mt-3"><span class="small strong">Görünüm</span><div class="sn-tpls mt-2" role="radiogroup" aria-label="Story görünümü">${TPLS.map(([id, n, d], i) => `<label class="sn-tpl"><input type="radio" name="templateId" value="${id}" ${i ? '' : 'checked'}><span><b>${n}</b><small>${d}</small></span></label>`).join('')}</div></div>
+        <div class="field mt-3"><span class="small strong">Görünüm</span><div class="sn-tpls mt-2" role="radiogroup" aria-label="Story görünümü"></div></div>
         <input type="hidden" name="imageUrl">
       </div>`,
     onSubmit: async (fd, form) => {
@@ -1066,11 +1065,15 @@ function openStoryNewsModal(brand) {
   });
   const f = m.form;
   const showFields = () => { f.querySelector('.sn-fields').hidden = false; };
+  const fillTpls = list => { const box = f.querySelector('.sn-tpls'); if (box.children.length || !list) return; box.innerHTML = list.map((t, i) => `<label class="sn-tpl"><input type="radio" name="templateId" value="${esc(t.id)}" ${i ? '' : 'checked'}><span><b>${esc(t.name)}</b><small>${esc(t.hint)}</small></span></label>`).join(''); };
+  api.storyNewsTemplates(brand.id).then(r => fillTpls(r.templates)).catch(() => {});
   const read = async btn => {
     const url = f.querySelector('#sn-url').value.trim();
     if (!url) { f.querySelector('#sn-url').focus(); return; }
     try {
-      const { article: a } = await busy(btn, () => api.storyNewsRead(brand.id, url));
+      const r = await busy(btn, () => api.storyNewsRead(brand.id, url));
+      const a = r.article;
+      fillTpls(r.templates);
       f.querySelector('#sn-url').value = a.url || url;
       f.querySelector('#sn-org').value = a.org || '';
       f.querySelector('#sn-title').value = a.title || '';
