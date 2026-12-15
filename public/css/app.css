@@ -3100,3 +3100,15 @@ html[data-theme="dark"] .wl-selbar.is-empty { background: var(--surface-2); }
 .bb-li-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .bb-li-head b { display: block; font-size: 15px; }
 .bb-li-text { margin: 0; font-size: 14px; line-height: 1.55; color: #1b1f3b; }
+
+/* Haberden story penceresi */
+.sn-url { display: flex; gap: var(--s-2); }
+.sn-grid { display: grid; grid-template-columns: 150px 1fr; gap: var(--s-4); align-items: start; }
+.sn-img { display: flex; flex-direction: column; }
+.sn-img img { width: 150px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: var(--r-md); background: var(--surface-2, #eef0f3); }
+.sn-tpls { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
+.sn-tpl { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer; }
+.sn-tpl span { display: flex; flex-direction: column; }
+.sn-tpl small { color: var(--muted); font-size: 12px; }
+.sn-tpl:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+@media (max-width: 560px) { .sn-grid { grid-template-columns: 1fr; } .sn-tpls { grid-template-columns: 1fr; } }

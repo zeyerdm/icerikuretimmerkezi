@@ -54,6 +54,60 @@ export function parsePage(html, baseUrl) {
   };
 }
 
+// JSON-LD (schema.org) blokları: NewsArticle / BlogPosting / Article; @graph içindekiler de
+function jsonLd(html) {
+  const out = [];
+  for (const m of String(html).matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const v = JSON.parse(m[1].trim());
+      const walk = x => { if (Array.isArray(x)) x.forEach(walk); else if (x && typeof x === 'object') { out.push(x); if (x['@graph']) walk(x['@graph']); } };
+      walk(v);
+    } catch { /* bozuk blok atlanır */ }
+  }
+  return out;
+}
+const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
+const isoDay = v => { const t = Date.parse(String(v || '')); return Number.isFinite(t) ? new Date(t + 3 * 3600000).toISOString().slice(0, 10) : ''; };
+// Başlıktaki " | Kurum Adı" / " - Kurum Adı" eki ayrılır
+function splitTitle(t, site) {
+  const m = String(t || '').match(/^(.{8,}?)\s+[|–—-]\s+([^|–—-]{2,80})$/);
+  if (!m) return { title: t, org: '' };
+  if (site && m[2].trim().toLowerCase() !== String(site).trim().toLowerCase() && !/üniversite|university|fakülte|enstitü|kolej|lise|okul|derne|vakf/i.test(m[2])) return { title: t, org: '' };
+  return { title: m[1].trim(), org: m[2].trim() };
+}
+export function parseArticle(html, baseUrl) {
+  const base = baseUrl instanceof URL ? baseUrl : new URL(String(baseUrl));
+  const ld = jsonLd(html);
+  const art = ld.find(x => /Article|BlogPosting|NewsArticle|Report|Event/i.test([].concat(x['@type'] || []).join(' '))) || {};
+  const orgLd = ld.find(x => /Organization|CollegeOrUniversity|EducationalOrganization/i.test([].concat(x['@type'] || []).join(' '))) || {};
+  const pub = art.publisher && typeof art.publisher === 'object' ? art.publisher : orgLd;
+  const h1 = decode((String(html).match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i) || [])[1] || '').replace(/<[^>]+>/g, ' ');
+  const rawTitle = meta(html, /^(og:title|twitter:title)$/i) || art.headline || decode((String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '') || h1;
+  const siteName = meta(html, /^(og:site_name|application-name)$/i) || (pub && pub.name) || '';
+  const st = splitTitle(decode(rawTitle).replace(/\s+/g, ' ').trim(), siteName);
+  const abs = u => { try { const x = new URL(decode(String(u || '')), base); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch { return ''; } };
+  const ldImg = v => (typeof v === 'string' ? v : Array.isArray(v) ? ldImg(v[0]) : v && (v.url || v.contentUrl)) || '';
+  const image = abs(meta(html, /^(og:image|og:image:secure_url|twitter:image|twitter:image:src)$/i) || ldImg(art.image));
+  const logoLd = pub && pub.logo ? ldImg(pub.logo) : '';
+  const icon = (() => {
+    const tags = String(html).match(/<link\b[^>]*>/gi) || [];
+    const pick = re => { const t = tags.find(x => re.test(attr(x, 'rel')) && !/\.svg(\?|$)/i.test(attr(x, 'href'))); return t ? attr(t, 'href') : ''; };
+    return pick(/apple-touch-icon/i) || pick(/^(shortcut )?icon$/i);
+  })();
+  const timeTag = (String(html).match(/<time\b[^>]*datetime\s*=\s*["']([^"']+)["']/i) || [])[1];
+  const date = isoDay(meta(html, /^(article:published_time|og:published_time|date|pubdate|publishdate|dc\.date)$/i) || art.datePublished || art.startDate || timeTag);
+  const text = pageText(html);
+  const description = meta(html, /^(og:description|description|twitter:description)$/i) || art.description || '';
+  // Kurum adı: site adı, başlık eki ya da alan adı (ör. itu.edu.tr → İTÜ yazılamaz; alan adı olduğu gibi kalır)
+  const org = clip(siteName || st.org || (pub && pub.name) || base.hostname.replace(/^www\./, ''), 80);
+  return {
+    url: base.href, org, host: base.hostname.replace(/^www\./, ''),
+    title: clip(decode(st.title || h1), 200), description: clip(decode(description), 400),
+    date, image, logo: abs(logoLd || icon),
+    text: clip(text, 1200)
+  };
+}
+
 const privateV4 = ip => { const [a, b] = ip.split('.').map(Number); return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; };
 const privateIp = ip => (net.isIPv4(ip) ? privateV4(ip) : /^(::1?|f[cd]|fe[89ab]|::ffff:(?:0|10|127|169\.254|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.)/i.test(ip) || /^::ffff:/i.test(ip) && privateV4(ip.slice(7)));
 
@@ -106,8 +160,19 @@ export function createSiteReader({ fetchImpl = fetch, lookup = (h) => dns.lookup
     throw badRequest('Site çok fazla yönlendirme yaptı.');
   }
 
+  // Haber / blog yazısı: başlık, özet, kurum adı, kapak görseli ve yayın tarihi (Open Graph, JSON-LD, <time>). Yapay zekâ yok.
+  async function article(raw) {
+    const input = String(raw || '').trim();
+    if (!input) throw badRequest('Haberin adresini yapıştır.');
+    let start;
+    try { start = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : 'https://' + input); } catch { throw badRequest('Geçerli bir adres yapıştır (ör. https://universite.edu.tr/haber/...).'); }
+    const pg = await fetchPage(start);
+    return parseArticle(pg.html, pg.url);
+  }
+
   return {
     fetchImage,
+    article,
     // Sitenin görselleri: ana sayfa ve önemli alt sayfalardaki <img> ve paylaşım (og:image) görselleri. Simge, izleme
     // pikseli ve SVG alınmaz; adresler yinelenmez
     async images(raw) {

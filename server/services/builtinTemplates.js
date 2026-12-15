@@ -123,6 +123,7 @@ import { LEXONOMI_POSTER_TEMPLATES } from './lexonomiTemplates.js';
 import { SERIES_TEMPLATES } from './seriesTemplates.js';
 import { PRO_TEMPLATES } from './proTemplates.js';
 import { NEWSLETTER_TEMPLATES } from './newsletterTemplates.js';
+import { STORY_TEMPLATES } from './storyTemplates.js';
 
-export const BUILTIN_TEMPLATES = [...NEWSLETTER_TEMPLATES, ...PRO_TEMPLATES, darkCard(), pastel(), stickyNote(), gridPaper(), elegant(), fontCombo(), boxNews(), ...LEXONOMI_POSTER_TEMPLATES, ...SERIES_TEMPLATES];
+export const BUILTIN_TEMPLATES = [...NEWSLETTER_TEMPLATES, ...STORY_TEMPLATES, ...PRO_TEMPLATES, darkCard(), pastel(), stickyNote(), gridPaper(), elegant(), fontCombo(), boxNews(), ...LEXONOMI_POSTER_TEMPLATES, ...SERIES_TEMPLATES];
 export const isBuiltin = tid => String(tid || '').startsWith('hazir-');
