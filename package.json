@@ -20,8 +20,10 @@
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/tur": "1.0.0",
     "cheerio": "1.2.0",
+    "culori": "^4.0.2",
     "express": "5.1.0",
     "linkedom": "0.18.15",
+    "lucide-static": "^1.92.0",
     "tesseract.js": "7.0.0",
     "yoga-layout": "^3.2.1"
   },
@@ -30,9 +32,11 @@
     "branch": "main"
   },
   "devDependencies": {
+    "@imgly/background-removal": "^1.7.0",
     "axe-core": "^4.14.1",
     "esbuild": "0.25.12",
     "node-vibrant": "4.0.4",
+    "remotion": "^4.0.550",
     "smartcrop": "2.0.5"
   },
   "overrides": {

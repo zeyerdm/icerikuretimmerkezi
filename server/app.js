@@ -44,6 +44,9 @@ import { createPlanWizardService } from './services/planWizard.js';
 import { createErrorLogService } from './services/errorLog.js';
 import { setErrorSink, errorSinkCtx } from './lib/http.js';
 import { createDesignRefService } from './services/designRef.js';
+import { derivePalette } from './services/colorHarmony.js';
+import { searchIcons } from './services/iconLibrary.js';
+import { buildRemotionSpec } from './services/videoStudio.js';
 import { createAssetTagService } from './services/assetTags.js';
 import { createThumbnailService } from './services/thumbnails.js';
 import { createPromptIdentityService } from './services/promptIdentity.js';
@@ -1151,6 +1154,15 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     const b = req.body || {};
     res.status(201).json(await designRef.analyze(req.brand.id, { assetId: b.assetId, assetIds: b.assetIds, modelRef: mr(b), name: b.name, type: b.type || null, combine: b.combine !== false }));
   }));
+
+  // --- Tasarım araçları: Lucide ikonları, OKLCH renk uyumu, Remotion video şeması ---
+  api.get('/icons', (req, res) => res.json({ icons: searchIcons(req.query.q || '', req.query.limit || 24) }));
+  api.post('/tools/color-harmony', (req, res) => res.json({ palette: derivePalette((req.body || {}).color) }));
+  api.post('/brands/:brandId/posts/:postId/remotion-spec', (req, res) => {
+    const p = posts.get(req.brand.id, req.params.postId);
+    const b = req.body || {};
+    res.json({ spec: buildRemotionSpec(p.data, { title: p.title, fps: Number(b.fps) || 30, secPerSlide: Number(b.secPerSlide) || 3 }) });
+  });
 
   // --- Prompt stüdyosu ---
   api.get('/brands/:brandId/prompts', (req, res) => res.json({ prompts: prompts.list(req.brand.id, { kind: req.query.kind || null, q: req.query.q || '' }) }));
