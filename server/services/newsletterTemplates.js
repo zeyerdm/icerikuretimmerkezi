@@ -15,13 +15,22 @@ const GOLD = '#c4a879';
 const PAPER = '#f7f6f2';
 const INK2 = '#5f6d75';
 const SERIF = 'DM Serif Display';
+const MOD = 'Space Grotesk';
 const SANS = 'Inter';
 
 const T = (role, text, x, y, w, size, color, font, extra = {}) => Object.assign({ id: id(), type: 'text', role, text, x, y, w, size, color, font, weight: 700, align: 'left' }, extra);
 const R = (x, y, w, h, color, extra = {}) => Object.assign({ id: id(), type: 'shape', shape: 'rect', x, y, w, h, color, radius: 0 }, extra);
 const C = (x, y, w, h, color, extra = {}) => Object.assign({ id: id(), type: 'shape', shape: 'circle', x, y, w, h, color, radius: 0 }, extra);
 const V = (svg, x, y, w, h, color, extra = {}) => Object.assign({ id: id(), type: 'vector', svg, x, y, w, h, color, recolor: true }, extra);
-const PH = (x, y, w, h, extra = {}) => Object.assign({ id: id(), type: 'image', imageRole: 'image', x, y, w, h, fit: 'cover' }, extra);
+const PH = (x, y, w, h, extra = {}) => Object.assign({ id: id(), type: 'image', imageRole: 'image', x, y, w, h, fit: 'cover', radius: 24 }, extra);
+const paperGlow = () => [
+  C(640, -240, 680, 680, TEAL, { colorRole: 'secondary:0', opacity: 8, fixed: true, locked: true }),
+  C(-260, 960, 560, 560, GOLD, { colorRole: 'accent', opacity: 10, fixed: true, locked: true })
+];
+const darkGlow = () => [
+  C(600, -220, 720, 720, TEAL, { colorRole: 'secondary:0', opacity: 14, fixed: true, locked: true }),
+  C(-240, 940, 560, 560, GOLD, { colorRole: 'accent', opacity: 10, fixed: true, locked: true })
+];
 const LOGO = (x, y, w, h, extra = {}) => Object.assign({ id: id(), type: 'image', imageRole: 'logo', role: 'logo', x, y, w, h, align: 'left' }, extra);
 
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -64,6 +73,7 @@ function monthly() {
   return {
     id: 'hazir-bulten-aylik', name: 'Bülten · Aylık sayı (dergi düzeni)', kind: 'carousel', data: { format: '4:5', slides: [
       { bg: PAPER, bgRole: 'bg:0', layers: [
+        ...paperGlow(),
         ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-1' }),
         T('title', 'Yılın *son sayısı*: neler değişti?', M, 160, CW, 92, NAVY, SERIF, { weight: 400, highlight: TEAL, highlightRole: 'secondary:0', colorRole: 'primary', fontRole: 'heading', lineHeight: 1.04, maxH: 210, id: 'am-cover' }),
         T('text', 'ARALIK 2026', M, 392, 600, 22, INK2, SANS, { weight: 600, letterSpacing: 4, fontRole: 'body', id: 'am-date' }),
@@ -75,6 +85,7 @@ function monthly() {
         ...folio('01 / 06')
       ] },
       { bg: PAPER, bgRole: 'bg:0', layers: [
+        ...paperGlow(),
         ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-2' }),
         kicker('Bu sayıda', M, 176),
         ...toc.flatMap(([num, t, d], i) => { const y = 250 + i * 245; return [
@@ -85,6 +96,7 @@ function monthly() {
         ...folio('02 / 06')
       ] },
       { bg: PAPER, bgRole: 'bg:0', layers: [
+        ...paperGlow(),
         ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-3' }),
         kicker('01 · Öne çıkan', M, 170),
         T('title', 'Ayın en önemli gelişmesi tek cümlede', M, 214, CW, 58, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', lineHeight: 1.08, maxH: 140, id: 'am-f1t' }),
@@ -95,6 +107,7 @@ function monthly() {
         ...folio('03 / 06')
       ] },
       { bg: NAVY, bgRole: 'dark', layers: [
+        ...darkGlow(),
         ...masthead({ dark: true, right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-4' }),
         kicker('02 · Rakamlarla ay', M, 170, { dark: true }),
         T('title', 'Bu ay *üç* göstergede neler oldu?', M, 214, CW, 58, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1.08, maxH: 140, id: 'am-st' }),
@@ -106,6 +119,7 @@ function monthly() {
         ...folio('04 / 06', { dark: true })
       ] },
       { bg: PAPER, bgRole: 'bg:0', layers: [
+        ...paperGlow(),
         ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-5' }),
         kicker('03 · Uzman görüşü', M, 170),
         V(IC.quote, M, 250, 110, 110, TEAL, { colorRole: 'secondary:0' }),
@@ -117,6 +131,7 @@ function monthly() {
         ...folio('05 / 06')
       ] },
       { bg: NAVY, bgRole: 'dark', layers: [
+        ...darkGlow(),
         ...masthead({ dark: true, right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-6' }),
         kicker('04 · Gelecek ay', M, 200, { dark: true }),
         T('title', 'Ocak sayısında *takvimdeki* yenilikler', M, 250, CW, 76, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1.06, maxH: 250, id: 'am-nt' }),
@@ -135,18 +150,20 @@ function monthly() {
 function weekly() {
   const heads = ['Gündemdeki ilk başlık', 'Sektörden kısa bir haber', 'Ekipten bir duyuru', 'Haftanın rakamı', 'Haftaya ne var?'];
   const news = (num, title, body, page, k) => ({ bg: NAVY, bgRole: 'dark', layers: [
-    PH(0, 0, W, 600),
+    ...darkGlow(),
+    PH(0, 0, W, 600, { radius: 0 }),
     R(0, 600, W, 6, GOLD, { colorRole: 'accent' }),
     kicker(`Gündem · ${num}`, M, 660, { dark: true }),
-    T('title', title, M, 710, CW, 60, '#ffffff', SERIF, { weight: 400, fontRole: 'heading', lineHeight: 1.1, maxH: 150, id: `hw-n${k}t` }),
+    T('title', title, M, 710, CW, 60, '#ffffff', MOD, { weight: 700, fontRole: 'heading', lineHeight: 1.1, maxH: 150, id: `hw-n${k}t` }),
     T('body', body, M, 890, CW, 28, '#d5dde0', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 300, id: `hw-n${k}b` }),
     ...folio(page, { dark: true })
   ] });
   return {
     id: 'hazir-bulten-haftalik', name: 'Bülten · Haftalık özet (koyu)', kind: 'carousel', data: { format: '4:5', slides: [
       { bg: NAVY, bgRole: 'dark', layers: [
+        ...darkGlow(),
         ...masthead({ dark: true, right: 'HAFTALIK BÜLTEN' }),
-        T('title', 'Haftanın *özeti*', M, 170, CW, 120, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 150, id: 'hw-cover' }),
+        T('title', 'Haftanın *özeti*', M, 170, CW, 120, '#ffffff', MOD, { weight: 700, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 150, id: 'hw-cover' }),
         T('text', '15–19 ARALIK 2026', M, 320, CW, 24, '#c9d2d6', SANS, { weight: 600, letterSpacing: 5, fontRole: 'body', id: 'hw-date' }),
         ...heads.flatMap((h, i) => { const y = 430 + i * 150; return [
           R(M, y, CW, 1, '#ffffff', { opacity: 30 }),
@@ -191,6 +208,7 @@ function brief() {
   return {
     id: 'hazir-bulten-gundem', name: 'Bülten · Gündem notu (kart düzeni)', kind: 'carousel', data: { format: '4:5', slides: [
       { bg: PAPER, bgRole: 'bg:0', layers: [
+        ...paperGlow(),
         ...masthead({ right: 'GÜNDEM NOTU · NO 07' }),
         R(M, 200, 300, 60, TEAL, { radius: 30, colorRole: 'secondary:0' }),
         T('topic', 'YENİ DÜZENLEME', M, 217, 300, 22, '#ffffff', SANS, { weight: 700, letterSpacing: 3, align: 'center', upper: true, maxH: 30 }),
@@ -201,6 +219,7 @@ function brief() {
         ...folio('01 / 04')
       ] },
       { bg: PAPER, bgRole: 'bg:0', layers: [
+        ...paperGlow(),
         ...masthead({ right: 'GÜNDEM NOTU · NO 07' }),
         T('title', 'Üç soruda değişiklik', M, 168, CW, 56, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', maxH: 80 }),
         ...block(IC.doc, 'Ne değişti?', 'Düzenlemenin özünü bir iki cümlede, teknik terimleri sadeleştirerek anlatın.', 280),
@@ -209,6 +228,7 @@ function brief() {
         ...folio('02 / 04')
       ] },
       { bg: PAPER, bgRole: 'bg:0', layers: [
+        ...paperGlow(),
         ...masthead({ right: 'GÜNDEM NOTU · NO 07' }),
         kicker('Kontrol listesi', M, 176),
         T('title', 'Yürürlük tarihinden önce', M, 220, CW, 56, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', maxH: 80 }),
@@ -221,6 +241,7 @@ function brief() {
         ...folio('03 / 04')
       ] },
       { bg: NAVY, bgRole: 'dark', layers: [
+        ...darkGlow(),
         ...masthead({ dark: true, right: 'GÜNDEM NOTU · NO 07' }),
         V(IC.quote, M, 280, 90, 90, GOLD, { colorRole: 'accent' }),
         T('title', 'Sorularınızı yorumlara yazın, bir sonraki notta yanıtlayalım.', M, 410, CW, 66, '#ffffff', SERIF, { weight: 400, fontRole: 'heading', lineHeight: 1.15, maxH: 320 }),
@@ -238,6 +259,7 @@ function brief() {
 function announce() {
   return { id: 'hazir-bulten-duyuru', name: 'Bülten · Yeni sayı duyurusu', kind: 'post', data: { format: '4:5', slides: [
     { bg: NAVY, bgRole: 'dark', layers: [
+      ...darkGlow(),
       ...masthead({ dark: true, right: 'AYLIK BÜLTEN', rid: 'ad-issue' }),
       T('text', 'SAYI', M, 200, 300, 26, '#c9d2d6', SANS, { weight: 600, letterSpacing: 8, fontRole: 'body', fixed: true }),
       T('title', '12', M, 230, 520, 330, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 340 }),
@@ -368,7 +390,7 @@ function airyMonthly() {
 function airyAnnounce() {
   return { id: 'hazir-bulten-ferah-duyuru', name: 'Bülten · Duyuru (ferah mavi)', kind: 'post', data: { format: '4:5', slides: [
     { bg: BLUE, bgRole: 'primary', layers: [
-      PH(0, 0, W, H),
+      PH(0, 0, W, H, { radius: 0 }),
       R(0, 560, W, 790, DEEP, { fixed: true, gradient: { type: 'linear', angle: 90, stops: [{ c: BLUE, p: 0, a: 0, colorRole: 'primary' }, { c: BLUE, p: 55, a: 88, colorRole: 'primary' }, { c: DEEP, p: 100, a: 100, colorRole: 'dark' }] } }),
       R(M, 64, 240, 84, '#ffffff', { radius: 24, opacity: 90 }),
       LOGO(M + 20, 72, 200, 68),

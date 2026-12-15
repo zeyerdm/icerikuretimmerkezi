@@ -19,6 +19,7 @@ const SANS = 'Inter';
 
 const T = (role, text, x, y, w, size, color, font, extra = {}) => Object.assign({ id: id(), type: 'text', role, text, x, y, w, size, color, font, weight: 700, align: 'left' }, extra);
 const R = (x, y, w, h, color, extra = {}) => Object.assign({ id: id(), type: 'shape', shape: 'rect', x, y, w, h, color, radius: 0 }, extra);
+const C = (x, y, w, h, color, extra = {}) => Object.assign({ id: id(), type: 'shape', shape: 'circle', x, y, w, h, color, radius: 0 }, extra);
 const V = (svg, x, y, w, h, color, extra = {}) => Object.assign({ id: id(), type: 'vector', svg, x, y, w, h, color, recolor: true }, extra);
 const PH = (x, y, w, h, extra = {}) => Object.assign({ id: 'hs-photo', type: 'image', imageRole: 'image', x, y, w, h, fit: 'cover' }, extra);
 const LOGO = (x, y, w, h, extra = {}) => Object.assign({ id: id(), type: 'image', imageRole: 'logo', role: 'logo', x, y, w, h, align: 'left' }, extra);
@@ -26,33 +27,39 @@ const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const LINK = svg('<path d="M7 17L17 7M9 7h8v8"/>');
 const QUOTE = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 18v-5c0-4 2-7 6-8l1 2c-2 1-3 2-3 4h3v7zm9 0v-5c0-4 2-7 6-8l1 2c-2 1-3 2-3 4h3v7z"/></svg>';
 
-// 1) Basında biz · üstte haber fotoğrafı, altta koyu panel
+// 1) Basında biz · tam fotoğraf + yüzen koyu cam kart + yumuşak ışık katmanı
 function pressDark() {
   return { id: 'hazir-story-haber-koyu', name: 'Story · Basında biz (koyu)', kind: 'story', data: { format: '9:16', slides: [
     { bg: NAVY, bgRole: 'dark', layers: [
-      PH(0, 0, W, 1120),
-      R(0, 700, W, 440, NAVY, { fixed: true, gradient: { type: 'linear', angle: 90, stops: [{ c: NAVY, p: 0, a: 0, colorRole: 'dark' }, { c: NAVY, p: 100, a: 100, colorRole: 'dark' }] } }),
-      R(M, 1060, 90, 6, GOLD, { colorRole: 'accent' }),
-      T('topic', 'BİZDEN BAHSETTİLER', M, 1090, CW, 26, GOLD, SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 6, upper: true, colorRole: 'accent', maxH: 36 }),
-      T('text', 'Üniversite Adı', M, 1140, CW, 38, '#ffffff', SANS, { id: 'hs-org', weight: 700, fontRole: 'body', lineHeight: 1.25, maxH: 100 }),
-      T('title', 'Haberin başlığı burada yer alır', M, 1260, CW, 64, '#ffffff', SERIF, { id: 'hs-title', weight: 400, fontRole: 'heading', lineHeight: 1.12, maxH: 300 }),
-      T('text', '20 Kasım 2026', M, 1580, 500, 26, '#c9d2d6', SANS, { id: 'hs-date', weight: 600, letterSpacing: 3, upper: true, fontRole: 'body', maxH: 36 }),
-      R(M, 1630, 560, 96, GOLD, { radius: 48, colorRole: 'accent' }),
-      T('cta', 'Haberin tamamı bağlantıda', M + 40, 1662, 440, 30, NAVY, SANS, { id: 'hs-cta', weight: 700, fontRole: 'body', maxH: 40 }),
-      V(LINK, M + 488, 1660, 38, 38, NAVY),
-      LOGO(W - M - 220, 1636, 220, 86, { align: 'right' })
+      PH(0, 0, W, 1260),
+      R(0, 740, W, 540, NAVY, { fixed: true, gradient: { type: 'linear', angle: 90, stops: [{ c: NAVY, p: 0, a: 0, colorRole: 'dark' }, { c: NAVY, p: 100, a: 100, colorRole: 'dark' }] } }),
+      C(680, 1380, 560, 560, TEAL, { locked: true, opacity: 16, colorRole: 'secondary:0' }),
+      C(-140, 1020, 420, 420, GOLD, { locked: true, opacity: 12, colorRole: 'accent' }),
+      R(M - 20, 1020, CW + 40, 730, NAVY, { radius: 32, opacity: 92, colorRole: 'dark', strokeColor: GOLD, strokeWidth: 2, strokeColorRole: 'accent' }),
+      R(M + 12, 1060, 90, 6, GOLD, { colorRole: 'accent' }),
+      T('topic', 'BİZDEN BAHSETTİLER', M + 12, 1090, CW - 24, 26, GOLD, SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 6, upper: true, colorRole: 'accent', maxH: 36 }),
+      T('text', 'Üniversite Adı', M + 12, 1140, CW - 24, 38, '#ffffff', SANS, { id: 'hs-org', weight: 700, fontRole: 'body', lineHeight: 1.25, maxH: 100 }),
+      T('title', 'Haberin başlığı burada yer alır', M + 12, 1260, CW - 24, 62, '#ffffff', SERIF, { id: 'hs-title', weight: 400, fontRole: 'heading', lineHeight: 1.12, maxH: 290 }),
+      T('text', '20 Kasım 2026', M + 12, 1574, 500, 26, '#c9d2d6', SANS, { id: 'hs-date', weight: 600, letterSpacing: 3, upper: true, fontRole: 'body', maxH: 36 }),
+      R(M + 12, 1628, 540, 92, GOLD, { radius: 46, colorRole: 'accent' }),
+      T('cta', 'Haberin tamamı bağlantıda', M + 48, 1658, 430, 28, NAVY, SANS, { id: 'hs-cta', weight: 700, fontRole: 'body', maxH: 40 }),
+      V(LINK, M + 492, 1656, 36, 36, NAVY),
+      LOGO(W - M - 230, 1632, 210, 84, { align: 'right' })
     ] }
   ] } };
 }
 
-// 2) Kampüs kartı · açık zemin, yuvarlak köşeli fotoğraf kartı, kurum adı büyük
+// 2) Kampüs kartı · yumuşak köşe dokuları, katmanlı yuvarlak kart çerçevesi
 function campusCard() {
   return { id: 'hazir-story-haber-kart', name: 'Story · Kampüs kartı (açık)', kind: 'story', data: { format: '9:16', slides: [
     { bg: PAPER, bgRole: 'bg:0', layers: [
+      C(740, -140, 520, 520, TEAL, { locked: true, opacity: 12, colorRole: 'secondary:0' }),
+      C(-160, 1340, 540, 540, GOLD, { locked: true, opacity: 14, colorRole: 'accent' }),
       LOGO(M, 230, 230, 90),
       T('topic', 'BİZDEN BAHSETTİLER', M + 300, 262, CW - 300, 24, TEAL, SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 5, upper: true, align: 'right', colorRole: 'secondary:0', maxH: 34 }),
       R(M, 350, CW, 2, NAVY, { colorRole: 'primary' }),
       T('title', 'Üniversite Adı', M, 400, CW, 66, NAVY, SERIF, { id: 'hs-org', weight: 400, colorRole: 'primary', fontRole: 'heading', lineHeight: 1.08, maxH: 220 }),
+      R(M + 16, 676, CW, 688, TEAL, { radius: 40, opacity: 18, colorRole: 'secondary:0' }),
       R(M - 6, 654, CW + 12, 712, '#ffffff', { radius: 40, shadow: 30, shadowColor: '#142d3a22' }),
       PH(M + 18, 672, CW - 36, 676, { radius: 28 }),
       T('body', 'Haberin başlığı burada yer alır', M, 1410, CW, 44, NAVY, SANS, { id: 'hs-title', weight: 700, colorRole: 'primary', fontRole: 'body', lineHeight: 1.25, maxH: 170 }),
@@ -64,21 +71,22 @@ function campusCard() {
   ] } };
 }
 
-// 3) Alıntı · tam ekran fotoğraf, alttan koyulaşan geçiş, tırnak içinde başlık
+// 3) Alıntı · üstte çerçeveli editoryal fotoğraf, altta radyal ışıklı alıntı
 function quoteFull() {
   return { id: 'hazir-story-haber-alinti', name: 'Story · Haberden alıntı (tam fotoğraf)', kind: 'story', data: { format: '9:16', slides: [
     { bg: NAVY, bgRole: 'dark', layers: [
-      PH(0, 0, W, H),
-      R(0, 640, W, 1280, NAVY, { fixed: true, gradient: { type: 'linear', angle: 90, stops: [{ c: NAVY, p: 0, a: 0, colorRole: 'dark' }, { c: NAVY, p: 45, a: 82, colorRole: 'dark' }, { c: NAVY, p: 100, a: 100, colorRole: 'dark' }] } }),
-      R(M, 230, 300, 64, NAVY, { radius: 32, opacity: 70, colorRole: 'dark' }),
-      T('topic', 'BİZDEN BAHSETTİLER', M, 250, 300, 22, '#ffffff', SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 3, align: 'center', upper: true, maxH: 30 }),
-      V(QUOTE, M, 1000, 100, 100, GOLD, { colorRole: 'accent' }),
-      T('title', '“Haberin başlığı burada yer alır”', M, 1130, CW, 62, '#ffffff', SERIF, { id: 'hs-title', weight: 400, fontRole: 'heading', lineHeight: 1.15, maxH: 360 }),
-      R(M, 1520, 80, 4, GOLD, { colorRole: 'accent' }),
-      T('text', 'Üniversite Adı', M, 1550, CW, 32, '#ffffff', SANS, { id: 'hs-org', weight: 700, fontRole: 'body', maxH: 84 }),
-      T('text', '20 Kasım 2026', M, 1600, 520, 24, '#c9d2d6', SANS, { id: 'hs-date', weight: 600, letterSpacing: 3, upper: true, fontRole: 'body', maxH: 34 }),
-      T('cta', 'Haberin tamamı bağlantıda  ↗', M, 1660, 640, 28, GOLD, SANS, { id: 'hs-cta', weight: 700, colorRole: 'accent', fontRole: 'body', maxH: 38 }),
-      LOGO(W - M - 200, 1640, 200, 80, { align: 'right' })
+      C(-180, 1200, 620, 620, TEAL, { locked: true, opacity: 18, colorRole: 'secondary:0' }),
+      C(720, 160, 480, 480, GOLD, { locked: true, opacity: 14, colorRole: 'accent' }),
+      PH(M, 240, CW, 720, { radius: 32 }),
+      R(M + 24, 264, 290, 56, NAVY, { radius: 28, opacity: 82, colorRole: 'dark' }),
+      T('topic', 'BİZDEN BAHSETTİLER', M + 24, 282, 290, 20, '#ffffff', SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 3, align: 'center', upper: true, maxH: 28 }),
+      V(QUOTE, M, 1000, 96, 96, GOLD, { colorRole: 'accent' }),
+      T('title', '“Haberin başlığı burada yer alır”', M, 1126, CW, 62, '#ffffff', SERIF, { id: 'hs-title', weight: 400, fontRole: 'heading', lineHeight: 1.15, maxH: 360 }),
+      R(M, 1516, 80, 4, GOLD, { colorRole: 'accent' }),
+      T('text', 'Üniversite Adı', M, 1546, CW, 32, '#ffffff', SANS, { id: 'hs-org', weight: 700, fontRole: 'body', maxH: 84 }),
+      T('text', '20 Kasım 2026', M, 1598, 520, 24, '#c9d2d6', SANS, { id: 'hs-date', weight: 600, letterSpacing: 3, upper: true, fontRole: 'body', maxH: 34 }),
+      T('cta', 'Haberin tamamı bağlantıda  ↗', M, 1658, 640, 28, GOLD, SANS, { id: 'hs-cta', weight: 700, colorRole: 'accent', fontRole: 'body', maxH: 38 }),
+      LOGO(W - M - 200, 1638, 200, 80, { align: 'right' })
     ] }
   ] } };
 }
