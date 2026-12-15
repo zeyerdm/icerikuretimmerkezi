@@ -115,7 +115,8 @@ export async function renderPosts(view, brand, sub) {
   view.innerHTML = `
     ${pageHead({
       title: 'Post stüdyosu',
-      actions: `<a class="btn btn-primary" href="${base(brand)}/yeni">${icon('plus')}Yeni tasarım</a>
+      actions: `<button type="button" class="btn" data-story-news title="Kurumların seni anlattığı haber / blog yazısından duyuru story'si">${icon('link')}Haberden story</button>
+        <a class="btn btn-primary" href="${base(brand)}/yeni">${icon('plus')}Yeni tasarım</a>
         <details class="menu-dd"><summary class="btn">Diğer ▾</summary><div class="menu-dd-list" role="menu">
           <button type="button" role="menuitem" data-blank><b>${icon('plus')} Boş tasarım</b><span class="xsmall muted">Sıfırdan kendin kur</span></button>
           <button type="button" role="menuitem" data-upload-design><b>${icon('upload')} Tasarım yükle</b><span class="xsmall muted">Hazır görselini içeri al</span></button>
@@ -197,7 +198,7 @@ export async function renderPosts(view, brand, sub) {
 
   // Ortak şablon kütüphanesi: bütün markalarda kullanılır; önizleme bu markanın renk, font, logo ve maskotuyla
   // Bülten şablonları (aylık / haftalık bülten, gündem notu, yeni sayı duyurusu) kendi kategorisinde ve en başta
-  const shCatOf = t => (t.builtin ? (String(t.id).startsWith('hazir-bulten-') ? 'Bülten' : t.kindLabel) : 'Markalardan');
+  const shCatOf = t => (t.builtin ? (String(t.id).startsWith('hazir-bulten-') ? 'Bülten' : String(t.id).startsWith('hazir-story-haber-') ? 'Duyuru story' : t.kindLabel) : 'Markalardan');
   const shCats = [...sharedTpls.reduce((m, t) => m.set(shCatOf(t), (m.get(shCatOf(t)) || 0) + 1), new Map())].sort((a, b) => (a[0] === 'Markalardan') - (b[0] === 'Markalardan') || (b[0] === 'Bülten') - (a[0] === 'Bülten') || b[1] - a[1]);
   view.insertAdjacentHTML('beforeend', `<section class="card mt-4" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span><button type="button" class="btn btn-sm btn-ghost" id="sh-stock" title="Şablonlardaki fotoğraf alanlarını markana uygun stok fotoğraflarla doldurur">${icon('image')} Şablon görselleri</button></div>
     ${sharedTpls.length ? `<div class="chips mb-3" id="sh-cats" role="group" aria-label="Şablon kategorisi"><button type="button" class="chip active" data-sh-cat="">Tümü <small>${sharedTpls.length}</small></button>${shCats.map(([k, n]) => `<button type="button" class="chip" data-sh-cat="${esc(k)}">${esc(k)} <small>${n}</small></button>`).join('')}</div><div class="post-grid" id="sh-grid">${sharedTpls.map(t => `<div class="post-card tpl-card" data-sh-item="${esc(shCatOf(t))}">
@@ -516,6 +517,7 @@ export async function renderPosts(view, brand, sub) {
       return wireKind(m);
     }
     if (e.target.closest('[data-visual-lib]')) { openVisualLibraryModal(brand); return; }
+    if (e.target.closest('[data-story-news]')) { openStoryNewsModal(brand); return; }
     if (e.target.closest('[data-upload-design]')) {
       const m = openModal({
         title: 'Tasarım yükle ve metinleri düzenle', submitLabel: 'Yükle ve düzenle',
@@ -1027,6 +1029,67 @@ async function referenceFlow(brand, models, refresh) {
     });
     refresh();
   }
+}
+
+// Haberden story: kurumun (ör. üniversitenin) markayı anlattığı haber / blog yazısının adresi okunur, alanlar düzenlenir,
+// haberin görseli ve bilgileriyle 9:16 duyuru story'si açılır. Yapay zekâ kullanılmaz.
+function openStoryNewsModal(brand) {
+  const TPLS = [['hazir-story-haber-koyu', 'Basında biz', 'koyu panel, üstte fotoğraf'], ['hazir-story-haber-kart', 'Kampüs kartı', 'açık zemin, fotoğraf kartı'], ['hazir-story-haber-alinti', 'Alıntı', 'tam ekran fotoğraf']];
+  const m = openModal({
+    title: 'Haberden story', submitLabel: "Story'yi oluştur",
+    body: `<p class="small muted mb-3">Seni anlatan haberin ya da blog yazısının adresini yapıştır; başlık, kurum, tarih ve görsel sayfadan okunur. Hepsini değiştirebilirsin.</p>
+      <div class="sn-url mb-3"><input class="input grow" id="sn-url" name="url" type="url" maxlength="1000" placeholder="https://universite.edu.tr/haber/..." aria-label="Haberin adresi"><button type="button" class="btn" data-sn-read>${icon('link')}Oku</button></div>
+      <div class="sn-fields" hidden>
+        <div class="sn-grid">
+          <div class="sn-img"><img alt="Haberin görseli" hidden><span class="xsmall muted" data-sn-noimg>Sayfada görsel bulunamadı; markanın görselleri kullanılır.</span>
+            <label class="check xsmall mt-2" data-sn-use hidden><input type="checkbox" name="useImage" checked> Haberin görselini kullan</label></div>
+          <div class="form-grid">
+            <div class="field full"><label for="sn-org">Kurum</label><input class="input" id="sn-org" name="org" maxlength="120" placeholder="Ör. Ankara Üniversitesi Hukuk Fakültesi"></div>
+            <div class="field full"><label for="sn-title">Başlık *</label><textarea class="textarea" id="sn-title" name="title" rows="2" maxlength="240" required></textarea></div>
+            <div class="field"><label for="sn-date">Tarih</label><input class="input" id="sn-date" name="date" maxlength="40" placeholder="20 Kasım 2026"></div>
+            <div class="field"><label for="sn-kicker">Üst yazı</label><input class="input" id="sn-kicker" name="kicker" maxlength="60" value="BİZDEN BAHSETTİLER"></div>
+            <div class="field full"><label for="sn-cta">Çağrı</label><input class="input" id="sn-cta" name="cta" maxlength="60" value="Haberin tamamı bağlantıda"></div>
+            <div class="field full"><label for="sn-desc">Kısa metin <span class="xsmall muted">(paylaşım açıklamasına girer)</span></label><textarea class="textarea" id="sn-desc" name="desc" rows="3" maxlength="600"></textarea></div>
+          </div>
+        </div>
+        <div class="field mt-3"><span class="small strong">Görünüm</span><div class="sn-tpls mt-2" role="radiogroup" aria-label="Story görünümü">${TPLS.map(([id, n, d], i) => `<label class="sn-tpl"><input type="radio" name="templateId" value="${id}" ${i ? '' : 'checked'}><span><b>${n}</b><small>${d}</small></span></label>`).join('')}</div></div>
+        <input type="hidden" name="imageUrl">
+      </div>`,
+    onSubmit: async (fd, form) => {
+      if (form.querySelector('.sn-fields').hidden) throw new Error('Önce haberin adresini yapıştırıp “Oku”ya bas.');
+      const body = Object.fromEntries(['url', 'org', 'title', 'date', 'kicker', 'cta', 'desc', 'templateId', 'imageUrl'].map(k => [k, String(fd.get(k) || '')]));
+      body.useImage = fd.get('useImage') === 'on';
+      const r = await api.storyNewsCreate(brand.id, body);
+      toast(r.imageError ? `Story hazır; haberin görseli alınamadı (${r.imageError}). Görseli düzenleyicide değiştirebilirsin.` : 'Story hazır; düzenleyicide son dokunuşları yapabilirsin.', r.imageError ? 'info' : 'success', 6000);
+      go(base(brand) + '/' + r.post.id);
+    }
+  });
+  const f = m.form;
+  const showFields = () => { f.querySelector('.sn-fields').hidden = false; };
+  const read = async btn => {
+    const url = f.querySelector('#sn-url').value.trim();
+    if (!url) { f.querySelector('#sn-url').focus(); return; }
+    try {
+      const { article: a } = await busy(btn, () => api.storyNewsRead(brand.id, url));
+      f.querySelector('#sn-url').value = a.url || url;
+      f.querySelector('#sn-org').value = a.org || '';
+      f.querySelector('#sn-title').value = a.title || '';
+      f.querySelector('#sn-date').value = a.dateText || a.date || '';
+      f.querySelector('#sn-desc').value = a.description || '';
+      f.querySelector('[name=imageUrl]').value = a.image || '';
+      const img = f.querySelector('.sn-img img');
+      img.hidden = !a.image; if (a.image) img.src = a.preview;
+      f.querySelector('[data-sn-noimg]').hidden = Boolean(a.image);
+      f.querySelector('[data-sn-use]').hidden = !a.image;
+      showFields();
+      f.querySelector('#sn-title').focus();
+    } catch (err) {
+      toast(`${err.message} Bilgileri elle de yazabilirsin.`, 'error', 6000);
+      showFields();
+    }
+  };
+  f.querySelector('[data-sn-read]').addEventListener('click', e => read(e.currentTarget));
+  f.querySelector('#sn-url').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); read(f.querySelector('[data-sn-read]')); } });
 }
 
 async function openVisualLibraryModal(brand, onApply = null) {

@@ -31,6 +31,7 @@ import { createFeedbackService } from './services/feedback.js';
 import { createBrandGuideService, MAX_GUIDE_VIDEO_BYTES } from './services/brandGuides.js';
 import { createWorkListService } from './services/workLists.js';
 import { createBulletinService, BULLETIN_CATS } from './services/bulletins.js';
+import { createStoryNewsService } from './services/storyNews.js';
 import { MAX_SHOT_BYTES, isImageMime } from './lib/shots.js';
 import { parseWorkText } from './lib/workParse.js';
 import { createDataExportService } from './services/dataExport.js';
@@ -196,6 +197,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const brandGuides = createBrandGuideService({ db, uploadsDir: path.join(dataDir, 'uploads') });
   const workLists = createWorkListService({ db, uploadsDir: path.join(dataDir, 'uploads') });
   const bulletins = createBulletinService({ db, brands, shared });
+  const storyNews = createStoryNewsService({ db, brands, assets, shared, siteReader });
   const remote = createRemoteAccess(Object.assign({ settings, available: remoteAccess }, remoteSpawn ? { spawnImpl: remoteSpawn } : {}, remoteBins ? { binPaths: remoteBins } : {}));
   const app = express();
   app.disable('x-powered-by');
@@ -760,6 +762,13 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.get('/brands/:brandId/bulletins/week/:weekStart', (req, res) => res.json({ digest: bulletins.week(req.brand.id, req.params.weekStart), cats: BULLETIN_CATS }));
   api.put('/brands/:brandId/bulletins/week/:weekStart', (req, res) => res.json({ digest: bulletins.saveWeek(req.brand.id, req.params.weekStart, req.body || {}) }));
   api.get('/brands/:brandId/bulletins/month/:month', (req, res) => res.json({ month: bulletins.month(req.brand.id, req.params.month), cats: BULLETIN_CATS }));
+  api.post('/brands/:brandId/story-news/read', route(async (req, res) => res.json(await storyNews.read(req.brand.id, (req.body || {}).url))));
+  api.get('/brands/:brandId/story-news/image', route(async (req, res) => {
+    const f = await storyNews.preview(req.brand.id);
+    if (!f) return res.status(404).end();
+    res.set('Content-Type', f.mime); res.set('Cache-Control', 'private, max-age=600'); res.set('X-Content-Type-Options', 'nosniff'); res.send(f.buffer);
+  }));
+  api.post('/brands/:brandId/story-news/create', route(async (req, res) => res.status(201).json(await storyNews.create(req.brand.id, req.body || {}))));
   api.post('/brands/:brandId/bulletins/to-post', (req, res) => res.status(201).json(bulletins.toPost(req.brand.id, req.body || {})));
   api.get('/brands/:brandId/work-lists', (req, res) => res.json({ lists: workLists.list(req.brand.id) }));
   api.post('/brands/:brandId/work-lists', (req, res) => {
