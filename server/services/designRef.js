@@ -28,18 +28,28 @@ const TYPE_TASK = {
   diger: 'Görseldeki tasarımın türüne uygun TEK slayt yerleşimi üret (part: "tek"); oranı görselden çıkar.'
 };
 function analysisPrompt(brand, count = 1, type = 'carousel', combine = true) {
+  const c = brand.colors || {};
+  const f = brand.fonts || {};
+  const paletteHint = [
+    c.primary && `ana:${c.primary}`,
+    ...(c.secondary || []).slice(0, 2).map((x, i) => `ikincil${i + 1}:${x}`),
+    ...(c.backgrounds || []).slice(0, 2).map((x, i) => `zemin${i + 1}:${x}`)
+  ].filter(Boolean).join(', ');
+  const fontHint = [f.heading && `başlık:${f.heading}`, f.body && `gövde:${f.body}`].filter(Boolean).join(', ');
   return [
     'TASARIM REFERANSI ANALİZİ',
     count > 1 && combine
       ? `Ekte ${count} görsel var: beğenilen sosyal medya tasarımı örnekleri (bazıları aynı carousel'in slaytları olabilir). '${brand.name}' markası için hepsinin ORTAK tasarım dilini analiz et ve en iyi yaklaşımı sentezle; hiçbirini doğrudan kopyalama, farklı tasarım kararlarını karıştırıp dağınık bir sonuç üretme.`
       : `Ekteki görsel bir sosyal medya tasarımı örneği. '${brand.name}' markası için bu tasarımın görsel dilini ve yerleşimini çıkar; kopyalama, uyarla.`,
     TYPE_TASK[type] || TYPE_TASK.carousel,
+    paletteHint || fontHint ? `Hedef marka kimliği — ${[paletteHint && `renkler (${paletteHint})`, fontHint && `fontlar (${fontHint})`].filter(Boolean).join(' · ')}. Referansın kompozisyonunu koru ama mümkünse markanın renk/font diline yaklaştır; katmanlara colorRole (primary, secondary:0, accent, bg:0, dark, heading, body) ve bgRole (bg:0, primary, dark) verebilirsin.` : '',
     'Maskot/karakter varsa image role "mascot" ver; yanına konuşma balonu (shape role "bubble": köşeleri belirgin yuvarlak kutu, rengi referanstaki balonun rengi, çoğunlukla beyaz; "tail" alanına kuyruğun maskota bakan köşesini yaz: bl, br, tl ya da tr) ve içine text role "speech" koy. Balonu ASLA köşeli koyu bir kutu olarak verme; yazısı balon rengiyle zıt (okunur) olsun.',
-    'Metin rolleri: title (başlık), body (açıklama), speech (maskot konuşması), num (slayt numarası, ör. "02"), page (ör. "/ 06"), topic (konu etiketi), cta (buton yazısı), text (her slaytta aynı kalan sabit yazı). Başlıkta vurgulanacak kelimeyi *yıldız* içine al ve "highlight" alanına vurgu rengini yaz.',
+    'Metin rolleri: title (ana başlık), subtitle (kısa alt başlık), body (açıklama), speech (maskot konuşması), num (slayt numarası, ör. "02"), page (ör. "/ 06"), topic (konu/rozet etiketi), stat (büyük istatistik/rakam), cta (buton yazısı), closing (kapanış cümlesi), text (sabit yazı). Başlıkta vurgulanacak kelimeyi *yıldız* içine al ve "highlight" alanına vurgu rengini yaz.',
     'Görseldeki yazıları ve başka markaya ait logo/isimleri KOPYALAMA; metin bloklarına yalnızca rolünü anlatan kısa Türkçe yer tutucu yaz (ör. "Başlık buraya", "Kısa açıklama").',
-    'Koordinatlar tasarımın genişliğine/yüksekliğine göre 0 ile 1 arasında oran olsun (x, y sol üst köşe; metinde h, yazının sığması gereken kutu yüksekliği). Yazı boyutu "size" tasarım genişliğinin oranı (ör. 0.08).',
+    'Koordinatlar tasarımın genişliğine/yüksekliğine göre 0 ile 1 arasında oran olsun (x, y sol üst köşe; metinde h, yazının sığması gereken kutu yüksekliği). Yazı boyutu "size" tasarım genişliğinin oranı (ör. 0.08). Metin kutuları asla üst üste binmesin, kenarlardan en az 0.05 boşluk bırak; tüm metinler altındaki zeminle yüksek kontrastta olsun.',
+    'Kart/rozet şekillerinde (shape) gerekirse opacity (5-100), shadow (0-40) ve radius (0-0.5) ver. Fotoğraf/görsel alanlarında (image) köşe yuvarlatması için radius (ör. 0.025) verebilirsin.',
     `Fontları şu listeden en yakın olanlarla eşle: ${FONT_OPTIONS.join(', ')}.`,
-    'Her slaytta en fazla 14 blok; arka plandaki büyük renk alanlarını shape, fotoğraf/illüstrasyon/maskot/logo alanlarını image olarak ver.',
+    'Her slaytta en fazla 14 blok; arka plandaki büyük renk alanlarını veya dekoratif daireleri shape (gerekirse düşük opacity ile), fotoğraf/illüstrasyon/maskot/logo alanlarını image olarak ver.',
     '',
     'Sadece şu JSON biçiminde yanıt ver:',
     JSON.stringify({
@@ -68,18 +78,38 @@ export function createDesignRefService({ db, ai, brands, assets }) {
     const format = POST_FORMATS[a.format] ? a.format : '4:5';
     const F = POST_FORMATS[format];
     const mascots = assets.list(b.id, 'mascot');
-    const own = { logo: assets.list(b.id, 'logo')[0], mascot: mascots[0], photo: assets.list(b.id, 'brand_image')[0] || assets.list(b.id, 'product')[0] || assets.list(b.id, 'ai_image')[0] };
+    const photoPool = [
+      ...assets.list(b.id, 'brand_image'),
+      ...assets.list(b.id, 'product'),
+      ...assets.list(b.id, 'background'),
+      ...assets.list(b.id, 'ai_image'),
+      ...assets.list(b.id, 'site')
+    ];
+    const own = { logo: assets.list(b.id, 'logo')[0], mascot: mascots[0], photo: photoPool[0] };
     const fonts = { heading: font(a.fonts && a.fonts.heading, b.fonts.heading || 'Poppins'), body: font(a.fonts && a.fonts.body, b.fonts.body || 'Inter') };
     let k = 0;
     const id = () => `r${(k++).toString(36)}${newId().slice(0, 5)}`;
-    const TEXT_ROLES = ['title', 'body', 'cta', 'label', 'speech', 'num', 'page', 'topic', 'text'];
-    const FILL = ['title', 'body', 'cta', 'speech'];
+    const TEXT_ROLES = ['title', 'subtitle', 'body', 'cta', 'label', 'speech', 'num', 'page', 'topic', 'stat', 'item', 'closing', 'text'];
+    const FILL = ['title', 'subtitle', 'body', 'cta', 'speech', 'stat', 'item', 'closing'];
+    const COLOR_ROLES = new Set(['primary', 'accent', 'dark', 'light', 'heading', 'body', 'bg:0', 'bg:1', 'secondary:0', 'secondary:1']);
     // Marka maskotsuz kurulduysa (ve kütüphanede maskot yoksa) maskot, balon ve konuşma blokları şablona alınmaz
     const skipMascot = (b.scope || {}).hasMascot === false && !mascots.length;
-    const lum = c => { const n = parseInt(String(c).slice(1), 16); return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
-    const slideOf = (blocks, bg, mi) => {
+    const relLum = c => {
+      const n = parseInt(String(c || '#ffffff').slice(1), 16);
+      const [r, g, bb] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * bb;
+    };
+    const contrast = (c1, c2) => {
+      const l1 = relLum(c1); const l2 = relLum(c2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+    const slideOf = (blocks, bg, bgRole, mi) => {
       const layers = [];
       let mascotBox = null;
+      let photoIdx = 0;
       for (const bl of (Array.isArray(blocks) ? blocks : []).slice(0, 14)) {
         if (skipMascot && (bl.role === 'mascot' || bl.role === 'bubble' || bl.role === 'speech')) continue;
         if (bl.type === 'image' && bl.role === 'mascot') mascotBox = { x: clamp(bl.x, -0.2, 1, 0) * F.w, y: clamp(bl.y, -0.2, 1, 0) * F.h, w: clamp(bl.w, 0.02, 1.2, 0.5) * F.w, h: clamp(bl.h, 0.02, 1.2, 0.2) * F.h };
@@ -90,10 +120,15 @@ export function createDesignRefService({ db, ai, brands, assets }) {
         if (bl.type === 'text') {
           const role = TEXT_ROLES.includes(bl.role) ? bl.role : 'text';
           const size = Math.round(clamp(bl.size, 0.015, 0.2, 0.05) * F.w);
+          const isHead = ['title', 'cta', 'speech', 'num', 'stat'].includes(role);
           const l = { id: id(), type: 'text', role, text: polish(bl.text).slice(0, 200) || 'Metin', x, y, w: Math.max(80, w), size,
-            color: hex(bl.color, '#1b1f3b'), font: ['title', 'cta', 'speech', 'num'].includes(role) ? fonts.heading : fonts.body, weight: [400, 500, 600, 700, 800, 900].includes(Number(bl.weight)) ? Number(bl.weight) : (role === 'title' ? 800 : 500),
+            color: hex(bl.color, '#1b1f3b'), font: isHead ? fonts.heading : fonts.body, fontRole: isHead ? 'heading' : 'body',
+            weight: [400, 500, 600, 700, 800, 900].includes(Number(bl.weight)) ? Number(bl.weight) : (role === 'title' ? 800 : 500),
             align: ['left', 'center', 'right'].includes(bl.align) ? bl.align : 'left' };
           if (hex(bl.highlight, null)) l.highlight = hex(bl.highlight, null);
+          if (COLOR_ROLES.has(bl.colorRole)) l.colorRole = bl.colorRole;
+          if (bl.lineHeight != null) l.lineHeight = Number(clamp(bl.lineHeight, 0.9, 2.0, 1.2).toFixed(2));
+          if (bl.letterSpacing != null) l.letterSpacing = Math.round(clamp(bl.letterSpacing, -2, 12, 0));
           // Doldurulacak kutular: uzun metin kutu yüksekliğine sığdırılır
           if (FILL.includes(role)) l.maxH = Math.max(Math.round(size * 1.3), bl.h != null ? h : Math.round(size * 2.4));
           layers.push(l);
@@ -101,19 +136,33 @@ export function createDesignRefService({ db, ai, brands, assets }) {
           const l = { id: id(), type: 'shape', shape: bl.shape === 'circle' ? 'circle' : 'rect', x, y, w, h, color: hex(bl.color, '#e5e7eb'), radius: Math.round(clamp(bl.radius, 0, 0.5, 0) * F.w) };
           if (bl.role === 'bubble') l.role = 'bubble';
           if (['bl', 'br', 'tl', 'tr'].includes(bl.tail)) l.tail = bl.tail;
+          if (COLOR_ROLES.has(bl.colorRole)) l.colorRole = bl.colorRole;
+          if (bl.opacity != null) l.opacity = Math.round(clamp(bl.opacity, 5, 100, 100));
+          if (bl.shadow != null && Number(bl.shadow) > 0) l.shadow = Math.round(clamp(bl.shadow, 0, 60, 0));
+          if (bl.locked) l.locked = true;
           layers.push(l);
         } else if (bl.type === 'image') {
           const role = ['logo', 'mascot'].includes(bl.role) ? bl.role : 'photo';
-          // Her slaytta farklı maskot pozu (varsa); post üretilirken yine konuya göre seçilir
-          const asset = role === 'mascot' && mascots.length ? mascots[mi % mascots.length] : own[role];
-          if (asset) layers.push(Object.assign({ id: id(), type: 'image', src: asset.url, assetId: asset.id, x, y, w, h }, role !== 'photo' ? { role } : {}));
-          else {
+          // Her slaytta farklı maskot pozu veya fotoğraf (varsa); post üretilirken konuya göre de seçilir
+          const asset = role === 'mascot' && mascots.length
+            ? mascots[mi % mascots.length]
+            : role === 'photo' && photoPool.length
+              ? photoPool[(mi + photoIdx++) % photoPool.length]
+              : own[role];
+          const rad = bl.radius != null ? Math.round(clamp(bl.radius, 0, 0.5, 0) * F.w) : (role === 'photo' && w < F.w * 0.96 ? 20 : 0);
+          if (asset) {
+            const imgLayer = { id: id(), type: 'image', src: asset.url, assetId: asset.id, x, y, w, h, imageRole: role === 'photo' ? 'image' : role };
+            if (role !== 'photo') imgLayer.role = role;
+            if (rad > 0) imgLayer.radius = rad;
+            layers.push(imgLayer);
+          } else {
             // Markada uygun görsel yok: alan açıkça "görsel alanı" olarak işaretlenir (sahte görsel konmaz)
-            layers.push({ id: id(), type: 'shape', shape: 'rect', x, y, w, h, color: '#e5e7eb', radius: 16 });
+            layers.push({ id: id(), type: 'shape', shape: 'rect', x, y, w, h, color: '#e5e7eb', radius: Math.max(16, rad) });
             layers.push({ id: id(), type: 'text', role: 'label', text: role === 'logo' ? 'Logo alanı' : role === 'mascot' ? 'Maskot alanı' : 'Görsel alanı', x, y: y + Math.round(h / 2) - 20, w, size: 32, color: '#6b7280', font: fonts.body, weight: 600, align: 'center' });
           }
         }
       }
+      const slideBg = hex(bg, '#ffffff');
       // Konuşma balonu düzeltmesi: model balonu çoğu zaman rolsüz, köşeli (ve koyu) bir kutu olarak veriyor.
       // Konuşma yazısını içine alan kutu balon sayılır; köşeleri yuvarlanır, kuyruğu maskota bakar, yazısı okunur olur.
       for (const sp of layers.filter(l => l.type === 'text' && l.role === 'speech')) {
@@ -131,17 +180,50 @@ export function createDesignRefService({ db, ai, brands, assets }) {
           const mx = mascotBox.x + mascotBox.w / 2; const my = mascotBox.y + mascotBox.h / 2;
           bub.tail = (my < bub.y + bub.h / 2 ? 't' : 'b') + (mx < bub.x + bub.w / 2 ? 'l' : 'r');
         }
-        if (Math.abs(lum(sp.color) - lum(bub.color)) < 0.35) sp.color = lum(bub.color) > 0.5 ? '#111827' : '#ffffff';
+        if (contrast(sp.color, bub.color) < 3.0) sp.color = contrast('#ffffff', bub.color) >= contrast('#111827', bub.color) ? '#ffffff' : '#111827';
       }
       for (const l of layers) if (l.role === 'bubble' && l.type === 'shape') l.radius = Math.max(l.radius || 0, Math.round(Math.min(l.w, l.h) * 0.3));
-      return { bg: hex(bg, '#ffffff'), layers };
+
+      // Yerleşim ve kontrast denetimi: tuval içi metin kutularının çakışmasını ve düşük kontrastı düzeltir
+      const textLayers = layers
+        .filter(l => l.type === 'text' && l.role !== 'label' && l.role !== 'speech' && l.x >= 0 && l.y >= 0 && l.x < F.w && l.y < F.h)
+        .sort((p, q) => p.y - q.y);
+      for (let i = 1; i < textLayers.length; i++) {
+        const prev = textLayers[i - 1];
+        const curr = textLayers[i];
+        const overlapX = Math.min(prev.x + prev.w, curr.x + curr.w) - Math.max(prev.x, curr.x);
+        if (overlapX <= 24) continue;
+        const prevH = prev.maxH || Math.round(prev.size * (prev.lineHeight || 1.25));
+        const prevBottom = prev.y + prevH;
+        if (curr.y < prevBottom + 12 && curr.y >= prev.y) {
+          curr.y = Math.min(F.h - Math.round(curr.size * 1.5), prevBottom + 16);
+        }
+      }
+      for (const l of layers) {
+        if (l.type !== 'text' || l.role === 'label' || l.role === 'speech') continue;
+        if (l.y >= 0 && l.y < F.h && l.maxH && l.y + l.maxH > F.h - 24) {
+          l.maxH = Math.max(Math.round(l.size * 1.3), F.h - 24 - l.y);
+        }
+        const idx = layers.indexOf(l);
+        const cx = l.x + l.w / 2;
+        const cy = l.y + (l.maxH || l.size * 1.2) / 2;
+        const under = layers.slice(0, idx).filter(s => s.type === 'shape' && (s.opacity == null || s.opacity >= 45) && cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h).pop();
+        const surface = under ? under.color : slideBg;
+        if (contrast(l.color, surface) < 3.0) {
+          l.color = contrast('#ffffff', surface) >= contrast('#1b1f3b', surface) ? '#ffffff' : '#1b1f3b';
+        }
+      }
+
+      const out = { bg: slideBg, layers };
+      if (COLOR_ROLES.has(bgRole)) out.bgRole = bgRole;
+      return out;
     };
     // Yeni biçim: kapak / içerik / kapanış; eski biçim (tek blok listesi) de okunur
     const order = { kapak: 0, icerik: 1, kapanis: 2 };
     const raw = Array.isArray(a.slides) && a.slides.length
       ? a.slides.slice(0, 3).sort((x, y) => (order[x && x.part] ?? 9) - (order[y && y.part] ?? 9))
-      : [{ background: a.background, blocks: a.blocks }];
-    const slides = raw.map((sl, i) => slideOf(sl && sl.blocks, (sl && sl.background) || a.background, i)).filter(sl => sl.layers.length);
+      : [{ background: a.background, bgRole: a.bgRole, blocks: a.blocks }];
+    const slides = raw.map((sl, i) => slideOf(sl && sl.blocks, (sl && sl.background) || a.background, sl && sl.bgRole, i)).filter(sl => sl.layers.length);
     if (!slides.length) throw badRequest('Model yerleşim çıkaramadı; başka bir model ya da daha net bir görsel dene.');
     return { format, slides, caption: '', hashtags: [], fonts };
   }
