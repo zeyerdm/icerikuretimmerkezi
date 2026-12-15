@@ -2,7 +2,7 @@
 // Yazı sunucuda güvenli okuyucuyla okunur (Open Graph, JSON-LD, <time>), alanlar kullanıcıya düzenlenebilir gelir;
 // haberin görseli markanın görsellerine eklenir ve şablonun fotoğraf yerine oturur. Yapay zekâ kullanılmaz.
 import { badRequest, now, oneOf } from '../lib/http.js';
-import { STORY_TEMPLATES, STORY_TEMPLATE_IDS } from './storyTemplates.js';
+import { NEWS_STORY_TEMPLATES as STORY_TEMPLATES, STORY_TEMPLATE_IDS } from './storyTemplates.js';
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 // "2026-11-20" → "20 Kasım 2026"; başka biçimde yazılmışsa olduğu gibi kalır
@@ -16,7 +16,8 @@ export function trDate(v) {
 const parseJson = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 const field = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 
-export const STORY_NEWS_TEMPLATES = STORY_TEMPLATES.map(t => ({ id: t.id, name: t.name }));
+// Pencerede gösterilen ad ve kısa tarif: "Story · Anlar (tam fotoğraf, ...)" → Anlar / tam fotoğraf, ...
+export const STORY_NEWS_TEMPLATES = STORY_TEMPLATES.map(t => { const m = /^Story · (.+?)(?: \((.+)\))?$/.exec(t.name) || []; return { id: t.id, name: m[1] || t.name, hint: m[2] || '' }; });
 
 export function createStoryNewsService({ db, brands, assets, shared, siteReader }) {
   // Son okunan haberin görseli (önizleme sunucu üzerinden gelir; sunucu herkese açık vekil olmaz)
@@ -44,7 +45,8 @@ export function createStoryNewsService({ db, brands, assets, shared, siteReader 
       title: tid === 'hazir-story-haber-alinti' ? `“${title.replace(/^["“”']+|["“”']+$/g, '')}”` : title,
       date: trDate(field(body.date, 40)),
       kicker: field(body.kicker, 60),
-      cta: field(body.cta, 60)
+      cta: field(body.cta, 60),
+      desc: field(body.desc, 300)
     };
 
     // Haberin görseli: markanın görsellerine "haber" etiketiyle eklenir
@@ -75,7 +77,11 @@ export function createStoryNewsService({ db, brands, assets, shared, siteReader 
           continue;
         }
         const m = /^hs-([a-z]+)$/.exec(id);
-        if (l.type === 'text' && m && fill[m[1]]) { l.text = fill[m[1]]; filled++; }
+        if (l.type === 'text' && m && fill[m[1]]) {
+          // Şablonun süsü korunur: "/ Üniversite Adı /" → "/ Kurum /"
+          l.text = /^\/ .+ \/$/.test(String(l.text)) ? `/ ${fill[m[1]]} /` : fill[m[1]];
+          filled++;
+        }
         layers.push(l);
       }
       s.layers = layers;

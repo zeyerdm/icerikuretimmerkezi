@@ -83,5 +83,167 @@ function quoteFull() {
   ] } };
 }
 
-export const STORY_TEMPLATES = [pressDark(), campusCard(), quoteFull()];
-export const STORY_TEMPLATE_IDS = STORY_TEMPLATES.map(t => t.id);
+// --- Duyuru panoları: fotoğraf ağırlıklı, güçlü tipografili story düzenleri (editoryal dergi / kampanya afişi estetiği) ---
+const ANTON = 'Anton';
+const GROT = 'Space Grotesk';
+const PLAY = 'Playfair Display';
+const HAND = 'Caveat';
+const fade = (y, h, c, stops, role = 'dark') => R(0, y, W, h, c, { fixed: true, gradient: { type: 'linear', angle: 90, stops: stops.map(([p, a]) => ({ c, p, a, colorRole: role })) } });
+const SHIELD = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.5 21 4.6V11c0 5.6-3.9 9.9-9 11.5C6.9 20.9 3 16.6 3 11V4.6z"/></svg>';
+
+// 4) Anlar · tam ekran fotoğraf, alt kısımda küçük harf büyük başlık, iki sütunlu künye
+function moments() {
+  const INK = '#0d0f10';
+  return { id: 'hazir-story-haber-anlar', name: 'Story · Anlar (tam fotoğraf, küçük harf başlık)', kind: 'story', data: { format: '9:16', slides: [
+    { bg: INK, bgRole: 'dark', layers: [
+      PH(0, 0, W, H),
+      fade(820, 1100, INK, [[0, 0], [35, 70], [100, 96]]),
+      T('title', 'bizden bahsettiler.', M, 1060, 640, 104, '#ffffff', GROT, { id: 'hs-title', weight: 500, lineHeight: 0.98, letterSpacing: -2, fontRole: 'heading', maxH: 310 }),
+      T('text', 'BASINDA BİZ', 760, 1080, 230, 22, '#ffffff', SANS, { id: 'hs-kicker', weight: 600, letterSpacing: 2, upper: true, lineHeight: 1.15, maxH: 60 }),
+      T('text', '/ Üniversite Adı /', M, 1395, 640, 26, '#d4d6d8', SANS, { id: 'hs-org', weight: 400, letterSpacing: 1, fontRole: 'body', maxH: 70 }),
+      T('body', 'Kısa haber özeti burada yer alır; bir iki cümleyle ne olduğunu anlat.', M, 1480, 400, 25, '#e7e8e9', SANS, { id: 'hs-desc', weight: 400, lineHeight: 1.45, fontRole: 'body', maxH: 220 }),
+      T('num', '20 Kasım 2026', 560, 1480, 430, 50, '#ffffff', GROT, { id: 'hs-date', weight: 400, align: 'right', maxH: 120, lineHeight: 1.05 }),
+      T('cta', 'haberin tamamı bağlantıda', 560, 1610, 430, 24, '#d4d6d8', SANS, { id: 'hs-cta', weight: 500, align: 'right', maxH: 34 }),
+      T('text', 'arşiv · {{BRAND}}', 560, 1690, 430, 20, '#9da2a6', SANS, { weight: 500, align: 'right', fixed: true, maxH: 30 })
+    ] }
+  ] } };
+}
+
+// 5) Kalkan rozet · fotoğrafın üstünde yarı saydam büyük rozet, kalın sıkışık büyük harfler, beyaz etiket şerit
+function shieldBadge() {
+  return { id: 'hazir-story-haber-rozet', name: 'Story · Kalkan rozet (kampanya)', kind: 'story', data: { format: '9:16', slides: [
+    { bg: NAVY, bgRole: 'dark', layers: [
+      PH(0, 0, W, H),
+      R(0, 0, W, H, NAVY, { opacity: 22, fixed: true, colorRole: 'dark' }),
+      V(SHIELD, 0, 290, W, 1360, NAVY, { colorRole: 'primary', opacity: 82, fit: 'stretch' }),
+      T('topic', 'BİZDEN BAHSETTİLER', 160, 470, 760, 30, '#ffffff', SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 6, align: 'center', upper: true, maxH: 40 }),
+      R(300, 530, 480, 3, '#ffffff', { opacity: 55, fixed: true }),
+      T('title', 'Haberin başlığı burada', 150, 570, 780, 116, '#ffffff', ANTON, { id: 'hs-title', weight: 400, align: 'center', upper: true, lineHeight: 1.02, maxH: 500 }),
+      R(300, 1105, 480, 3, '#ffffff', { opacity: 55, fixed: true }),
+      T('text', 'ÜNİVERSİTE ADI', 160, 1135, 760, 54, '#ffffff', ANTON, { id: 'hs-org', weight: 400, align: 'center', upper: true, lineHeight: 1.08, maxH: 125 }),
+      R(220, 1290, 640, 104, '#ffffff', { radius: 10 }),
+      T('cta', 'Haberin tamamı bağlantıda', 240, 1322, 600, 36, NAVY, SANS, { id: 'hs-cta', weight: 800, align: 'center', upper: true, colorRole: 'primary', maxH: 46 }),
+      T('text', '20 Kasım 2026', 160, 1430, 760, 26, '#ffffff', SANS, { id: 'hs-date', weight: 600, letterSpacing: 3, align: 'center', upper: true, maxH: 36 }),
+      LOGO(440, 1660, 200, 76, { align: 'center' })
+    ] }
+  ] } };
+}
+
+// 6) Düşünce · koyu yeşil tonlu tam fotoğraf, ince büyük başlık üstte, daktilo havasında alt yazılar
+function thoughts() {
+  const G = '#10231b';
+  return { id: 'hazir-story-haber-dusunce', name: 'Story · Düşünce (ince başlık, koyu ton)', kind: 'story', data: { format: '9:16', slides: [
+    { bg: G, bgRole: 'dark', layers: [
+      PH(0, 0, W, H),
+      fade(0, H, G, [[0, 88], [38, 35], [70, 30], [100, 90]]),
+      T('text', 'Üniversite Adı', 560, 236, 430, 22, '#cfdccf', GROT, { id: 'hs-org', weight: 400, align: 'right', lineHeight: 1.3, maxH: 60 }),
+      T('title', 'Haberin başlığı burada yer alır', M, 320, 860, 108, '#eef3ec', SANS, { id: 'hs-title', weight: 300, lineHeight: 1.0, letterSpacing: -3, fontRole: 'heading', maxH: 560 }),
+      T('topic', 'Bizden bahsettiler', M, 920, 860, 32, '#dfe8dc', GROT, { id: 'hs-kicker', weight: 400, letterSpacing: 3, maxH: 44 }),
+      LOGO(M, 1530, 190, 70),
+      T('cta', 'Haberin tamamı bağlantıda.', M, 1650, 600, 26, '#e3a64b', GROT, { id: 'hs-cta', weight: 500, letterSpacing: 1, colorRole: 'accent', maxH: 36 }),
+      T('text', '20 Kasım 2026', 690, 1652, 300, 22, '#cfdccf', GROT, { id: 'hs-date', weight: 400, align: 'right', maxH: 32 })
+    ] }
+  ] } };
+}
+
+// 7) Gece sezonu · üstte koyu panel ve sarı dev başlık, sayı künyesi; altta fotoğraf
+function nightSeason() {
+  const D = '#0f1a14'; const Y = '#f2c230';
+  return { id: 'hazir-story-haber-gece', name: 'Story · Manşet (koyu panel, sarı dev başlık)', kind: 'story', data: { format: '9:16', slides: [
+    { bg: D, bgRole: 'dark', layers: [
+      PH(0, 1010, W, 910),
+      fade(1010, 160, D, [[0, 100], [100, 0]]),
+      R(250, 296, 120, 3, Y, { colorRole: 'accent' }),
+      R(710, 296, 120, 3, Y, { colorRole: 'accent' }),
+      T('topic', 'BASINDA', 380, 280, 320, 28, Y, SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 5, align: 'center', upper: true, colorRole: 'accent', maxH: 36 }),
+      T('title', 'Haberin başlığı', 60, 350, 960, 150, Y, ANTON, { id: 'hs-title', weight: 400, align: 'center', upper: true, lineHeight: 0.95, colorRole: 'accent', maxH: 430 }),
+      ...[['KURUM', 'hs-org', 'Üniversite Adı'], ['TARİH', 'hs-date', '20 Kasım 2026'], ['MARKA', '', '{{BRAND}}']].flatMap(([lab, id, val], i) => {
+        const x = M + i * 310;
+        return [T('text', lab, x, 812, 280, 18, '#8fa196', SANS, { weight: 700, letterSpacing: 3, align: 'center', fixed: true, maxH: 26 }),
+          T('text', val, x, 842, 280, 22, '#e9eee9', SANS, Object.assign({ weight: 600, align: 'center', lineHeight: 1.25, maxH: 58 }, id ? { id } : { fixed: true }))];
+      }),
+      T('cta', 'Haberin tamamı bağlantıda', M, 930, CW, 24, '#c9d3cc', SANS, { id: 'hs-cta', weight: 500, align: 'center', maxH: 34 }),
+      LOGO(M, 1650, 200, 76)
+    ] }
+  ] } };
+}
+
+// 8) Ölçek · açık zemin, ortada logo ve iki tonlu başlık, alt yarı tam genişlik fotoğraf
+function scaleVision() {
+  return { id: 'hazir-story-haber-olcek', name: 'Story · Vizyon (açık zemin, alt fotoğraf)', kind: 'story', data: { format: '9:16', slides: [
+    { bg: '#ecebe7', bgRole: 'bg:0', layers: [
+      LOGO(440, 226, 200, 72, { align: 'center' }),
+      T('topic', 'BİZDEN BAHSETTİLER', M, 338, CW, 24, TEAL, SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 6, align: 'center', upper: true, colorRole: 'secondary:0', maxH: 34 }),
+      T('title', 'Haberin *başlığı* burada', M, 392, CW, 96, NAVY, 'Montserrat', { id: 'hs-title', weight: 800, align: 'center', lineHeight: 1.02, letterSpacing: -2, colorRole: 'primary', highlight: '#d9572b', highlightRole: 'accent', fontRole: 'heading', maxH: 300 }),
+      T('text', 'ÜNİVERSİTE ADI', M, 728, CW, 26, INK2, SANS, { id: 'hs-org', weight: 700, letterSpacing: 4, align: 'center', upper: true, maxH: 70 }),
+      T('text', '20 Kasım 2026', M, 812, CW, 22, INK2, SANS, { id: 'hs-date', weight: 500, letterSpacing: 2, align: 'center', maxH: 30 }),
+      PH(0, 900, W, 1020),
+      R(250, 1630, 580, 92, '#ffffff', { radius: 46 }),
+      T('cta', 'Haberin tamamı bağlantıda', 270, 1660, 540, 28, NAVY, SANS, { id: 'hs-cta', weight: 700, align: 'center', colorRole: 'primary', maxH: 36 })
+    ] }
+  ] } };
+}
+
+// 9) Devam · koyu tonlu tam fotoğraf, sol üstte etiket ve kalın başlık, ince çizgi
+function keepGoing() {
+  const D = '#0b0f14';
+  return { id: 'hazir-story-haber-devam', name: 'Story · Odak (koyu ton, sol üst başlık)', kind: 'story', data: { format: '9:16', slides: [
+    { bg: D, bgRole: 'dark', layers: [
+      PH(0, 0, W, H),
+      fade(0, H, D, [[0, 92], [42, 55], [70, 25], [100, 75]]),
+      T('topic', '# BİZDEN BAHSETTİLER', M, 240, CW, 20, '#c7ccd2', SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 6, upper: true, maxH: 30 }),
+      T('title', 'Haberin başlığı burada', M, 290, 800, 112, '#ffffff', SANS, { id: 'hs-title', weight: 700, lineHeight: 1.0, letterSpacing: -2, fontRole: 'heading', maxH: 360 }),
+      T('text', 'Üniversite Adı', M, 680, 800, 34, '#d7dbe0', SANS, { id: 'hs-org', weight: 500, fontRole: 'body', lineHeight: 1.2, maxH: 84 }),
+      T('body', 'Kısa haber özeti burada yer alır.', M, 780, 560, 22, '#a3abb4', SANS, { id: 'hs-desc', weight: 400, lineHeight: 1.45, fontRole: 'body', maxH: 100 }),
+      R(M, 910, 90, 4, '#ffffff', { opacity: 85 }),
+      T('text', '{{BRAND}}', M, 1606, 500, 24, '#ffffff', SANS, { weight: 800, letterSpacing: 5, upper: true, fixed: true, maxH: 34 }),
+      T('text', '20 Kasım 2026', M, 1650, 500, 22, '#c7ccd2', SANS, { id: 'hs-date', weight: 500, maxH: 32 }),
+      T('cta', 'Haberin tamamı bağlantıda ↗', 520, 1650, 470, 22, '#ffffff', SANS, { id: 'hs-cta', weight: 600, align: 'right', maxH: 32 })
+    ] }
+  ] } };
+}
+
+// 10) Kolaj · kâğıt zemin, serif dev başlık ve üç dikey fotoğraf şeridi (her şeride ayrı görsel)
+function collage() {
+  return { id: 'hazir-story-haber-kolaj', name: 'Story · Kolaj (serif başlık, üç fotoğraf)', kind: 'story', data: { format: '9:16', slides: [
+    { bg: PAPER, bgRole: 'bg:0', layers: [
+      T('topic', 'BİZDEN BAHSETTİLER', M, 232, 600, 22, TEAL, SANS, { id: 'hs-kicker', weight: 700, letterSpacing: 5, upper: true, colorRole: 'secondary:0', maxH: 32 }),
+      LOGO(W - M - 180, 220, 180, 60, { align: 'right' }),
+      T('title', 'Haberin başlığı burada yer alır', M, 290, CW, 94, '#111111', PLAY, { id: 'hs-title', weight: 700, lineHeight: 1.0, letterSpacing: -1, colorRole: 'primary', fontRole: 'heading', maxH: 400 }),
+      T('text', 'Üniversite Adı', M, 712, CW, 30, INK2, SANS, { id: 'hs-org', weight: 600, fontRole: 'body', maxH: 76 }),
+      PH(M, 820, 290, 740),
+      PH(M + 305, 820, 290, 740, { id: 'hs-photo2' }),
+      PH(M + 610, 820, 290, 740, { id: 'hs-photo3' }),
+      T('text', '20 Kasım 2026', M, 1600, 420, 24, '#111111', SANS, { id: 'hs-date', weight: 600, letterSpacing: 2, upper: true, maxH: 34 }),
+      T('cta', 'Haberin tamamı bağlantıda', 470, 1600, 470, 24, '#111111', SANS, { id: 'hs-cta', weight: 600, align: 'right', maxH: 34 }),
+      V(LINK, W - M - 34, 1598, 34, 34, '#111111')
+    ] }
+  ] } };
+}
+
+// 11) Ekip masası · ortada dikey yazılı masa, iki yanda yuvarlak ekip fotoğrafları ve el yazısı isimler (her kişiye ayrı görsel)
+function teamTable() {
+  const BG = '#2f7c86';
+  const seat = (x, y, i) => [
+    PH(x, y, 210, 210, { id: `ek-p${i}`, circle: true }),
+    T('text', 'Ad Soyad', x - 20, y + 220, 250, 44, '#ffffff', HAND, { id: `ek-n${i}`, weight: 700, align: 'center', maxH: 52 }),
+    T('text', 'Görevi', x - 20, y + 268, 250, 28, '#d9eef0', HAND, { id: `ek-r${i}`, weight: 600, align: 'center', maxH: 36 })
+  ];
+  return { id: 'hazir-story-duyuru-ekip', name: 'Story · Ekip masası (yuvarlak fotoğraflar)', kind: 'story', data: { format: '9:16', slides: [
+    { bg: BG, bgRole: 'secondary:0', layers: [
+      T('topic', '{{BRAND}} · EKİBİMİZ', M, 236, CW, 24, '#ffffff', SANS, { weight: 700, letterSpacing: 6, align: 'center', upper: true, maxH: 34 }),
+      R(345, 330, 390, 1250, '#eeeeec', { radius: 18, shadow: 40, shadowColor: '#00000040' }),
+      T('title', 'EKİP', -85, 860, 1250, 230, BG, ANTON, { weight: 400, align: 'center', upper: true, rot: 90, colorRole: 'secondary:0', maxH: 250 }),
+      ...seat(80, 360, 1), ...seat(80, 780, 2), ...seat(80, 1200, 3),
+      ...seat(790, 360, 4), ...seat(790, 780, 5), ...seat(790, 1200, 6),
+      T('text', 'Yeni dönemde bu ekiple sahadayız', M, 1630, CW, 48, '#ffffff', HAND, { weight: 700, align: 'center', maxH: 60 }),
+      LOGO(440, 1700, 200, 60, { align: 'center' })
+    ] }
+  ] } };
+}
+
+export const STORY_TEMPLATES = [pressDark(), campusCard(), quoteFull(), moments(), shieldBadge(), thoughts(), nightSeason(), scaleVision(), keepGoing(), collage(), teamTable()];
+// "Haberden story" akışının doldurabildiği şablonlar (haber başlığı ve fotoğraf yeri olanlar)
+export const NEWS_STORY_TEMPLATES = STORY_TEMPLATES.filter(t => t.data.slides[0].layers.some(l => l.id === 'hs-title') && t.data.slides[0].layers.some(l => l.id === 'hs-photo'));
+
+export const STORY_TEMPLATE_IDS = NEWS_STORY_TEMPLATES.map(t => t.id);

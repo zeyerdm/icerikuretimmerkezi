@@ -137,7 +137,7 @@ test('iş listeleri API: oluştur + toplu madde, durum, doğrulama, markalar kar
     // Haftalık kılavuz maddesi kaynağını ("ref") korur
     const guide = (await s.request('POST', `${base}/guides`, { title: '1. Hafta', agenda: [{ text: 'Botlar', ref: list.items[1].id, note: 'n' }] })).data.guide;
     assert.equal(guide.agenda[0].ref, list.items[1].id);
-    assert.equal(guide.sections.worklists, true);
+    assert.equal(guide.sections.worklists, false); // Yapılacaklar tek bölümde toplandı; iş listesi bölümü varsayılan kapalı
 
     // Marka silinince listeler ve maddeler de gider
     await s.request('DELETE', `/api/brands/${a.id}`);
@@ -214,10 +214,9 @@ test('arayüz: liste yapıştırılarak oluşturulur, filtrelenir, durum değiş
     assert.match(g.agenda[1].note, /^Sorun: Sayfalarda eski bilgi var\./);
     assert.equal(g.agenda[0].done, true, 'tamamlanmış madde tikli gelir');
 
-    // Haftalık kılavuzda: iş listesi durumu bölümü + gündemde tik listedeki maddeyi tamamlar
+    // Haftalık kılavuzda gündemdeki tik listedeki maddeyi tamamlar (iş listesi durumu bölümü kılavuzdan kaldırıldı)
     await page.goto(`${s.base}/#/m/${a.id}/haftalik`);
-    await page.locator('.bb-sec h2', { hasText: 'İş listeleri durumu' }).waitFor();
-    await page.locator('.bb-wl-item', { hasText: '1 / 5 tamamlandı' }).waitFor();
+    await page.locator('.bb-checklist li', { hasText: '"30 gün ücretsiz"' }).waitFor();
     await page.locator('.bb-checklist li', { hasText: '"30 gün ücretsiz"' }).locator('input').check();
     await page.waitForFunction(async ([bid, gid]) => {
       const r = await fetch(`/api/brands/${bid}/work-lists/${gid}`).then(x => x.json());
