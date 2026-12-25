@@ -246,7 +246,7 @@ function miniCalendar(el, contents) {
     const today = new Date();
     const days = Array.from({ length: 42 }, (_, i) => addDays(from, i));
     const monthName = fmtDate(cursor, { month: 'long', year: 'numeric' });
-    el.innerHTML = `<div class="card-head"><h3>Takvim</h3><a class="small link" href="#/masa">Çalışma masası ›</a></div>
+    el.innerHTML = `<div class="card-head"><h3>Takvim</h3><a class="small link" href="#/masa">Ajanda ›</a></div>
       <div class="mc-bar"><button class="btn btn-sm btn-ghost icon-btn" data-mc="-1" aria-label="Önceki ay">${icon('chevronLeft')}</button><b>${esc(monthName)}</b><button class="btn btn-sm btn-ghost icon-btn" data-mc="1" aria-label="Sonraki ay">${icon('chevronRight')}</button></div>
       <div class="mc-grid">${['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'].map(x => `<span class="mc-dow">${x}</span>`).join('')}
         ${days.map(day => {

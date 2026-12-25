@@ -4,7 +4,7 @@ import { esc, icon, toast, fmtDate, dateKey, addDays, startOfWeek, pageHead, emp
 import { state } from '../app.js';
 import { taskModal } from './forms.js';
 
-// Çalışma masasında sayfa başlığı yerine bölüm başlığı (sayfada tek başlık kuralı)
+// Ajanda gibi başka bir sayfanın içinde sayfa başlığı yerine bölüm başlığı (sayfada tek başlık kuralı)
 export function panelHead({ title, desc = '', actions = '' }) {
   return `<div class="panel-head"><div><h2>${esc(title)}</h2>${desc ? `<p class="small muted">${desc}</p>` : ''}</div>${actions ? `<div class="row">${actions}</div>` : ''}</div>`;
 }

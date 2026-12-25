@@ -114,7 +114,7 @@ test('T.24 kalan: Ayarlar sekmeleri; kısa ekranda yalnız menü kayar; 1920×10
     assert.equal(await page.locator('.sidebar').evaluate(n => n.getBoundingClientRect().top), top1, 'sayfa kayınca menü yerinde');
     for (const [w, h] of [[1920, 1080], [390, 844]]) {
       await page.setViewportSize({ width: w, height: h });
-      for (const hash of ['#/', '#/masa', `#/m/${b.id}`, `#/m/${b.id}/fikirler`, '#/ayarlar']) {
+      for (const hash of ['#/', '#/ajanda', `#/m/${b.id}`, `#/m/${b.id}/fikirler`, '#/ayarlar']) {
         await page.goto(`${srv.base}/${hash}`);
         await page.waitForLoadState('networkidle');
         assert.ok(await noHScroll(page), `${w}×${h} ${hash} yatay taşma`);
@@ -124,20 +124,20 @@ test('T.24 kalan: Ayarlar sekmeleri; kısa ekranda yalnız menü kayar; 1920×10
   } finally { await browser.close(); await srv.stop(); }
 });
 
-test('T.28 kalan: menüden Çalışma masası haftalık açılır; telefonda kartlar alt alta ve taşma yok', { skip }, async () => {
+test('T.28 kalan: menüden Ajanda haftalık açılır; telefonda kartlar alt alta ve taşma yok', { skip }, async () => {
   const srv = await startServer();
   await srv.request('POST', '/api/brands/demo');
   const { browser, page, problems } = await open(srv);
   try {
     await page.goto(`${srv.base}/#/`);
-    await page.locator('.sidebar a[href="#/masa"]').click();
-    await page.locator('#desk-cal .cal-week').waitFor();
+    await page.locator('.sidebar a[href="#/ajanda"]').click();
+    await page.locator('#desk-cal .aj-week').waitFor();
     assert.equal(await page.locator('#desk-cal [data-mode="hafta"]').getAttribute('aria-selected'), 'true');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await page.locator('#desk-tasks').waitFor();
-    const boxes = await Promise.all(['#desk-tasks', '#desk-cal', '#desk-notes'].map(s => page.locator(s).boundingBox()));
-    // Telefonda takvim üstte, görevler ve notlar altında; hepsi tam genişlik ve üst üste binmeden
+    await page.locator('.aj-panel').waitFor();
+    const boxes = await Promise.all(['#desk-cal', '.aj-panel'].map(s => page.locator(s).boundingBox()));
+    // Telefonda takvim üstte, çalışma alanı altında; hepsi tam genişlik ve üst üste binmeden
     const sorted = boxes.slice().sort((a, z) => a.y - z.y);
     assert.ok(sorted.every((x, i) => i === 0 || x.y >= sorted[i - 1].y + sorted[i - 1].height - 1), 'alt alta');
     assert.ok(boxes.every(x => x.width >= 340), 'tam genişlik');

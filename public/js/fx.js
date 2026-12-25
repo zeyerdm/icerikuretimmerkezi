@@ -48,7 +48,7 @@ export function notify(title, body = '', tag) {
   try { if (typeof Notification !== 'undefined' && Notification.permission === 'granted') new Notification(title, { body, tag, icon: '/img/logo.svg' }); } catch { /* yok */ }
 }
 
-// Görev tamamlama düğmelerine (Yönetim Merkezi, Çalışma masası, Görevler) konfeti + ses
+// Görev tamamlama düğmelerine (Yönetim Merkezi, Ajanda, Görevler) konfeti + ses
 export function initFx() {
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-task-done], [data-done], [data-toggle]');
