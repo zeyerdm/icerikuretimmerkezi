@@ -105,6 +105,7 @@ test('8.14 arayüz: anahtar yokken panel yok; varken sahne videosu başlatılır
     await page.goto(`${s.base}/#/m/${b.id}/reels/${r.id}`);
     await page.locator('.ed-rail [data-rail="video"]').click();
     await page.locator('[data-vg-scene="0"]').click();
+    await page.locator('dialog.ai-permit [value=izin]').click();
     await page.locator('#vg-jobs .vg-job', { hasText: 'Üretiliyor' }).waitFor();
     for (let i = 0; i < 2; i++) { await page.reload(); await page.locator('.ed-rail [data-rail="video"]').waitFor(); }
     await page.locator('.ed-rail [data-rail="video"]').click();

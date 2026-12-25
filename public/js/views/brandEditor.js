@@ -264,7 +264,7 @@ export async function renderBrandEditor(view, brandId, initialTab) {
     const b0 = btn || view.querySelector('[data-action="site-read"]');
     try {
       const r = await busyTimer(b0, () => api.onboardSite(brand.id, { url: brand.website }), 'Siteyi okuyor');
-      toast(`${r.found.join(' · ')}${r.aiStarted ? ' · Yapay zekâ arka planda bilgi kartları, boş alanlar ve içerik fikirleri çıkarıyor (Marka dosyasında görünür).' : ' · Yapay zekâ bağlı olmadığı için yalnız iletişim bilgileri alındı.'}`, 'success', 9000);
+      toast(`${r.found.join(' · ')}${r.aiStarted ? ' · Yapay zekâ arka planda bilgi kartları, boş alanlar ve içerik fikirleri çıkarıyor (Marka dosyasında görünür).' : ' · Yapay zekâ kullanılmadı, yalnız iletişim bilgileri alındı.'}`, 'success', 9000);
     } catch (err) { toast(`Web sitesi okunamadı: ${err.message}`, 'error', 8000); }
   }
 

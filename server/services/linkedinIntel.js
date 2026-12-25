@@ -1,4 +1,5 @@
 // LinkedIn İçerik İstihbaratı Servisi (Faz 1: Kaynak yönetimi, güvenli tarama, makale keşfi ve tekrar kontrolü)
+import { needsAnswer } from './ai/policy.js';
 import { createHash } from 'node:crypto';
 import { newId, now, text, badRequest, notFound, oneOf, parseJson } from '../lib/http.js';
 import { parseFeed, extractArticlesFromHtml } from './sources.js';
@@ -864,12 +865,12 @@ export function createLinkedinIntelService({ db, brands, siteReader, ai = null }
             '',
             'JSON döndür: { "items": [{ "order": 1, "title": "...", "summary": "...", "rationale": "..." }] }'
           ].join('\n');
-          const res = await ai.run({ task: 'kesif_analiz', brandId: b.id, prompt, json: true, modelRef, temperature: 0.5 });
+          const res = await ai.run({ task: 'kesif_analiz', brandId: b.id, prompt, json: true, modelRef, temperature: 0.5, what: 'İlk 9 paylaşım planını markaya uyarlama', optional: true });
           const parsed = typeof res.output === 'object' && res.output ? res.output : parseJson(res.output, {});
           if (Array.isArray(parsed && parsed.items)) {
             aiTitles = new Map(parsed.items.map(x => [Number(x.order), x]));
           }
-        } catch { /* AI yoksa veya kota doluysa şablon adımlarıyla devam et */ }
+        } catch (err) { if (needsAnswer(err)) throw err; /* AI yoksa veya kota doluysa şablon adımlarıyla devam et */ }
       }
 
       const t = now();

@@ -15,10 +15,17 @@ export async function aiModels() {
   if (ov.providers.some(p => p.id === 'openrouter' && p.configured) && !orModels) {
     try { orModels = (await api.aiModels('openrouter')).models; } catch { orModels = []; }
   }
+  // Tokensız kullanımda üretim ekranları yapay zekâ düğmelerini göstermez
+  if (isOff(ov)) ov.providers = ov.providers.map(p => Object.assign({}, p, { configured: false }));
+  if (isOff(ov)) ov.tasks = ov.tasks.map(t => Object.assign({}, t, { primary: null }));
   cache = { ov, openrouter: orModels || [] };
   cacheAt = Date.now();
   return cache;
 }
+const isOff = ov => Boolean(ov.policy && ov.policy.mode === 'kapali');
+export const aiOffText = ov => (isOff(ov) ? 'Yapay zekâ kapalı (tamamen tokensız).' : 'AI bağlı değil.');
+// Sayfa açılınca kendiliğinden başlayan yapay zekâ işleri yalnız limitli kullanımda ve arka plan izniyle çalışır
+export const aiMayAutoRun = ov => Boolean(ov.policy && ov.policy.mode === 'limitli' && ov.policy.background);
 export const resetAiModels = () => { cache = null; orModels = null; };
 
 // <select> HTML'i: ilk seçenek "İşe atanan: X" (değeri boş → sunucu işin modelini kullanır)

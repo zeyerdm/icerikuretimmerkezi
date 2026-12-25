@@ -4,7 +4,7 @@
 // Aynı fikir bekleyen, işlenen ya da tamamlanmış bir işte varsa yeniden kuyruğa alınmaz (çift üretim engeli).
 import { newId, now, badRequest, notFound, parseJson, text } from '../lib/http.js';
 import { markIdeaUsed } from './ideas.js';
-import { usageCtx } from '../lib/usageCtx.js';
+import { usageCtx, costCtx } from '../lib/usageCtx.js';
 
 export const JOB_STATUS = { bekliyor: 'Bekliyor', isleniyor: 'İşleniyor', tamamlandi: 'Tamamlandı', hata: 'Hata oluştu', yeniden: 'Yeniden denenecek', durduruldu: 'Durduruldu' };
 const MAX_BATCH = 50;
@@ -15,7 +15,7 @@ const typeOf = t => (t === 'reels' ? 'reels' : 'post');
 // Kontrollü paralellik: aynı anda en çok `concurrency` iş (varsayılan 2). Ücretsiz kotalı sağlayıcıda dakikalık sınıra
 // çarpmamak için düşük tutulur; her iş kendi içinde yine sırayla ilerler.
 export const QUEUE_CONCURRENCY = 2;
-export function createGenQueue({ db, brands, posts, ideas, getPrompts = () => null, autostart = true, concurrency = QUEUE_CONCURRENCY }) {
+export function createGenQueue({ db, ai, brands, posts, ideas, getPrompts = () => null, autostart = true, concurrency = QUEUE_CONCURRENCY }) {
   // Sunucu yeniden başlarsa yarıda kalan işler kuyruğa döner
   db.prepare("UPDATE gen_jobs SET status = 'bekliyor', updated_at = ? WHERE status = 'isleniyor'").run(now());
   let active = 0;
@@ -31,6 +31,19 @@ export function createGenQueue({ db, brands, posts, ideas, getPrompts = () => nu
       status: r.status, statusLabel: JOB_STATUS[r.status] || r.status, error: r.error, postId: r.post_id, postTitle: post ? post.title : '', attempts: r.attempts, createdAt: r.created_at, updatedAt: r.updated_at };
   };
 
+  // Kuyruktaki işin izni kuyruğa alınırken verildi; isteğin kendi bağlamı işe taşınmaz
+  const permitted = (scope, fn) => costCtx.run({ confirmed: true }, () => usageCtx.run(scope, fn));
+  const callsOf = o => (o.type === 'reels' ? 2 : 1);
+  // Durdurulan işler devam ederken izni olmayanlar için bir kez sorulur
+  function permitJobs(rows) {
+    if (ai.isOff()) ai.guardBatch(1);
+    const open = rows.map(r => ({ id: r.id, o: parseJson(r.options, {}) || {} })).filter(x => x.o.izin !== true);
+    if (!open.length) return;
+    ai.guardBatch(open.reduce((n, x) => n + callsOf(x.o), 0), open[0].o.modelRef || null);
+    const up = db.prepare('UPDATE gen_jobs SET options = ? WHERE id = ?');
+    open.forEach(x => up.run(JSON.stringify(Object.assign(x.o, { izin: true })), x.id));
+  }
+
   // İşçi: sıradaki işi alır (seçme ve "işleniyor" yapma arasında bekleme yok; aynı iş iki işçiye düşmez)
   async function worker() {
     try {
@@ -38,6 +51,10 @@ export function createGenQueue({ db, brands, posts, ideas, getPrompts = () => nu
         if (stopped) break;
         const r = db.prepare("SELECT * FROM gen_jobs WHERE status IN ('bekliyor', 'yeniden') ORDER BY status = 'yeniden', created_at, rowid LIMIT 1").get();
         if (!r) break;
+        // Politika: yapay zekâ kapandıysa ya da iş izinsizse (eski kayıt) çağrı yapılmaz, iş kaybolmadan durdurulur
+        const permit = (parseJson(r.options, {}) || {}).izin === true;
+        const hold = ai.isOff() ? 'Yapay zekâ kapalı (Tamamen tokensız).' : !permit ? 'Yapay zekâ izni bekliyor; devam ettirince sorulur.' : '';
+        if (hold) { db.prepare("UPDATE gen_jobs SET status = 'durduruldu', error = ?, updated_at = ? WHERE id = ?").run(hold, now(), r.id); continue; }
         const claim = db.prepare("UPDATE gen_jobs SET status = 'isleniyor', attempts = attempts + 1, updated_at = ? WHERE id = ? AND status IN ('bekliyor', 'yeniden')").run(now(), r.id);
         if (!claim.changes) continue;
         const o = parseJson(r.options, {});
@@ -56,7 +73,7 @@ export function createGenQueue({ db, brands, posts, ideas, getPrompts = () => nu
             const idea = db.prepare('SELECT title, description FROM ideas WHERE id = ?').get(r.idea_id);
             if (!idea) throw new Error('Fikir bulunamadı.');
             const brief = idea.title + (idea.description ? `\n${idea.description}` : '');
-            const p = await usageCtx.run(scope, async () => {
+            const p = await permitted(scope, async () => {
               const pl = await prompts.plan(r.brand_id, { brief, scenes: o.scenes || 4, modelRef: o.modelRef || null });
               return prompts.create(r.brand_id, { kind: 'reels', brief, plan: pl.plan, modelRef: o.modelRef || null });
             });
@@ -65,7 +82,7 @@ export function createGenQueue({ db, brands, posts, ideas, getPrompts = () => nu
             try { markIdeaUsed(db, r.brand_id, r.idea_id, 'reels'); } catch { /* fikir silinmiş olabilir */ }
             continue;
           }
-          const res = await usageCtx.run(scope, () => posts.fromIdea(r.brand_id, { ideaId: r.idea_id, templateId: r.template_id || null, templateVersion: r.template_version || null, slides: o.slides || null, mascot: o.mascot || 'auto', modelRef: o.modelRef || null }));
+          const res = await permitted(scope, () => posts.fromIdea(r.brand_id, { ideaId: r.idea_id, templateId: r.template_id || null, templateVersion: r.template_version || null, slides: o.slides || null, mascot: o.mascot || 'auto', modelRef: o.modelRef || null }));
           tag(`post:${res.post.id}`);
           // İş bu sırada durdurulduysa sonuç yine kaydedilir (üretim tamamlandı)
           db.prepare("UPDATE gen_jobs SET status = 'tamamlandi', error = '', post_id = ?, updated_at = ? WHERE id = ?").run(res.post.id, now(), r.id);
@@ -99,9 +116,10 @@ export function createGenQueue({ db, brands, posts, ideas, getPrompts = () => nu
       list = [...new Set(list)].slice(0, MAX_BATCH);
       if (!list.length) throw badRequest('Kuyruğa alınacak fikir yok. Fikir seç ya da süzgeci değiştir.');
       if (templateId && !db.prepare('SELECT 1 FROM post_templates WHERE id = ? AND brand_id = ?').get(String(templateId), b.id)) throw notFound('Şablon bulunamadı.');
+      ai.guardBatch(list.length * (reels ? 2 : 1), modelRef);
       const batchId = newId();
       const added = []; const skipped = [];
-      const opts = JSON.stringify({ type: reels ? 'reels' : 'post', scenes: reels ? Math.max(1, Math.min(6, Number(scenes) || 4)) : null, slides: Number(slides) || null, mascot: ['auto', 'manual', 'none'].includes(mascot) ? mascot : 'auto', modelRef: text(modelRef, { field: 'Model', max: 200 }) || null });
+      const opts = JSON.stringify({ izin: true, type: reels ? 'reels' : 'post', scenes: reels ? Math.max(1, Math.min(6, Number(scenes) || 4)) : null, slides: Number(slides) || null, mascot: ['auto', 'manual', 'none'].includes(mascot) ? mascot : 'auto', modelRef: text(modelRef, { field: 'Model', max: 200 }) || null });
       for (const id of list) {
         const idea = db.prepare('SELECT id, title FROM ideas WHERE id = ? AND brand_id = ?').get(id, b.id);
         if (!idea) { skipped.push({ ideaId: id, reason: 'Fikir bulunamadı' }); continue; }
@@ -130,7 +148,7 @@ export function createGenQueue({ db, brands, posts, ideas, getPrompts = () => nu
         .map(r => ({ batchId: r.batch_id, createdAt: r.created_at, total: r.total, done: r.done || 0, failed: r.failed || 0, waiting: r.waiting || 0, working: r.working || 0, paused: r.paused || 0 }));
     },
     pause(brandId, batchId) { const b = brands.get(brandId); const r = db.prepare("UPDATE gen_jobs SET status = 'durduruldu', updated_at = ? WHERE brand_id = ? AND batch_id = ? AND status IN ('bekliyor', 'yeniden')").run(now(), b.id, String(batchId)); return { changed: r.changes }; },
-    resume(brandId, batchId) { const b = brands.get(brandId); const r = db.prepare("UPDATE gen_jobs SET status = 'bekliyor', updated_at = ? WHERE brand_id = ? AND batch_id = ? AND status = 'durduruldu'").run(now(), b.id, String(batchId)); kick(); return { changed: r.changes }; },
+    resume(brandId, batchId) { const b = brands.get(brandId); permitJobs(db.prepare("SELECT id, options FROM gen_jobs WHERE brand_id = ? AND batch_id = ? AND status = 'durduruldu'").all(b.id, String(batchId))); const r = db.prepare("UPDATE gen_jobs SET status = 'bekliyor', error = '', updated_at = ? WHERE brand_id = ? AND batch_id = ? AND status = 'durduruldu'").run(now(), b.id, String(batchId)); kick(); return { changed: r.changes }; },
     cancel(brandId, batchId) { const b = brands.get(brandId); const r = db.prepare("DELETE FROM gen_jobs WHERE brand_id = ? AND batch_id = ? AND status IN ('bekliyor', 'yeniden', 'durduruldu')").run(b.id, String(batchId)); return { removed: r.changes }; },
     retry(brandId, jobId) {
       const b = brands.get(brandId);
@@ -138,6 +156,7 @@ export function createGenQueue({ db, brands, posts, ideas, getPrompts = () => nu
       if (!r) throw notFound('İş bulunamadı.');
       if (r.status === 'isleniyor') throw badRequest('Bu iş şu an işleniyor.');
       if (r.status === 'tamamlandi') throw badRequest('Bu iş tamamlandı; yeniden üretmek için fikri yeniden kuyruğa al.');
+      permitJobs([r]);
       db.prepare("UPDATE gen_jobs SET status = 'bekliyor', attempts = 0, error = '', updated_at = ? WHERE id = ?").run(now(), r.id);
       kick();
       return toJob(db.prepare('SELECT * FROM gen_jobs WHERE id = ?').get(r.id));

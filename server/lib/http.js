@@ -31,7 +31,7 @@ export const route = fn => (req, res, next) => {
 };
 
 function errorBody(err) {
-  if (err instanceof HttpError) return { status: err.status, error: { code: err.code, message: err.message } };
+  if (err instanceof HttpError) return { status: err.status, error: { code: err.code, message: err.message, details: err.details } };
   console.error(err);
   reportError(err, 'akışlı istek');
   return { status: 500, error: { code: 'INTERNAL', message: 'Beklenmeyen bir sunucu hatası oluştu.' } };

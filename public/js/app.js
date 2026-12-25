@@ -77,7 +77,7 @@ export async function showVersion() {
 function renderByok() {
   const slot = document.getElementById('byok-slot');
   if (!slot) return;
-  const need = state.hosted && !(state.settings && state.settings.ai && state.settings.ai.configured);
+  const need = state.hosted && !(state.settings && state.settings.ai && (state.settings.ai.connected || state.settings.ai.policy.mode === 'kapali'));
   slot.innerHTML = need ? `<div class="byok-banner" role="note">
       <div><strong>Önce kendi AI anahtarını bağla.</strong> Zanvas'ta ortak bir anahtar yok; metin, görsel ve video üretimi senin bağladığın anahtarla, senin hesabından ücretlendirilerek çalışır. Anahtarın yalnız senin hesabında saklanır, başka kimse kullanamaz.</div>
       <a class="btn btn-primary btn-sm" href="#/ai/modeller">Anahtarımı bağla</a>
@@ -215,7 +215,7 @@ export function parseRoute(hash = location.hash || '#/') {
   if (hash === '#/ayarlar/hatalar') return { layer: 'center', page: 'errors' };
   if (hash === '#/ayarlar/ogeler') return { layer: 'center', page: 'elementsAdmin' };
   if (hash === '#/ayarlar/lisanslar' || hash === '#/lisanslar') return { layer: 'center', page: 'licenses' };
-  if ((m = hash.match(/^#\/ai(?:\/(modeller|harcama))?$/))) return { layer: 'center', page: 'ai', tab: m[1] || 'karsilastir' };
+  if ((m = hash.match(/^#\/ai(?:\/(modeller|harcama|izin))?$/))) return { layer: 'center', page: 'ai', tab: m[1] || 'karsilastir' };
   // Görevler ve Notlar tam sayfa olarak da açılır (eski bağlantılar); menüde Ajanda altında
   if (hash === '#/takvim' || hash === '#/masa') return { layer: 'center', page: 'desk' }; // eski takvim ve Çalışma masası adresleri
   if (hash === '#/gorevler') return { layer: 'center', page: 'tasks' };
@@ -287,7 +287,9 @@ export function renderChrome() {
     ? (b && b.warning
       ? `<a class="pill pill-warn" href="#/ai/harcama" title="Bu ay ${b.spent.toFixed(2)} $ / ${b.monthlyUsd} $"><span class="dot"></span>${b.blocked ? 'AI sınırı doldu' : 'AI harcaması %' + b.percent}</a>`
       : `<a class="pill pill-ok" href="#/ai/modeller" title="${esc(ai.providerLabel)} · ${esc(ai.model)}"><span class="dot"></span>AI bağlı</a>`)
-    : `<a class="pill pill-warn" href="#/ai/modeller"><span class="dot"></span>AI bağlı değil</a>`;
+    : ai && ai.policy && ai.policy.mode === 'kapali'
+      ? '<a class="pill" href="#/ai/izin" title="Tamamen tokensız kullanım seçili"><span class="dot"></span>AI kapalı</a>'
+      : `<a class="pill pill-warn" href="#/ai/modeller"><span class="dot"></span>AI bağlı değil</a>`;
   const pageLabel = simpleMenu(brand) && r.page === 'post' ? (r.sub === 'yeni' ? 'Tasarla' : 'Tasarımlarım') : r.page === 'kur' ? 'Kurulum' : brand ? ((BRAND_NAV.find(n => n.page === r.page) || {}).label || '') : (CENTER_TITLES[r.page] || '');
   const crumbs = brand
     ? `<a href="#/">Yönetim Merkezi</a><span>›</span><a href="#/m/${esc(brand.id)}">${esc(brand.name)}</a>${r.page !== 'home' ? `<span>›</span><b>${esc(pageLabel)}</b>` : ''}`

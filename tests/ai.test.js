@@ -149,21 +149,21 @@ test('işe göre model ataması ve yedek modele geçiş', async () => {
 
 test('aylık harcama sınırı: yaklaşınca uyarı, aşılınca çağrı yapılmaz; fiyat elle düzeltilebilir', async () => {
   const api = fakeApis();
-  const s = await startServer({ fetchImpl: api.impl });
+  const s = await startServer({ fetchImpl: api.impl, aiPolicy: null });
   try {
     await connect(s, 'anthropic');
     assert.equal((await s.request('PUT', '/api/ai/budget', { monthlyUsd: -1 })).status, 400);
     await s.request('PUT', '/api/ai/budget', { monthlyUsd: 0.01, warnPercent: 50 });
     const brand = (await s.request('POST', '/api/brands', { name: 'C' })).data.brand;
-    await s.request('POST', `/api/brands/${brand.id}/chat`, { message: 'bir' });
+    await s.request('POST', `/api/brands/${brand.id}/chat`, { message: 'bir', confirmCost: true });
     let b = (await s.request('GET', '/api/settings')).data.ai.budget;
     assert.equal(b.warning, true, 'uyarı yok');
     assert.equal(b.blocked, false);
-    await s.request('POST', `/api/brands/${brand.id}/chat`, { message: 'iki' });
+    await s.request('POST', `/api/brands/${brand.id}/chat`, { message: 'iki', confirmCost: true });
     b = (await s.request('GET', '/api/ai')).data.budget;
     assert.equal(b.blocked, true);
     const before = api.calls.length;
-    const r = await s.request('POST', `/api/brands/${brand.id}/chat`, { message: 'üç' });
+    const r = await s.request('POST', `/api/brands/${brand.id}/chat`, { message: 'üç', confirmCost: true });
     assert.equal(r.status, 402);
     assert.equal(r.data.error.code, 'AI_BUDGET');
     assert.equal(api.calls.length, before, 'sınır aşıldığı halde istek gönderildi');
@@ -174,7 +174,7 @@ test('aylık harcama sınırı: yaklaşınca uyarı, aşılınca çağrı yapıl
     const ov = (await s.request('GET', '/api/ai')).data;
     assert.equal(ov.models.find(m => m.ref === 'anthropic:claude-sonnet-5-5').price.source, 'elle');
     const spentBefore = ov.budget.spent;
-    await s.request('POST', `/api/brands/${brand.id}/chat`, { message: 'dört' });
+    await s.request('POST', `/api/brands/${brand.id}/chat`, { message: 'dört', confirmCost: true });
     assert.equal((await s.request('GET', '/api/ai')).data.budget.spent, spentBefore);
     assert.equal((await s.request('PUT', '/api/ai/prices', { ref: 'x', price: { input: 1, output: 1 } })).status, 400);
   } finally { await s.stop(); }

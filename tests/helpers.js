@@ -21,9 +21,12 @@ export function fakeProvider(responses = []) {
   };
 }
 
+// Testler yapay zekâ ekranlarını izin sormadan dener; gerçek varsayılan (kontrollü) yapay-zeka-politikasi.test.js'te denenir
+export const TEST_POLICY = { mode: 'limitli', background: true };
+
 export async function startServer(options = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ium-test-'));
-  const { app, close } = createApp(Object.assign({ dataDir, aiRetryDelays: [0, 0] }, options)); // testlerde yeniden deneme beklemesiz
+  const { app, close } = createApp(Object.assign({ dataDir, aiRetryDelays: [0, 0], aiPolicy: TEST_POLICY }, options)); // testlerde yeniden deneme beklemesiz
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const base = `http://localhost:${server.address().port}`;
 

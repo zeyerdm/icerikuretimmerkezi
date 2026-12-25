@@ -29,7 +29,15 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
     s.onboard = st;
     db.prepare('UPDATE brands SET setup = ? WHERE id = ?').run(JSON.stringify(s), id);
   };
-  const aiOn = () => { try { return ai.overview().providers.some(p => p.configured); } catch { return false; } };
+  // Arka planda sürecek marka okuması için izin, iş başlamadan istenir. false: yapay zekâsız devam
+  const ENRICH_CALLS = 8;
+  const permitEnrich = modelRef => {
+    try { ai.guardBatch(ENRICH_CALLS, modelRef, 'fikir', { what: `Marka bilgilerini tamamlama (en çok ${ENRICH_CALLS} işlem)`, optional: true }); return true; } catch (err) {
+      if (err.code === 'AI_ATLANDI') return false;
+      throw err;
+    }
+  };
+  const aiOn = () => { try { return !ai.isOff() && ai.overview().providers.some(p => p.configured); } catch { return false; } };
   const mergeIdentity = (id, patch) => identity.set(id, Object.assign({}, identity.get(id), patch));
   const meta = r => (r ? { model: r.servedRef || r.ref || r.model, modelLabel: r.modelLabel || (ai.labelOf ? ai.labelOf(r.servedRef || r.ref) : '') } : null);
 
@@ -386,6 +394,7 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
       const st = readState(b.id);
       st.finished = true;
       const notes = [];
+      if (useAi && aiOn() && !permitEnrich(modelRef)) useAi = false;
       if (useAi && aiOn()) {
         if (!st.ai || st.ai.status !== 'calisiyor') {
           st.ai = { status: 'calisiyor', startedAt: new Date().toISOString(), found: [], notes: [] };
@@ -393,7 +402,7 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
           enrich(b.id, modelRef).catch(() => {});
         }
       } else {
-        if (useAi) notes.push('Yapay zekâ bağlı olmadığı için otomatik doldurma yapılmadı; bağlayınca Marka dosyasından "Yapay zekâ ile tamamla" diyebilirsin.');
+        if (useAi) notes.push(ai.isOff() ? 'Yapay zekâ kapalı olduğu için otomatik doldurma yapılmadı.' : 'Yapay zekâ bağlı olmadığı için otomatik doldurma yapılmadı; bağlayınca Marka dosyasından "Yapay zekâ ile tamamla" diyebilirsin.');
         writeState(b.id, st);
       }
       return Object.assign(service.state(b.id), { done: [], notes, formats: IDEA_FORMATS });
@@ -402,22 +411,24 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
     async fromSite(brandId, { url, modelRef = null } = {}) {
       const b = brands.get(brandId);
       if (!siteReader) throw badRequest('Web sitesi okuma kapalı.');
+      const useAi = aiOn() && permitEnrich(modelRef);
       const r = await service.absorb(b.id, { site: url, modelRef });
       if (r.notes.some(n => /Web sitesi okunamadı/.test(n))) throw badRequest(r.notes.find(n => /Web sitesi okunamadı/.test(n)).replace('Web sitesi okunamadı: ', ''));
       const st = readState(b.id);
-      if (aiOn() && !(st.ai && st.ai.status === 'calisiyor')) {
+      if (useAi && !(st.ai && st.ai.status === 'calisiyor')) {
         st.ai = { status: 'calisiyor', startedAt: new Date().toISOString(), found: [...r.found], notes: [] };
         writeState(b.id, st);
         enrich(b.id, modelRef).catch(() => {});
       }
-      return Object.assign(service.state(b.id), { found: r.found, aiStarted: aiOn() });
+      return Object.assign(service.state(b.id), { found: r.found, aiStarted: useAi });
     },
     // Marka dosyasından sonradan da başlatılabilir
     enrichNow(brandId, { modelRef = null } = {}) {
       const b = brands.get(brandId);
-      if (!aiOn()) throw badRequest('Yapay zekâ bağlı değil.');
+      if (!aiOn()) throw badRequest(ai.isOff() ? 'Yapay zekâ kapalı (Tamamen tokensız).' : 'Yapay zekâ bağlı değil.');
       const st = readState(b.id);
       if (st.ai && st.ai.status === 'calisiyor') return service.state(b.id);
+      if (!permitEnrich(modelRef)) return service.state(b.id);
       st.ai = { status: 'calisiyor', startedAt: new Date().toISOString(), found: [], notes: [] };
       if (!st.pending) st.pending = { text: '', mascot: brands.assetCounts(b.id).mascot > 0 };
       writeState(b.id, st);

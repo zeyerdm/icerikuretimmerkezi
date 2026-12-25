@@ -10,8 +10,9 @@ const feed = titles => `<?xml version="1.0"?><rss version="2.0"><channel><title>
 async function setup(titles, brand = {}) {
   const box = { titles };
   const provider = fakeProvider([]);
+  // Açılıştan 4 sn sonraki otomatik tarama kapalı: yavaş bilgisayarda testin kendi taramasının önüne geçiyordu
   const siteFetch = async u => (String(u).includes('rss') ? new Response(feed(box.titles), { status: 200, headers: { 'content-type': 'application/xml' } }) : new Response('<html><body><p>Yazı</p></body></html>', { status: 200, headers: { 'content-type': 'text/html' } }));
-  const s = await startServer({ aiProvider: provider, siteFetch, siteAllowPrivate: true });
+  const s = await startServer({ aiProvider: provider, siteFetch, siteAllowPrivate: true, queueAutostart: false });
   const b = (await s.request('POST', '/api/brands', { name: 'Kahveci', ...brand })).data.brand;
   const base = `/api/brands/${b.id}`;
   const src = (await s.request('POST', `${base}/sources`, { url: 'https://blog.example/rss.xml', label: 'Blog' })).data.source;

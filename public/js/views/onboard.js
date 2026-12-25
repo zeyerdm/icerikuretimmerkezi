@@ -150,7 +150,7 @@ export async function renderOnboard(view, brand = null) {
         }, files.length ? 'Yüklüyorum' : site ? 'Siteyi okuyorum' : 'Kaydediyorum');
         st = r;
         bot(r.found.length ? `Şunları aldım ve yerlerine koydum:<ul class="ob-list">${r.found.map(x => `<li>✓ ${esc(x)}</li>`).join('')}</ul>${r.notes.length ? `<p class="small muted">${r.notes.map(esc).join('<br>')}</p>` : ''}${r.questions.length ? 'Şimdi yalnız eksik kalanları soracağım.' : ''}` : `Tamam, sorularla devam edelim.${r.notes.length ? `<p class="small muted">${r.notes.map(esc).join('<br>')}</p>` : ''}`);
-        if (text || site || files.some(f => f.kind === 'maskot')) bot(`<span class="small">${r.aiReady ? 'Site metnini, yazdığın metni ve maskot görsellerini yapay zekâya en sonda, arka planda okutacağım; şimdi seni bekletmeyelim.' : 'Yapay zekâ bağlı olmadığı için metni ve maskot görsellerini okuyamıyorum; eksikleri sorularla tamamlayacağız.'}</span>`);
+        if (text || site || files.some(f => f.kind === 'maskot')) bot(`<span class="small">${r.aiReady ? 'Site metnini, yazdığın metni ve maskot görsellerini yapay zekâya en sonda, arka planda okutacağım; şimdi seni bekletmeyelim.' : 'Yapay zekâ bağlı ya da açık olmadığı için metni ve maskot görsellerini okuyamıyorum; eksikleri sorularla tamamlayacağız.'}</span>`);
         next();
       } catch (err) { toast(err.message, 'error'); }
     };
