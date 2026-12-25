@@ -94,7 +94,8 @@ test('Arayüz: LinkedIn sayfası — yaz, önizle, kopyala, takvime kaydet; fiki
     await page.locator('.li-more').click();
     assert.ok(await page.locator('.li-rest').isVisible());
     await page.locator('#li-copy').click();
-    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /zorlanıyorsunuz\?\n\n#hukuk #legaltech #avukat/);
+    // Windows panosu satır sonlarını \r\n yapar
+    assert.match((await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n'), /zorlanıyorsunuz\?\n\n#hukuk #legaltech #avukat/);
     await page.locator('#li-save').click();
     await page.locator('.li-item').first().waitFor();
     const cs = (await s.request('GET', `/api/contents?brandId=${b.id}&type=linkedin`)).data.contents;

@@ -11,6 +11,7 @@
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "start:hosted": "node --disable-warning=ExperimentalWarning server/hosted.js",
     "test": "node --disable-warning=ExperimentalWarning --test \"tests/*.test.js\"",
+    "lint": "node scripts/lint.js",
     "launch": "node scripts/start.js",
     "vendor": "node scripts/vendor.js"
   },
@@ -32,7 +33,6 @@
     "branch": "main"
   },
   "devDependencies": {
-    "@imgly/background-removal": "^1.7.0",
     "axe-core": "^4.14.1",
     "esbuild": "0.25.12",
     "node-vibrant": "4.0.4",
@@ -43,6 +43,7 @@
     "cheerio-select": {
       "css-select": "5.2.2"
     },
-    "css-what": "8.1.0"
+    "css-what": "8.1.0",
+    "parse5": "8.1.1"
   }
 }

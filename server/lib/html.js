@@ -5,7 +5,23 @@ import { load } from 'cheerio';
 import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
 
-export const loadHtml = html => load(String(html || ''));
+// Aşırı iç içe HTML, cheerio'nun kullandığı domutils 3'ü kilitleyebilir ya da yığını taşırabilir (cheerio henüz düzeltilmiş
+// domutils 4 ile çalışmıyor). Tarayıcılar gibi 512 düzeyden derini atılır; gezinme özyinelemesizdir.
+export const MAX_DEPTH = 512;
+export function loadHtml(html) {
+  const $ = load(String(html || ''));
+  const stack = [[$.root()[0], 0]];
+  while (stack.length) {
+    const [node, depth] = stack.pop();
+    if (!node.children) continue;
+    if (depth >= MAX_DEPTH) {
+      node.children.length = 0;
+      continue;
+    }
+    for (const child of node.children) stack.push([child, depth + 1]);
+  }
+  return $;
+}
 
 const BLOCK = 'br,p,h1,h2,h3,h4,h5,h6,li,div,section,article,tr,header,footer,td,blockquote,figcaption,dd,dt';
 // Görünen metin: betik, stil ve gizli bloklar atılır; başlık ve paragraflar satır olur, yinelenen satırlar düşer
