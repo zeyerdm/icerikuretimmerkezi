@@ -18,6 +18,7 @@ function isOpenPref() { try { return localStorage.getItem(OPEN_KEY) === '1'; } c
 let host = null;
 let brand = null;
 let loadedFor = null;
+let loading = Promise.resolve(); // süren ya da biten geçmiş yüklemesi
 let sending = false;
 const HOME_KEY = 'ium.assistant.home'; // marka ana sayfasındaki panel kapatıldıysa '0'
 const homeClosed = () => { try { return localStorage.getItem(HOME_KEY) === '0'; } catch { return false; } };
@@ -77,15 +78,18 @@ function draw() {
   loadedFor = null;
 }
 
-async function load() {
-  if (!brand || loadedFor === brand.id) return;
-  const id = brand.id;
-  loadedFor = id;
+// Yükleme sürerken yeniden çağrılırsa aynı istek beklenir
+function load() {
+  if (!brand) return Promise.resolve();
+  if (loadedFor !== brand.id) { loadedFor = brand.id; loading = fetchChat(brand.id); }
+  return loading;
+}
+async function fetchChat(id) {
   try {
     const chat = await api.chat(id);
     if (!brand || brand.id !== id) return;
     renderMessages(host.querySelector('#chat-body'), chat.messages, brand);
-  } catch (err) { host.querySelector('#chat-body').innerHTML = `<div class="msg msg-assistant">${errorNotice(err)}</div>`; loadedFor = null; }
+  } catch (err) { if (!brand || brand.id !== id) return; host.querySelector('#chat-body').innerHTML = `<div class="msg msg-assistant">${errorNotice(err)}</div>`; loadedFor = null; }
 }
 
 export async function askAssistant(text) {
@@ -115,7 +119,7 @@ function toggleFull(force) {
 
 // Marka ana sayfasında pencere sağ kolona gömülür. Kullanıcı kapattıysa kolon kalkar, sağ alttaki düğme görünür
 export function dockAssistant(el) {
-  if (!host || !el) return;
+  if (!host || !el || !el.isConnected) return; // geç biten ana sayfa çizimi: kullanıcı başka sayfaya geçmiş
   const page = el.closest('.bgrid');
   if (homeClosed()) {
     if (host.classList.contains('docked')) { host.classList.remove('docked'); document.body.appendChild(host); }
@@ -138,6 +142,7 @@ async function send(text) {
   const btn = input.closest('form').querySelector('[type=submit]');
   const b = brand;
   sending = true; btn.disabled = true; input.value = ''; input.style.height = '';
+  await load(); // geç gelen geçmiş, yeni mesajın üstüne yazmasın
   if (body.querySelector('.msg-assistant:only-child')) body.innerHTML = '';
   body.insertAdjacentHTML('beforeend', messageHtml({ role: 'user', content: message }, b));
   body.insertAdjacentHTML('beforeend', '<div class="msg msg-assistant msg-typing" id="typing">Düşünüyorum… <button type="button" class="btn btn-sm btn-ghost" id="chat-stop" title="Asistanı durdur">Durdur</button></div>');

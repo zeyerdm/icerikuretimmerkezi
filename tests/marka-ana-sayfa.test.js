@@ -20,6 +20,7 @@ test('ana sayfa: ilgilenilecekler, son tasarımlar, tek giriş ve kapanan asista
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${s.base}/#/m/${brand.id}`);
     // Geciken önce, sonra onay bekleyen; biten görünmez, ilerideki "Yaklaşan" sekmesinde
+    await page.locator('#bh-p-todo .bh-title').first().waitFor(); // allInnerTexts beklemez
     assert.deepEqual(await page.locator('#bh-p-todo .bh-title').allInnerTexts(), ['Geciken iş', 'Onaylık iş']);
     await page.locator('[data-flow="next"]').click();
     assert.equal(await page.locator('#bh-p-todo').isVisible(), false);
@@ -47,6 +48,36 @@ test('ana sayfa: ilgilenilecekler, son tasarımlar, tek giriş ve kapanan asista
     await page.locator('#ai-dock .msg-assistant', { hasText: 'İkinci yanıt' }).waitFor();
     assert.equal(await page.locator('#ai-dock .msg-user').count(), 2);
     await page.locator('.bh-create').click(); await page.waitForFunction(() => location.hash.endsWith('/post/yeni'));
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); await s.stop(); }
+});
+
+test('yavaş bağlantı: ana sayfa çizilmeden ayrılınca asistan kaybolmaz; geçmiş yüklenirken yazılan mesaj ve yanıtı silinmez', { skip: !chromium && 'Playwright yok' }, async () => {
+  const s = await startServer({ aiProvider: fakeProvider([{ reply: 'Geç kalan yanıt', actions: [] }]) });
+  const browser = await chromium.launch();
+  try {
+    const { data: { brand } } = await s.request('POST', '/api/brands', { name: 'Yavaş' });
+    const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage(); page.setDefaultTimeout(8000);
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    const hold = () => { let open; const p = new Promise(r => { open = r; }); return { p, open }; };
+    // Sohbet geçmişi, mesaj gönderildikten sonra gelir
+    const chat = hold();
+    await page.route('**/chat', async r => { if (r.request().method() === 'GET') await chat.p; await r.continue(); });
+    await page.goto(`${s.base}/#/m/${brand.id}/fikirler`);
+    await page.locator('.ai-fab').click();
+    await page.locator('#chat-input').fill('Merhaba'); await page.locator('#chat-input').press('Enter');
+    await page.waitForTimeout(400); chat.open();
+    await page.locator('.msg-assistant', { hasText: 'Geç kalan yanıt' }).waitFor();
+    assert.equal(await page.locator('#chat-body .msg-user').count(), 1);
+    // Ana sayfanın verisi, kullanıcı başka sayfaya geçtikten sonra gelir
+    const home = hold();
+    await page.route('**/overview', async r => { await home.p; await r.continue(); });
+    const asked = page.waitForRequest('**/overview');
+    await page.evaluate(id => { location.hash = `#/m/${id}`; }, brand.id); await asked;
+    await page.evaluate(id => { location.hash = `#/m/${id}/fikirler`; }, brand.id);
+    await page.locator('.sidebar a.active[href$="/fikirler"]').waitFor();
+    const came = page.waitForResponse('**/overview'); home.open(); await came; await page.waitForTimeout(300);
+    assert.equal(await page.evaluate(() => !!document.querySelector('.ai-widget')), true, 'asistan sayfada kalır');
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await s.stop(); }
 });
