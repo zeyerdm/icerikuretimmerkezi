@@ -80,7 +80,7 @@ test('Hazır post tasarımları: her markada listelenir, açılır, markanın ş
     const built = list.filter(t => t.builtin);
     assert.ok(built.length >= 19);
     // Bülten şablonları çok sayfalıdır (bulten-sablonlari.test.js); diğer carousel tasarımları kapak + içerik + kapanış
-    assert.ok(built.filter(t => t.kind === 'carousel' && !t.id.startsWith('hazir-bulten-')).every(t => t.data.slides.length === 3));
+    assert.ok(built.filter(t => t.kind === 'carousel' && !/^hazir-(bulten|yilsonu)-/.test(t.id)).every(t => t.data.slides.length === 3));
     const posters = built.filter(t => t.kind === 'afis');
     assert.equal(posters.length, 12);
     assert.ok(posters.every(t => t.data.slides.length === 1 && t.data.format === 'A4'));
