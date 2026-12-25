@@ -49,3 +49,12 @@ test('8.6 uygulamada: kaydedilen anahtar veritabanında şifreli; eski düz meti
     } finally { app.close(); }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('aşırı iç içe HTML site okuyucuyu kilitlemez, normal içerik okunmaya devam eder', async () => {
+  const { visibleText } = await import('../server/lib/html.js');
+  const n = 20000;
+  const start = Date.now();
+  const out = visibleText('<html><body><p>Normal metin</p>' + '<div>'.repeat(n) + 'derin' + '</div>'.repeat(n) + '</body></html>');
+  assert.equal(out, 'Normal metin');
+  assert.ok(Date.now() - start < 5000, 'çok yavaş: ' + (Date.now() - start) + ' ms');
+});

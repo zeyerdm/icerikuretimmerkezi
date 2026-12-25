@@ -1,6 +1,7 @@
 // Yerel sunucuyu başlatır: http://localhost:3000
 // Yalnızca bu bilgisayardan erişilebilir (127.0.0.1'e bağlanır).
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,14 +32,21 @@ function openBrowser(url) {
 }
 
 // O portta çalışan şey bu klasörün uygulaması mı? (Eski sürümlerde /api/system yoktur: yabancı sayılır)
-async function isThisApp(port) {
-  try {
-    const res = await fetch(`http://localhost:${port}/api/system`, { signal: AbortSignal.timeout(1500) });
-    if (!res.ok) return false;
-    return (await res.json()).instance === ROOT;
-  } catch {
-    return false;
-  }
+// fetch yerine node:http: Windows'ta fetch bağlantısı kapanırken process.exit çağrılınca Node çöküyor (kod 3221226505)
+// ve başlatıcı bunu "yeni sürüm açılamadı" sanıp güncellemeyi geri alabiliyordu.
+function isThisApp(port) {
+  return new Promise(resolve => {
+    const req = http.get({ host: 'localhost', port, path: '/api/system', agent: false, signal: AbortSignal.timeout(1500) }, res => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', chunk => { body += chunk; });
+      res.on('error', () => resolve(false));
+      res.on('end', () => {
+        try { resolve(res.statusCode === 200 && JSON.parse(body).instance === ROOT); } catch { resolve(false); }
+      });
+    });
+    req.on('error', () => resolve(false));
+  });
 }
 
 function listen(port) {
