@@ -415,6 +415,7 @@ Amaç: Prompt'un model ne olursa olsun aynı kalan sabit bir **kemiği** olsun. 
 - ✅ **11.22 Ajanda:** Çalışma masası menüde "Ajanda" oldu ve yeniden tasarlandı (eski `#/masa` ve `#/takvim` adresleri çalışır). Hafta, Ay ve Liste görünümü; günde ilk 3 içerik, kalanı "+n içerik"; yaklaşan özel günler şeridi; altta marka dağılımı (tıklayınca süzer), tarihsiz içerikler ve toplam. Sağda daraltılabilir "Çalışma alanım": görevler ve notlar sekmeli.
 - ⬜ **11.21 Gece hazırlığı:** Boş günler için fikir, metin ve taslak. Kapalı gelir, marka marka açılır, günlük harcama sınırı olur; sahnedeki ekip yalnız gerçekten yaptığı işleri gösterir.
 - ✅ **11.23 Plan ve tasarım tek kayıtta:** Planlanan içerikten "Tasarla" denince yeni tasarım o plana bağlanır; var olan tasarım da bağlanabilir. Düzenleyicideki "Takvime ekle" önce bekleyen planları gösterir (aynı fikirden gelen seçili gelir). Çift kayıtlar kendiliğinden silinmez, "Birleştir" önerilir; öbür kayıt çöp kutusuna gider.
+- ✅ **11.24 Renk paleti:** Koyu mürdüm menü (siyah değil, mor alt tonlu füme), lavanta grisi zemin, açık kartlar; karşılama alanı ve ofis sahnesi lavanta. Marka alanında düğmeler yine markanın renginde; koyu tema aynı tona uyarlandı.
 
 ## Aşama 6 — İleride
 
