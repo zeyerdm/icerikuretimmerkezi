@@ -1,11 +1,11 @@
 // Onay masası: bütün markalarda bekleyen işler tek listede (geciken, onay bekleyen, gelecek haftası boş marka).
 // Yapay zekâ kullanmaz ve hiçbir yere paylaşım yapmaz; yalnız kayıtlı içeriklerin durumunu ve tarihini değiştirir.
 import { api } from '../api.js';
-import { esc, icon, toast, busy, openModal } from '../ui.js';
+import { esc, icon, toast, busy, openModal, startOfDay } from '../ui.js';
 import { state, go } from '../app.js';
 import { deskItems } from '../stats.js';
 import { drawThumb } from '../postCanvas.js';
-import { officeScene, teamNote } from '../office.js';
+import { officeScene, teamNote, scoutNote } from '../office.js';
 import { contentModal } from './forms.js';
 import { weekPlanModal } from './calendar.js';
 
@@ -22,6 +22,8 @@ export function mountDesk(box, d, { onChange, refresh }) {
   let all = false;
   let undo = null; // { c, prev, label }
   let note = '';
+  let scout = null; // Fikirci'nin bugünkü dökümü
+  let found = []; // notun yanında açılacak markalar: { id, name, found }
   const posts = new Map(); // küçük resimler: postId → kayıt
   const color = b => (b.colors && b.colors.primary) || '#7d6bf0';
 
@@ -48,11 +50,11 @@ export function mountDesk(box, d, { onChange, refresh }) {
     box.innerHTML = `
       <div class="card-head"><h2 class="dk-h">Onay masası <span class="count">${items.length}</span></h2>
         <button class="btn btn-sm btn-ghost dk-toggle" data-dk="scene" aria-expanded="${!hidden}">${icon('eye')}${hidden ? 'Ofisi göster' : 'Ofisi gizle'}</button></div>
-      ${hidden ? '' : officeScene({ contents: d.contents, count: items.length })}
+      ${hidden ? '' : officeScene({ contents: d.contents, count: items.length, scout })}
       ${d.brands.length > 1 ? `<div class="dk-brands" role="group" aria-label="Marka seç"><button class="dk-brand" data-brand="" aria-pressed="${!brandId}"><b>Bütün markalar</b><span>${items.length ? `${items.length} iş` : 'Hepsi tamam'}</span></button>
         ${brands.map(({ b, own }) => `<button class="dk-brand" data-brand="${esc(b.id)}" aria-pressed="${brandId === b.id}" style="--c:${esc(color(b))}"><b>${esc(b.name)}</b><span>${say(own)}</span></button>`).join('')}</div>` : ''}
       <div class="dk-bar"><div class="dk-kinds" role="group" aria-label="İş türü">${[['', 'Hepsi'], ...Object.entries(KINDS)].map(([k, l]) => { const n = inBrand.filter(x => !k || x.kind === k).length; return `<button class="chip" data-kind="${k}" aria-pressed="${kind === k}">${l} <span>${n}</span></button>`; }).join('')}</div>
-        <p class="dk-note" role="status">${esc(note)}</p>${undo ? `<button class="btn btn-sm" data-dk="undo">${icon('undo')}Geri al</button>` : ''}</div>
+        <p class="dk-note" role="status">${esc(note)}</p>${found.map(b => `<button class="btn btn-sm" data-dk="ideas" data-b="${esc(b.id)}">${esc(b.name)}: ${b.found} fikri aç</button>`).join('')}${undo ? `<button class="btn btn-sm" data-dk="undo">${icon('undo')}Geri al</button>` : ''}</div>
       ${shown.length ? `<ul class="dk-list">${shown.map(row).join('')}</ul>` : `<p class="dk-empty">${icon('check')}${items.length ? 'Bu seçimde bekleyen iş yok.' : 'Masan temiz: geciken, onay bekleyen ya da boş hafta yok.'}</p>`}
       ${list.length > shown.length ? `<button class="btn btn-sm btn-ghost dk-more" data-dk="more">${list.length - shown.length} iş daha göster</button>` : ''}`;
     thumbs();
@@ -77,6 +79,7 @@ export function mountDesk(box, d, { onChange, refresh }) {
     Object.assign(c, { status: saved.status, statusLabel: saved.statusLabel, done: saved.done, scheduledAt: saved.scheduledAt, completedAt: saved.completedAt });
     undo = prev ? { c, prev } : null;
     note = message;
+    found = [];
     draw();
     onChange();
     // Basılan düğme artık yok: klavye odağı kaybolmasın
@@ -116,18 +119,37 @@ export function mountDesk(box, d, { onChange, refresh }) {
   }
 
   function team(id) {
-    if (id === 'sen') { brandId = ''; kind = ''; note = 'Bütün markaların işleri listede.'; } else note = teamNote(id);
+    found = [];
+    if (id === 'fikirci') { note = scoutNote(scout); found = scout && !scout.scanning ? scout.brands.filter(b => b.found).slice(0, 3) : []; }
+    else if (id === 'sen') { brandId = ''; kind = ''; note = 'Bütün markaların işleri listede.'; } else note = teamNote(id);
     draw();
     const g = box.querySelector(`[data-team="${id}"]`); if (g) g.focus({ preventScroll: true });
+  }
+
+  // Fikirci'nin durumu gerçek taramayı izler: tarama sürerken sık, boştayken dakikada bir bakılır; sekme gizliyken istek gitmez
+  async function watch() {
+    if (!box.isConnected) return;
+    if (!document.hidden) {
+      const r = await api.scout(startOfDay(new Date()).toISOString()).catch(() => null);
+      if (!box.isConnected) return;
+      if (r && JSON.stringify(r) !== JSON.stringify(scout)) {
+        scout = r;
+        const old = box.querySelector('.of-scene');
+        const at = old && old.contains(document.activeElement) ? document.activeElement.dataset.team : '';
+        if (old) old.outerHTML = officeScene({ contents: d.contents, count: deskItems(d).length, scout });
+        if (at) box.querySelector(`[data-team="${at}"]`).focus({ preventScroll: true });
+      }
+    }
+    setTimeout(watch, scout && scout.scanning ? 4000 : 60000);
   }
 
   box.addEventListener('click', async e => {
     const t = e.target.closest('[data-team]');
     if (t) return team(t.dataset.team);
     const br = e.target.closest('[data-brand].dk-brand');
-    if (br) { brandId = br.dataset.brand; all = false; note = ''; draw(); return box.querySelector(`.dk-brand[data-brand="${CSS.escape(brandId)}"]`).focus({ preventScroll: true }); }
+    if (br) { brandId = br.dataset.brand; all = false; note = ''; found = []; draw(); return box.querySelector(`.dk-brand[data-brand="${CSS.escape(brandId)}"]`).focus({ preventScroll: true }); }
     const k = e.target.closest('[data-kind]');
-    if (k) { kind = k.dataset.kind; all = false; note = ''; draw(); return box.querySelector(`[data-kind="${kind}"]`).focus({ preventScroll: true }); }
+    if (k) { kind = k.dataset.kind; all = false; note = ''; found = []; draw(); return box.querySelector(`[data-kind="${kind}"]`).focus({ preventScroll: true }); }
     const btn = e.target.closest('[data-dk]');
     if (!btn) return;
     const act = btn.dataset.dk;
@@ -139,14 +161,12 @@ export function mountDesk(box, d, { onChange, refresh }) {
       else if (act === 'shared') { const prev = before(c); const r = await busy(btn, () => api.updateContent(c.id, { status: 'yayinlandi' })); if (r) settle(c, r.content, `“${c.title}” yayınlandı olarak işaretlendi.`, prev); }
       else if (act === 'undo') { const u = undo; const r = await busy(btn, () => api.updateContent(u.c.id, u.prev)); if (r) settle(u.c, r.content, `“${u.c.title}” geri alındı.`, null); }
       else if (act === 'open') { if (c.postId) return go(`#/m/${c.brandId}/post/${c.postId}`); const { content } = await api.content(c.id); contentModal({ content, onSaved: refresh }); }
+      else if (act === 'ideas') { try { sessionStorage.setItem('ium.ideas.status', 'yeni'); } catch { /* süzgeç seçilmeden açılır */ } go(`#/m/${btn.dataset.b}/fikirler`); }
       else if (act === 'fill') weekPlanModal(btn.dataset.b, true, refresh);
       else if (act === 'more') { all = true; draw(); }
       else if (act === 'scene') { try { localStorage.setItem(HIDE_KEY, sceneHidden() ? '0' : '1'); } catch { /* tercih kaydedilemezse sorun değil */ } draw(); box.querySelector('[data-dk="scene"]').focus({ preventScroll: true }); }
     } catch (err) { toast(err.message, 'error'); }
   });
-  box.addEventListener('keydown', e => {
-    const t = e.target.closest('[data-team]');
-    if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); team(t.dataset.team); }
-  });
   draw();
+  watch();
 }

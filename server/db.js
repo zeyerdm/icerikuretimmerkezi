@@ -1038,6 +1038,33 @@ const MIGRATIONS = [
   `
   ALTER TABLE brand_guides ADD COLUMN section_order TEXT NOT NULL DEFAULT '[]';
   ALTER TABLE brand_guides ADD COLUMN custom_sections TEXT NOT NULL DEFAULT '[]';
+  `,
+  // Kaynak fikirlerini ayıklama: karar bekleyen fikirler, markanın kelime kuralları ve görülen başlıkların hafızası
+  `
+  ALTER TABLE ideas ADD COLUMN review TEXT NOT NULL DEFAULT '';
+  UPDATE ideas SET review = 'bekliyor' WHERE source = 'kaynak' AND used_at IS NULL AND archived = 0 AND favorite = 0;
+  CREATE TABLE idea_rules (
+    brand_id TEXT PRIMARY KEY REFERENCES brands(id) ON DELETE CASCADE,
+    topics TEXT NOT NULL DEFAULT '[]',
+    blocked TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE source_titles (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    source_id TEXT,
+    title_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    verdict TEXT NOT NULL,
+    code TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    idea_id TEXT,
+    created_at TEXT NOT NULL,
+    UNIQUE (brand_id, title_key)
+  );
+  CREATE INDEX idx_source_titles ON source_titles(brand_id, created_at);
   `
 ];
 

@@ -126,7 +126,8 @@ export function extractArticles(pages) {
   return out;
 }
 
-export function createSourceService({ db, brands, siteReader }) {
+export function createSourceService({ db, brands, siteReader, screen }) {
+  const scanning = new Set(); // şu an taranan kaynaklar (ofisteki Fikirci bunu gösterir)
   const toSource = r => ({
     id: r.id, brandId: r.brand_id, url: r.url, label: r.label,
     lastFetchedAt: r.last_fetched_at, lastError: r.last_error, lastCount: r.last_count,
@@ -141,39 +142,19 @@ export function createSourceService({ db, brands, siteReader }) {
     return r;
   };
 
-  // Önceki hatalı meta/menü satırlarını temizler
+  // Çekilmiş başlıklardaki hatalı meta/menü satırlarını temizler. Fikirlere dokunmaz: kullanıcı başlığı kısaltmış olabilir.
   function cleanNoise() {
     const delItem = db.prepare('DELETE FROM brand_source_items WHERE id = ?');
     for (const r of db.prepare('SELECT id, title FROM brand_source_items').all()) {
       if (!isGoodTitle(r.title)) delItem.run(r.id);
     }
-    const delIdea = db.prepare('DELETE FROM ideas WHERE id = ?');
-    for (const r of db.prepare("SELECT id, title FROM ideas WHERE source LIKE 'kaynak%'").all()) {
-      if (!isGoodTitle(r.title)) delIdea.run(r.id);
-    }
   }
   cleanNoise();
 
-  // Her kaynaktan günde en fazla 1 yeni fikir: hem yeni çekilenlerden hem daha önce çekilmiş bekleyenlerden seçer
+  // Her kaynaktan günde en fazla 1 yeni fikir: çekilmiş bekleyen başlıklar kurallara göre elenir (ideaScreen.js)
   function ensureDailyIdea(src, t = now()) {
-    const dayAgo = new Date(Date.now() - DAY_MS).toISOString();
-    const labelSuffix = src.label ? `Kaynak: ${src.label}` : '';
-    const alreadyToday = labelSuffix
-      ? db.prepare("SELECT 1 FROM ideas WHERE brand_id = ? AND source = 'kaynak' AND description LIKE ? AND created_at >= ? LIMIT 1").get(src.brand_id, `%${labelSuffix}%`, dayAgo)
-      : db.prepare("SELECT 1 FROM ideas WHERE brand_id = ? AND source = 'kaynak' AND created_at >= ? LIMIT 1").get(src.brand_id, dayAgo);
-    if (alreadyToday) return 0;
-    const existingIdeas = new Set(db.prepare('SELECT title FROM ideas WHERE brand_id = ?').all(src.brand_id).map(x => x.title.toLocaleLowerCase('tr-TR')));
-    const candidates = db.prepare('SELECT title, summary FROM brand_source_items WHERE source_id = ? ORDER BY fetched_at DESC LIMIT 30').all(src.id);
-    const insIdea = db.prepare('INSERT INTO ideas (id, brand_id, title, description, category, format, favorite, source, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)');
-    for (const it of candidates) {
-      if (!isGoodTitle(it.title)) continue;
-      const k = it.title.toLocaleLowerCase('tr-TR');
-      if (existingIdeas.has(k)) continue;
-      const desc = [it.summary, labelSuffix].filter(Boolean).join(' · ').slice(0, 1000);
-      insIdea.run(newId(), src.brand_id, it.title.slice(0, 200), desc, 'guncel', 'post', 'kaynak', t);
-      return 1;
-    }
-    return 0;
+    const candidates = db.prepare('SELECT title, url, summary FROM brand_source_items WHERE source_id = ? ORDER BY fetched_at DESC LIMIT 30').all(src.id);
+    return screen.pick(src, candidates.filter(it => isGoodTitle(it.title)), t);
   }
 
   async function fetchArticleBody(url) {
@@ -185,6 +166,10 @@ export function createSourceService({ db, brands, siteReader }) {
   }
 
   async function pullOne(src) {
+    scanning.add(src.id);
+    try { return await pull(src); } finally { scanning.delete(src.id); }
+  }
+  async function pull(src) {
     cleanNoise();
     const t = now();
     try {
@@ -226,6 +211,7 @@ export function createSourceService({ db, brands, siteReader }) {
   }
 
   return {
+    scanning,
     list(brandId) {
       const b = brands.get(brandId);
       const sources = db.prepare('SELECT * FROM brand_sources WHERE brand_id = ? ORDER BY created_at DESC').all(b.id).map(toSource);
