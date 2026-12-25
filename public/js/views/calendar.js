@@ -1,19 +1,22 @@
 // İçerik takvimi: aylık ve haftalık görünüm. Yönetim merkezinde bütün markalar (marka filtresiyle),
 // marka çalışma alanında yalnızca o marka. Boş güne tıklayınca o gün için içerik planlanır.
 import { api } from '../api.js';
-import { esc, icon, toast, startOfDay, startOfWeek, addDays, sameDay, timeStr, TR_MONTHS, TR_DAYS_SHORT, fmtDate, pageHead, openModal, busy } from '../ui.js';
+import { esc, icon, toast, startOfDay, startOfWeek, addDays, sameDay, timeStr, TR_MONTHS, TR_DAYS_SHORT, fmtDate, pageHead, emptyState, openModal, busy } from '../ui.js';
 import { state } from '../app.js';
 import { contentModal } from './forms.js';
+import { drawThumb } from '../postCanvas.js';
+import { platformIcon } from '../platformIcon.js';
 
 const PREF = 'ium.calendar.mode';
+const DAY_CAP = 3; // Ajanda haftasında günde ilk gösterilen içerik; kalanı "+n içerik" ile açılır
 const SPECIAL_PREF = 'ium.calendar.special';
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export async function renderCalendar(view, { brand, embedded = false, initialMode = null } = {}) {
-  // Çalışma masasında varsayılan haftalık (ayrı tercih); tam sayfada aylık
+  // Ajandada (embedded) varsayılan haftalık ve ayrı tercih, ek olarak liste görünümü; marka takviminde aylık
   const prefKey = embedded ? 'ium.desk.calendar.mode' : PREF;
   let mode = embedded ? 'hafta' : 'ay';
-  try { const v = localStorage.getItem(prefKey); if (v === 'hafta' || v === 'ay') mode = v; } catch { /* tercih okunamazsa varsayılan */ }
+  try { const v = localStorage.getItem(prefKey); if (v === 'hafta' || v === 'ay' || (embedded && v === 'liste')) mode = v; } catch { /* tercih okunamazsa varsayılan */ }
   if (initialMode) mode = initialMode;
   // Takvim boyutu: küçük / orta / büyük / ekrana sığdır (tam sayfada varsayılan); tercih hatırlanır
   const SIZES = embedded ? [['kucuk', 'Küçük'], ['orta', 'Orta'], ['buyuk', 'Büyük']] : [['kucuk', 'Küçük'], ['orta', 'Orta'], ['buyuk', 'Büyük'], ['sigdir', 'Ekrana sığdır']];
@@ -28,6 +31,8 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
   let specials = [];
   let upcoming = [];
   let showSpecial = true;
+  const openDays = new Set(); // Ajanda: "+n içerik" ile açılan günler
+  const posts = new Map(); // küçük resimler: postId → kayıt (bir kez istenir)
   // O3 süzgeçleri: kanal, amaç, sütun, kitle (yüklenen içerikler üzerinde; sunucuya ek istek yok)
   const filters = { platform: '', purpose: '', pillar: '', audience: '' };
   let raw = [];
@@ -37,6 +42,8 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
   const filterCount = () => Object.values(filters).filter(Boolean).length;
   try { showSpecial = localStorage.getItem(SPECIAL_PREF) !== '0'; } catch { /* varsayılan: göster */ }
 
+  const specialToggle = () => `<label class="check"><input type="checkbox" id="cal-special" ${showSpecial ? 'checked' : ''}> Özel günler</label>`;
+  const sizeSelect = () => (mode === 'ay' ? `<select class="select w-auto input-sm" id="cal-size" aria-label="Takvim boyutu" title="Takvim boyutu">${SIZES.map(([k, v]) => `<option value="${k}" ${size === k ? 'selected' : ''}>Boyut: ${v}</option>`).join('')}</select>` : '');
   let filtersOpen = false;
   function filtersHtml() {
     const m = state.meta;
@@ -48,6 +55,7 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
       <select class="select w-auto input-sm" data-flt="purpose" aria-label="Amaç"><option value="">Bütün amaçlar</option>${opt(Object.entries(m.purposes || {}), filters.purpose)}</select>
       <select class="select w-auto input-sm" data-flt="pillar" aria-label="İçerik sütunu"><option value="">Bütün sütunlar</option>${opt(pillars, filters.pillar)}<option value="yok" ${filters.pillar === 'yok' ? 'selected' : ''}>Sütunsuz</option></select>
       <select class="select w-auto input-sm" data-flt="audience" aria-label="Hedef kitle"><option value="">Bütün kitleler</option>${opt(auds, filters.audience)}</select>
+      ${embedded ? specialToggle() + sizeSelect() : ''}
       ${filterCount() ? '<button class="btn btn-sm btn-ghost" data-flt-clear>Temizle</button>' : ''}
       <span class="xsmall muted">Seçenekler bu görünümdeki içeriklerden gelir.</span>
     </div>`;
@@ -56,6 +64,7 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
   function range() {
     if (mode === 'hafta') { const from = startOfWeek(cursor); return { from, to: addDays(from, 7) }; }
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+    if (mode === 'liste') return { from: first, to: new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1) };
     const from = startOfWeek(first);
     return { from, to: addDays(from, 42) };
   }
@@ -76,7 +85,7 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
   }
 
   const title = () => {
-    if (mode === 'ay') return `${TR_MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}`;
+    if (mode !== 'hafta') return `${TR_MONTHS[cursor.getMonth()]} ${cursor.getFullYear()}`;
     const from = startOfWeek(cursor);
     const to = addDays(from, 6);
     return `${from.getDate()} ${from.getMonth() !== to.getMonth() ? TR_MONTHS[from.getMonth()] + ' ' : ''}– ${to.getDate()} ${TR_MONTHS[to.getMonth()]} ${to.getFullYear()}`;
@@ -147,19 +156,122 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
     }).join('')}</div>`;
   }
 
-  const unschedHtml = () => (unscheduled.length ? `<section class="cal-unsched mt-3"><div class="card-head"><h3>Tarihsiz içerikler</h3><span class="small muted">${unscheduled.length}</span></div>
-        <div class="unsched">${unscheduled.map(c => `<button class="ag-item status-${esc(c.status)}" data-item="${esc(c.id)}" style="--item-color:${esc(c.brandColor || '#7d6bf0')}"><span class="ag-title">${esc(c.title)}</span><span class="ag-meta">${esc(c.brandName)} · ${esc(c.typeLabel)} · <span class="st">${esc(c.statusLabel)}</span></span></button>`).join('')}</div></section>` : '');
+  // ---- Ajanda (embedded): sade hafta, ay ve liste; altta marka dağılımı ----
+  const color = c => esc(c.brandColor || '#7d6bf0');
+  const isLate = c => !c.done && new Date(c.scheduledAt) < new Date();
+  // Durum kartta küçük işaretle, adı ekran okuyucuda ve üstüne gelince okunur
+  const mark = c => {
+    const k = isLate(c) ? 'late' : c.done ? 'done' : c.status === 'onay' ? 'wait' : '';
+    return k ? `<span class="aj-mark ${k}">${icon(k === 'late' ? 'alert' : k === 'done' ? 'check' : 'clock')}</span>` : '';
+  };
+  const stateText = c => c.statusLabel + (isLate(c) ? ', tarihi geçti' : '');
+  const agendaItem = c => `<button type="button" class="aj-item" data-item="${esc(c.id)}" draggable="true" style="--c:${color(c)}" title="${esc(`${timeStr(c.scheduledAt)} · ${c.title} · ${c.brandName} · ${c.typeLabel} · ${stateText(c)}`)}">
+      <span class="aj-brand">${esc(c.brandName)}</span><b>${esc(c.title)}</b>
+      <span class="aj-when">${platformIcon(c.platform)}<span>${timeStr(c.scheduledAt)}</span>${mark(c)}<span class="sr-only">${esc(c.platformLabel)}, ${esc(stateText(c))}</span></span>
+      ${c.postId ? `<canvas class="aj-thumb" data-thumb="${esc(c.postId)}" data-brand="${esc(c.brandId)}" aria-hidden="true"></canvas>` : ''}</button>`;
+
+  function agendaWeek() {
+    const from = startOfWeek(cursor);
+    const today = new Date();
+    return `<div class="aj-week">${Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((day, i) => {
+      const list = items.filter(c => sameDay(c.scheduledAt, day)).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+      const past = startOfDay(day) < startOfDay(today);
+      const sp = daySpecials(day);
+      const all = openDays.has(iso(day));
+      const rest = list.length - DAY_CAP;
+      return `<section class="aj-col${past ? ' past' : ''}${sameDay(day, today) ? ' today' : ''}" data-day="${day.getTime()}" aria-label="${esc(fmtDate(day, { day: 'numeric', month: 'long', weekday: 'long' }))}">
+        <div class="aj-dh"><span>${TR_DAYS_SHORT[i]}</span><b>${day.getDate()}</b>${sp.length ? `<button type="button" class="aj-star" data-special-more="${esc(iso(day))}" title="${esc(sp.map(x => x.name).join('\n'))}" aria-label="${sp.length} özel gün: ${esc(sp.map(x => x.name).join(', '))}">${icon('star')}</button>` : ''}
+          ${past ? '' : `<button type="button" class="aj-add" data-add="${day.getTime()}" title="İçerik planla" aria-label="${esc(fmtDate(day))} için içerik planla">${icon('plus')}</button>`}</div>
+        <div class="aj-items">${(all ? list : list.slice(0, DAY_CAP)).map(agendaItem).join('')}
+          ${rest > 0 ? `<button type="button" class="aj-more" data-expand="${esc(iso(day))}" aria-expanded="${all}">${all ? 'Daha az göster' : `+${rest} içerik`}</button>` : ''}</div>
+      </section>`;
+    }).join('')}</div>`;
+  }
+
+  function agendaList() {
+    const today = startOfDay(new Date());
+    const list = [...items].sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+    if (!list.length) return emptyState({ icon: 'calendar', title: 'Bu ay planlı içerik yok', text: 'İçerik planla düğmesiyle ekleyebilir ya da başka bir aya bakabilirsin.', compact: true });
+    const days = [...new Set(list.map(c => startOfDay(new Date(c.scheduledAt)).getTime()))];
+    const next = days.find(d => d >= today.getTime());
+    return `<div class="aj-listing">${days.map(d => `<section class="aj-lday${d === today.getTime() ? ' today' : ''}" ${d === next ? 'data-now' : ''}>
+        <h3>${esc(fmtDate(new Date(d), { day: 'numeric', month: 'long', weekday: 'long' }))}${d === today.getTime() ? ' · Bugün' : ''}</h3>
+        ${list.filter(c => sameDay(c.scheduledAt, new Date(d))).map(c => `<button type="button" class="aj-row" data-item="${esc(c.id)}" style="--c:${color(c)}"><span class="aj-rt">${timeStr(c.scheduledAt)}</span>${platformIcon(c.platform)}<b>${esc(c.title)}</b><span class="brand-dot"><i style="background:${color(c)}"></i>${esc(c.brandName)}</span><span class="status-badge status-${esc(c.status)}">${esc(c.statusLabel)}</span>${isLate(c) ? '<span class="aj-due late">Tarihi geçti</span>' : ''}</button>`).join('')}
+      </section>`).join('')}</div>`;
+  }
+  function scrollToToday() {
+    const box = view.querySelector('.aj-body');
+    const el = box && box.querySelector('[data-now]');
+    if (el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+  }
+
+  function agendaFoot() {
+    // Ay ızgarası komşu ayların günlerini de gösterir; sayım yalnız seçili aya aittir
+    const list = mode === 'ay' ? items.filter(c => new Date(c.scheduledAt).getMonth() === cursor.getMonth()) : items;
+    const by = new Map();
+    list.forEach(c => { const x = by.get(c.brandId) || { id: c.brandId, name: c.brandName, color: color(c), n: 0 }; x.n++; by.set(c.brandId, x); });
+    const rows = [...by.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'tr'));
+    return `<div class="aj-foot"><div class="aj-lgs">${rows.slice(0, 6).map(x => `<button type="button" class="aj-lg" data-brand-pick="${esc(x.id)}" aria-pressed="${brandFilter === x.id}" title="${brandFilter === x.id ? 'Bütün markaları göster' : 'Yalnız bu markayı göster'}"><i style="background:${x.color}"></i><b>${esc(x.name)}</b> · ${x.n} içerik</button>`).join('')}${rows.length > 6 ? `<span class="small muted">+${rows.length - 6} marka</span>` : ''}
+        </div>${unscheduled.length ? `<button type="button" class="aj-lg" data-unsched>${icon('inbox')}<b>${unscheduled.length} tarihsiz</b></button>` : ''}<span class="aj-total">${icon('calendar')}Toplam ${list.length} içerik</span></div>`;
+  }
+
+  const agendaSpecials = () => {
+    const list = showSpecial ? soon() : [];
+    if (!list.length) return '';
+    return `<div class="aj-sp" role="group" aria-label="Yaklaşan özel günler">${icon('calendar')}<b>Yaklaşan özel günler</b>${list.slice(0, 4).map(u => `<button type="button" class="aj-pill" data-special-up="${esc(u.date + '|' + u.name)}" title="${esc([u.name, countdown(u)].filter(Boolean).join(' · '))}"><b>${esc(fmtDate(new Date(`${u.date}T12:00:00`), { day: 'numeric', month: 'short' }))}</b> · ${esc(u.name)}</button>`).join('')}${list.length > 4 ? `<button type="button" class="aj-pill" data-up-more>+${list.length - 4}</button>` : ''}</div>`;
+  };
+
+  function agendaHtml() {
+    const n = filterCount();
+    return `<div class="card aj-card${mode === 'ay' ? ` cal-card cal-size-${size}` : ''}">
+        <div class="aj-bar">
+          <div class="row"><button type="button" class="btn icon-btn" data-nav="-1" aria-label="Önceki">${icon('chevronLeft')}</button><button type="button" class="btn" data-today>Bugün</button><button type="button" class="btn icon-btn" data-nav="1" aria-label="Sonraki">${icon('chevronRight')}</button><h2 class="cal-title">${esc(title())}</h2></div>
+          <div class="row"><div class="seg" role="tablist" aria-label="Görünüm">${[['hafta', 'Hafta'], ['ay', 'Ay'], ['liste', 'Liste']].map(([k, v]) => `<button type="button" role="tab" data-mode="${k}" class="${mode === k ? 'active' : ''}" aria-selected="${mode === k}">${v}</button>`).join('')}</div>
+            <select class="select w-auto" id="cal-brand" aria-label="Marka filtresi"><option value="">Tüm markalar</option>${state.brands.map(b => `<option value="${esc(b.id)}" ${b.id === brandFilter ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
+            <button type="button" class="btn icon-btn aj-filter${n ? ' on' : ''}" data-filters aria-expanded="${filtersOpen}" aria-label="Süzgeç${n ? ` (${n} seçili)` : ''}" title="Süzgeç">${icon('filter')}${n ? `<em>${n}</em>` : ''}</button></div>
+        </div>
+        ${filtersOpen ? filtersHtml() : ''}
+        ${agendaSpecials()}
+        <div class="aj-body cal-scroll" tabindex="0" role="group" aria-label="${esc(title())}">${mode === 'ay' ? monthGrid() : mode === 'liste' ? agendaList() : agendaWeek()}</div>
+        ${agendaFoot()}</div>`;
+  }
+
+  // Tasarımlar takvim çizildikten sonra gelir; tasarımı bulunamayan kartta boş kutu kalmaz
+  function thumbs() {
+    const formats = state.meta.posts.formats;
+    view.querySelectorAll('[data-thumb]').forEach(async cv => {
+      const id = cv.dataset.thumb;
+      if (!posts.has(id)) posts.set(id, api.post(cv.dataset.brand, id).then(r => r.post).catch(() => null));
+      const p = await posts.get(id);
+      const slide = p && p.data && p.data.slides && p.data.slides[0];
+      if (!cv.isConnected) return;
+      if (slide) drawThumb(cv, slide, formats[p.data.format] || formats['4:5']); else cv.remove();
+    });
+  }
+
+  // Pencerede liste: kapatır ve seçileni açar
+  function pickModal(head, body, onPick) {
+    const m = openModal({ title: head, submitLabel: 'Kapat', body: `<div class="stack-sm">${body}</div>`, onSubmit: () => {} });
+    m.form.addEventListener('click', e => {
+      const b = e.target.closest('[data-pick]');
+      if (!b) return;
+      e.preventDefault();
+      m.form.closest('.modal-backdrop').remove();
+      onPick(b.dataset.pick);
+    });
+  }
 
   async function draw() {
     await load();
+    if (embedded) { view.innerHTML = agendaHtml(); return wire(); }
     const statuses = state.meta.contentStatuses;
     view.innerHTML = `
-      ${embedded ? '' : pageHead({
+      ${pageHead({
         title: brand ? 'Takvim' : 'İçerik Takvimi',
         desc: brand ? esc(brand.name) + ' markasının planlanan ve yayınlanan içerikleri. Bir güne tıklayarak içerik planla.' : 'Bütün markaların planlanan gönderileri. Boş bir güne tıklayarak içerik planla.',
         actions: `<a class="btn" href="${brand ? `/api/brands/${esc(brand.id)}/calendar.ics` : '/api/export/calendar.ics'}" download title="Google Takvim: Ayarlar → İçe aktar · Outlook: Dosya → Aç ve Dışarı Aktar → İçeri Aktar">${icon('download')}Takvime aktar (.ics)</a><button class="btn" data-week-plan>${icon('calendar')}Haftalık plan</button><button class="btn btn-primary" data-new>${icon('plus')}İçerik planla</button>`
       })}
-      <div class="card cal-card${embedded ? ' desk-cal-card' : ''} cal-size-${size}">
+      <div class="card cal-card cal-size-${size}">
         <div class="cal-toolbar">
           <div class="row">
             <button class="btn icon-btn" data-nav="-1" aria-label="Önceki">${icon('chevronLeft')}</button>
@@ -168,11 +280,10 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
             <h2 class="cal-title">${esc(title())}</h2>
           </div>
           <div class="row">
-            ${embedded ? `<button class="btn btn-primary" data-new>${icon('plus')}İçerik planla</button>` : ''}
             ${brand ? '' : `<select class="select w-auto" id="cal-brand" aria-label="Marka filtresi"><option value="">Bütün markalar</option>${state.brands.map(b => `<option value="${esc(b.id)}" ${b.id === brandFilter ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>`}
             <button class="btn btn-sm${filterCount() ? ' btn-primary' : ''}" data-filters aria-expanded="${filtersOpen}">Süzgeç${filterCount() ? ` (${filterCount()})` : ''}</button>
-            <label class="check"><input type="checkbox" id="cal-special" ${showSpecial ? 'checked' : ''}> Özel günler</label>
-            ${mode === 'ay' ? `<select class="select w-auto input-sm" id="cal-size" aria-label="Takvim boyutu" title="Takvim boyutu">${SIZES.map(([k, v]) => `<option value="${k}" ${size === k ? 'selected' : ''}>Boyut: ${v}</option>`).join('')}</select>` : ''}
+            ${specialToggle()}
+            ${sizeSelect()}
             <div class="seg" role="tablist" aria-label="Görünüm">
               <button role="tab" data-mode="ay" class="${mode === 'ay' ? 'active' : ''}" aria-selected="${mode === 'ay'}">Aylık</button>
               <button role="tab" data-mode="hafta" class="${mode === 'hafta' ? 'active' : ''}" aria-selected="${mode === 'hafta'}">Haftalık</button>
@@ -181,16 +292,21 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
         </div>
         ${filtersOpen ? filtersHtml() : ''}
         ${upcomingHtml()}
-        ${embedded ? '<div class="cal-scroll">' : ''}${mode === 'ay' ? monthGrid() : weekGrid()}
+        ${mode === 'ay' ? monthGrid() : weekGrid()}
         <div class="cal-legend"><div class="lg-row"><span class="lg-h">İçerik durumu</span>${Object.entries(statuses).map(([k, v]) => `<span class="lg status-${k}"><i></i>${esc(v)}</span>`).join('')}
           ${brand ? '' : '<span class="small muted">Renkli çizgi: içeriğin markası</span>'}</div>
           ${showSpecial ? `<div class="lg-row"><span class="lg-h">Özel günler</span>${SP_LEGEND.map(([k, v]) => `<span class="lg-sp cat-${k}"><i></i>${esc(v)}</span>`).join('')}</div>` : ''}</div>
-      ${embedded ? unschedHtml() + '</div>' : ''}</div>
-      ${!embedded && unscheduled.length ? `<section class="card mt-5"><div class="card-head"><h3>Tarihsiz içerikler</h3><span class="small muted">${unscheduled.length}</span></div>
+      </div>
+      ${unscheduled.length ? `<section class="card mt-5"><div class="card-head"><h3>Tarihsiz içerikler</h3><span class="small muted">${unscheduled.length}</span></div>
         <div class="unsched">${unscheduled.map(c => `<button class="ag-item status-${esc(c.status)}" data-item="${esc(c.id)}" style="--item-color:${esc(c.brandColor || '#7d6bf0')}"><span class="ag-title">${esc(c.title)}</span><span class="ag-meta">${esc(c.brandName)} · ${esc(c.typeLabel)} · <span class="st">${esc(c.statusLabel)}</span></span></button>`).join('')}</div></section>` : ''}`;
+    wire();
+  }
 
-    root = view.querySelector('.cal-card');
-    view.querySelector('#cal-special').addEventListener('change', e => {
+  // Çizimden sonra: süzgeç ve tercih alanları
+  function wire() {
+    root = view.querySelector('.cal-card, .aj-card');
+    const spBox = view.querySelector('#cal-special');
+    if (spBox) spBox.addEventListener('change', e => {
       showSpecial = e.target.checked;
       try { localStorage.setItem(SPECIAL_PREF, showSpecial ? '1' : '0'); } catch { /* tercih kaydedilemezse sorun değil */ }
       draw().catch(err => toast(err.message, 'error'));
@@ -203,6 +319,7 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
     view.querySelectorAll('[data-flt]').forEach(el => el.addEventListener('change', () => { filters[el.dataset.flt] = el.value; draw().catch(err => toast(err.message, 'error')); }));
     const clr = view.querySelector('[data-flt-clear]');
     if (clr) clr.addEventListener('click', () => { Object.keys(filters).forEach(k => { filters[k] = ''; }); draw().catch(err => toast(err.message, 'error')); });
+    if (embedded) { thumbs(); if (mode === 'liste') scrollToToday(); }
   }
 
   // Geçmiş günler: içerik planlanmaz, içerik oraya taşınmaz (var olan içerikler açılıp görülebilir)
@@ -247,7 +364,7 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
   }
 
   // Sayfa değişince bu takvimin çizimi DOM'dan kalkar; görünüm öğesinde (ör. #view) kalan eski işleyiciler
-  // iç içe çizilen başka bir takvimin (Çalışma masası) olaylarını işlemesin
+  // iç içe çizilen başka bir takvimin (Ajanda) olaylarını işlemesin
   const alive = () => Boolean(root && root.isConnected);
   view.onclick = async e => {
     if (!alive()) return;
@@ -264,6 +381,17 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
     }
     const spu = t.closest('[data-special-up]');
     if (spu) { const s = upcoming.find(x => `${x.date}|${x.name}` === spu.dataset.specialUp); if (s) specialModal(s); return; }
+    if (embedded) {
+      const ex = t.closest('[data-expand]');
+      if (ex) { const k = ex.dataset.expand; if (!openDays.delete(k)) openDays.add(k); await draw(); const b = view.querySelector(`[data-expand="${k}"]`); if (b) b.focus(); return; }
+      const pick = t.closest('[data-brand-pick]');
+      if (pick) { brandFilter = brandFilter === pick.dataset.brandPick ? '' : pick.dataset.brandPick; filters.pillar = ''; return draw(); }
+      if (t.closest('[data-up-more]')) return pickModal('Yaklaşan özel günler', soon().map((u, i) => `<button type="button" class="aj-pill" data-pick="${i}"><b>${esc(fmtDate(new Date(`${u.date}T12:00:00`), { day: 'numeric', month: 'short' }))}</b> · ${esc(u.name)}</button>`).join(''), i => specialModal(soon()[Number(i)]));
+      if (t.closest('[data-unsched]')) {
+        return pickModal('Tarihsiz içerikler', unscheduled.map(c => `<button type="button" class="aj-row" data-pick="${esc(c.id)}" style="--c:${color(c)}">${platformIcon(c.platform)}<b>${esc(c.title)}</b><span class="brand-dot"><i style="background:${color(c)}"></i>${esc(c.brandName)}</span><span class="status-badge status-${esc(c.status)}">${esc(c.statusLabel)}</span></button>`).join(''),
+          id => contentModal({ content: unscheduled.find(x => x.id === id), onSaved: () => draw() }));
+      }
+    }
     const item = t.closest('[data-item]');
     if (item) {
       const c = items.concat(unscheduled).find(x => x.id === item.dataset.item);
@@ -274,7 +402,7 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
     const nav = t.closest('[data-nav]');
     if (nav) {
       const step = Number(nav.dataset.nav);
-      cursor = mode === 'ay' ? new Date(cursor.getFullYear(), cursor.getMonth() + step, 1) : addDays(cursor, 7 * step);
+      cursor = mode !== 'hafta' ? new Date(cursor.getFullYear(), cursor.getMonth() + step, 1) : addDays(cursor, 7 * step);
       return draw();
     }
     if (t.closest('[data-today]')) { cursor = startOfDay(new Date()); return draw(); }
@@ -294,7 +422,7 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
 
   // S.3: Sürükle-bırak: içeriği başka bir güne taşı (saat aynı kalır)
   let dragId = null;
-  const dropZone = t => t && t.closest && t.closest('.cal-cell[data-day]:not(.past), .cw-col[data-day]:not(.past)');
+  const dropZone = t => t && t.closest && t.closest('.cal-cell[data-day]:not(.past), .cw-col[data-day]:not(.past), .aj-col[data-day]:not(.past)');
   view.ondragstart = e => {
     const it = alive() && e.target.closest && e.target.closest('[data-item][draggable]');
     if (!it) return;
@@ -338,6 +466,7 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
   };
 
   await draw();
+  return { planNew: () => plan(addDays(startOfDay(new Date()), 1).getTime()) };
 }
 
 // 8.16 Haftalık plan sihirbazı: N içerik → taslak (fikir havuzu, Reels havuzu, özel günler, aylık hedef) → düzenle → takvime yaz

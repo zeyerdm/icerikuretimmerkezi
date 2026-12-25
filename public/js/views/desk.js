@@ -1,105 +1,132 @@
-// Çalışma masası: ortada büyük içerik takvimi, solda görevler, sağda notlar (kompakt widget kartlar).
-// Takvim, İçerik Takvimi sayfasının kendisidir (aylık/haftalık, özel günler, marka filtresi, planlama).
-// Görev ve not kartları mevcut API ve pencereleri kullanır; tam sayfa listeler "Tümü" bağlantısıyla açılır.
+// Ajanda: solda bütün markaların takvimi (hafta, ay, liste), sağda "Çalışma alanım" (görevler ve notlar, sekmeli).
+// Takvim, marka takvimiyle aynı bileşendir (calendar.js, embedded). Görev ve not için mevcut API ve pencereler
+// kullanılır; tam sayfa listeler panelin altındaki bağlantıyla açılır. Panel daraltılabilir; seçim hatırlanır.
 import { api } from '../api.js';
-import { esc, icon, toast, pageHead, fmtDate, dateKey, addDays, startOfWeek, timeAgo, busy } from '../ui.js';
+import { esc, icon, toast, fmtDate, dateKey, addDays, timeAgo, busy } from '../ui.js';
 import { renderCalendar } from './calendar.js';
 import { taskModal, noteModal } from './forms.js';
 
+const PANEL = 'ium.agenda.panel';
+const TAB = 'ium.agenda.tab';
+const read = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* tercih kaydedilemezse sorun değil */ } };
+const DONE_SHOWN = 5; // son 7 günde biten görevlerden gösterilecek en çok sayı
+
 export async function renderDesk(view) {
-  view.innerHTML = `
-    ${pageHead({ title: 'Çalışma masası', desc: 'Takvimin, yapılacakların ve notların tek ekranda. Bir güne tıklayarak içerik planla.' })}
-    <div class="desk">
-      <aside class="widget desk-tasks" id="desk-tasks" aria-label="Görevler"></aside>
-      <section class="desk-cal" id="desk-cal"></section>
-      <aside class="widget desk-notes" id="desk-notes" aria-label="Notlar"></aside>
+  const open = read(PANEL) !== '0';
+  view.innerHTML = `<div class="aj-page${open ? '' : ' closed'}">
+      <section class="aj-cal" id="desk-cal" aria-label="Takvim"></section>
+      <div class="aj-side">
+        <button type="button" class="btn btn-primary aj-new" data-plan title="İçerik planla" aria-label="İçerik planla">${icon('plus')}<span>İçerik planla</span></button>
+        <aside class="card aj-panel" aria-label="Çalışma alanım">
+          <div class="aj-ph"><h2>Çalışma alanım</h2><button type="button" class="btn icon-btn btn-sm" data-panel aria-controls="aj-work"></button></div>
+          <div id="aj-work" class="aj-work"></div>
+        </aside>
+      </div>
     </div>`;
-  await Promise.all([
-    // Eski "takvim" bağlantısıyla gelindiyse aylık görünümle açılır; menüden gelince haftalık
-    renderCalendar(view.querySelector('#desk-cal'), { embedded: true, initialMode: location.hash === '#/takvim' ? 'ay' : null }),
-    taskWidget(view.querySelector('#desk-tasks')),
-    noteWidget(view.querySelector('#desk-notes'))
-  ]);
-}
-
-const head = (ic, title, count, href, extra = '') => `<div class="w-head"><span class="w-icon">${icon(ic)}</span><h2>${esc(title)}</h2>${count != null ? `<span class="w-count">${count}</span>` : ''}<span class="spacer"></span>${extra}<a class="small link" href="${href}">Tümü ›</a></div>`;
-
-// --- Görevler: hızlı ekleme, tarihe göre gruplar, tek tıkla tamamla, ilerleme çubuğu
-async function taskWidget(el) {
-  let tasks = [];
-  const today = dateKey(new Date());
-  const weekEnd = dateKey(addDays(startOfWeek(new Date()), 6));
-  const groupOf = t => !t.dueDate ? 'tarihsiz' : t.dueDate < today ? 'gecikmis' : t.dueDate === today ? 'bugun' : t.dueDate <= weekEnd ? 'hafta' : 'sonra';
-  const GROUPS = [['gecikmis', 'Gecikmiş'], ['bugun', 'Bugün'], ['hafta', 'Bu hafta'], ['sonra', 'Daha sonra'], ['tarihsiz', 'Tarihsiz']];
-  const row = t => `<li class="wt-row ${groupOf(t) === 'gecikmis' ? 'late' : ''}">
-      <button class="check-btn" data-done="${esc(t.id)}" aria-label="Tamamlandı olarak işaretle: ${esc(t.title)}"></button>
-      <button class="wt-main" data-edit="${esc(t.id)}"><span class="wt-title">${esc(t.title)}</span>
-        <span class="wt-meta">${t.dueDate ? `<span>${icon('calendar')}${esc(fmtDate(t.dueDate + 'T12:00', { day: 'numeric', month: 'short' }))}</span>` : ''}<span class="prio prio-${esc(t.priority)}">${esc(t.priorityLabel)}</span>${t.brandName ? `<span class="brand-dot"><i style="background:${esc(t.brandColor || '#999')}"></i>${esc(t.brandName)}</span>` : ''}</span></button></li>`;
-
-  async function draw() {
-    tasks = (await api.tasks({})).tasks;
-    const open = tasks.filter(t => !t.done);
-    const done = tasks.length - open.length;
-    const pct = tasks.length ? Math.round(done / tasks.length * 100) : 0;
-    el.innerHTML = `${head('tasks', 'Görevler', open.length, '#/gorevler', `<button class="btn btn-sm btn-ghost icon-btn" data-new aria-label="Ayrıntılı görev ekle" title="Ayrıntılı görev ekle">${icon('plus')}</button>`)}
-      <div class="w-progress" title="${done} / ${tasks.length} tamamlandı"><span style="width:${pct}%"></span></div><div class="xsmall muted mb-2">${done} / ${tasks.length} tamamlandı</div>
-      <form class="w-quick" id="wt-quick"><input class="input" name="title" placeholder="Görev ekle… (Enter)" maxlength="200" aria-label="Hızlı görev" data-mic><button class="btn icon-btn" type="submit" aria-label="Görev ekle">${icon('plus')}</button></form>
-      <div class="w-scroll">${open.length ? GROUPS.map(([k, label]) => { const list = open.filter(t => groupOf(t) === k); return list.length ? `<div class="w-group ${k}">${label} <span>${list.length}</span></div><ul class="wt-list">${list.map(row).join('')}</ul>` : ''; }).join('')
-        : '<div class="w-empty">' + icon('check') + '<span>Açık görev yok. Yukarıdan hızlıca ekleyebilirsin.</span></div>'}</div>`;
-    el.querySelector('#wt-quick').addEventListener('submit', async e => {
-      e.preventDefault();
-      const v = e.target.title.value.trim();
-      if (!v) return;
-      try { await busy(e.submitter, () => api.createTask({ title: v })); await draw(); el.querySelector('#wt-quick [name=title]').focus(); } catch (err) { toast(err.message, 'error'); }
-    });
-  }
-  el.onclick = async e => {
-    const d = e.target.closest('[data-done]');
-    if (d) { try { await api.updateTask(d.dataset.done, { status: 'tamamlandi' }); toast('Görev tamamlandı.', 'success'); draw(); } catch (err) { toast(err.message, 'error'); } return; }
-    const ed = e.target.closest('[data-edit]');
-    if (ed) return taskModal({ task: tasks.find(t => t.id === ed.dataset.edit), onSaved: draw });
-    if (e.target.closest('[data-new]')) return taskModal({ onSaved: draw });
+  const root = view.querySelector('.aj-page');
+  const toggle = root.querySelector('[data-panel]');
+  const label = () => {
+    const on = !root.classList.contains('closed');
+    toggle.setAttribute('aria-expanded', String(on));
+    toggle.setAttribute('aria-label', on ? 'Çalışma alanını daralt' : 'Çalışma alanını aç');
+    toggle.title = toggle.getAttribute('aria-label');
+    toggle.innerHTML = icon(on ? 'chevronRight' : 'chevronLeft');
   };
-  await draw();
+  label();
+  toggle.addEventListener('click', () => { save(PANEL, root.classList.toggle('closed') ? '0' : '1'); label(); });
+  // Eski "takvim" bağlantısıyla gelindiyse aylık görünümle açılır; menüden gelince son seçilen (ilk açılışta haftalık)
+  const cal = renderCalendar(view.querySelector('#desk-cal'), { embedded: true, initialMode: location.hash === '#/takvim' ? 'ay' : null });
+  root.querySelector('[data-plan]').addEventListener('click', () => cal.then(c => c.planNew()).catch(() => { /* takvim hatası sayfada gösterilir */ }));
+  await Promise.all([cal, workPanel(view.querySelector('#aj-work'))]);
 }
 
-// --- Notlar: hızlı not, arama, sabitlenenler üstte, tıklayınca düzenle
-async function noteWidget(el) {
+async function workPanel(el) {
+  let tab = read(TAB) === 'notes' ? 'notes' : 'tasks';
+  let tasks = [];
   let notes = [];
   let categories = [];
-  let q = '';
-  const card = n => `<article class="wn-card ${n.pinned ? 'pinned' : ''}">
-      <button class="wn-main" data-edit="${esc(n.id)}"><b>${esc(n.title || n.body.split('\n')[0].slice(0, 60))}</b><span>${esc(n.body.slice(0, 140))}${n.body.length > 140 ? '…' : ''}</span>
-        <em>${n.brandName ? `<i style="background:${esc(n.brandColor || '#999')}"></i>${esc(n.brandName)} · ` : ''}${timeAgo(n.updatedAt)}</em></button>
-      <button class="btn btn-ghost icon-btn btn-sm pin-btn ${n.pinned ? 'on' : ''}" data-pin="${esc(n.id)}" aria-pressed="${n.pinned}" aria-label="${n.pinned ? 'Sabitlemeyi kaldır' : 'Sabitle'}">${icon('pin')}</button></article>`;
-
-  async function load() { const r = await api.notes({ q }); notes = r.notes; categories = r.categories; }
-  function list() {
-    const box = el.querySelector('#wn-list');
-    box.innerHTML = notes.length ? notes.slice(0, 30).map(card).join('') : `<div class="w-empty">${icon('notes')}<span>${q ? 'Aramaya uyan not yok.' : 'Henüz not yok. Yukarıya yazıp kaydet.'}</span></div>`;
-  }
-  async function draw() {
-    await load();
-    el.innerHTML = `${head('notes', 'Notlar', notes.length, '#/notlar')}
-      <form class="w-note" id="wn-quick"><textarea class="textarea" name="body" rows="2" placeholder="Hızlı not al…" maxlength="5000" aria-label="Hızlı not" data-mic></textarea>
-        <div class="row"><label class="check small"><input type="checkbox" name="pinned"> Sabitle</label><span class="spacer"></span><button class="btn btn-sm btn-primary" type="submit">Not ekle</button></div></form>
-      <input class="input w-search" id="wn-q" type="search" placeholder="Notlarda ara" aria-label="Notlarda ara" value="${esc(q)}">
-      <div class="w-scroll" id="wn-list"></div>`;
-    list();
-    el.querySelector('#wn-quick').addEventListener('submit', async e => {
-      e.preventDefault();
-      const fd = new FormData(e.target);
-      if (!String(fd.get('body')).trim()) return e.target.body.focus();
-      try { await busy(e.submitter, () => api.createNote({ body: fd.get('body'), pinned: fd.get('pinned') === 'on' })); toast('Not kaydedildi.', 'success'); draw(); } catch (err) { toast(err.message, 'error'); }
-    });
-    let timer;
-    el.querySelector('#wn-q').addEventListener('input', e => { clearTimeout(timer); timer = setTimeout(async () => { q = e.target.value.trim(); await load(); list(); }, 250); });
-  }
-  el.onclick = async e => {
-    const pin = e.target.closest('[data-pin]');
-    if (pin) { const n = notes.find(x => x.id === pin.dataset.pin); try { await api.updateNote(n.id, { pinned: !n.pinned }); await load(); list(); } catch (err) { toast(err.message, 'error'); } return; }
-    const ed = e.target.closest('[data-edit]');
-    if (ed) noteModal({ note: notes.find(n => n.id === ed.dataset.edit), categories, onSaved: draw });
+  const today = dateKey(new Date());
+  const brandTag = x => (x.brandName ? `<span class="brand-dot"><i style="background:${esc(x.brandColor || '#999')}"></i>${esc(x.brandName)}</span>` : '');
+  const due = t => {
+    if (!t.dueDate || t.done) return '';
+    const late = t.dueDate < today;
+    return `<span class="aj-due${late ? ' late' : ''}">${late ? 'Gecikti · ' : t.dueDate === today ? 'Bugün' : ''}${t.dueDate === today ? '' : esc(fmtDate(t.dueDate + 'T12:00', { day: 'numeric', month: 'short' }))}</span>`;
   };
-  await draw();
+  const taskRow = t => `<li class="aj-task${t.done ? ' done' : ''}">
+      <button type="button" class="check-btn${t.done ? ' on' : ''}" data-done="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${t.done ? 'Tamamlanmadı olarak işaretle' : 'Tamamlandı olarak işaretle'}: ${esc(t.title)}"></button>
+      <button type="button" class="aj-main" data-edit="${esc(t.id)}"><span class="aj-tt">${esc(t.title)}</span><span class="aj-meta">${brandTag(t)}${due(t)}${t.priority === 'yuksek' && !t.done ? '<span class="prio prio-yuksek">Yüksek</span>' : ''}</span></button></li>`;
+  const noteRow = n => `<li class="aj-task${n.pinned ? ' pinned' : ''}">
+      <button type="button" class="aj-main" data-edit="${esc(n.id)}"><span class="aj-tt">${esc(n.title || n.body.split('\n')[0].slice(0, 60))}</span>${n.title ? `<span class="aj-body">${esc(n.body.slice(0, 140))}${n.body.length > 140 ? '…' : ''}</span>` : ''}<span class="aj-meta">${brandTag(n)}<span>${timeAgo(n.updatedAt)}</span></span></button>
+      <button type="button" class="btn btn-ghost icon-btn btn-sm pin-btn ${n.pinned ? 'on' : ''}" data-pin="${esc(n.id)}" aria-pressed="${n.pinned}" aria-label="${n.pinned ? 'Sabitlemeyi kaldır' : 'Sabitle'}">${icon('pin')}</button></li>`;
+
+  async function load() {
+    if (tab === 'tasks') tasks = (await api.tasks({})).tasks;
+    else ({ notes, categories } = await api.notes({}));
+  }
+  function list() {
+    const since = addDays(new Date(), -7);
+    const rows = tab === 'tasks'
+      ? tasks.filter(t => !t.done).concat(tasks.filter(t => t.done && t.completedAt && new Date(t.completedAt) >= since).sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt)).slice(0, DONE_SHOWN)).map(taskRow)
+      : notes.slice(0, 30).map(noteRow);
+    el.querySelector('#aj-list').innerHTML = rows.length ? `<ul class="aj-list">${rows.join('')}</ul>`
+      : `<div class="w-empty">${icon(tab === 'tasks' ? 'check' : 'notes')}<span>${tab === 'tasks' ? 'Açık görev yok. Artı düğmesiyle ekleyebilirsin.' : 'Henüz not yok. Artı düğmesiyle ekleyebilirsin.'}</span></div>`;
+  }
+  async function refresh() { await load(); list(); }
+  function draw() {
+    const isTask = tab === 'tasks';
+    el.innerHTML = `<div class="aj-tabs"><div class="seg" role="tablist" aria-label="Çalışma alanı">
+          <button type="button" role="tab" id="aj-tab-tasks" data-tab="tasks" aria-controls="aj-list" aria-selected="${isTask}" class="${isTask ? 'active' : ''}">Görevler</button>
+          <button type="button" role="tab" id="aj-tab-notes" data-tab="notes" aria-controls="aj-list" aria-selected="${!isTask}" class="${isTask ? '' : 'active'}">Notlar</button></div>
+        <button type="button" class="btn icon-btn btn-sm" data-quick aria-expanded="false" aria-controls="aj-quick" aria-label="${isTask ? 'Görev ekle' : 'Not ekle'}" title="${isTask ? 'Görev ekle' : 'Not ekle'}">${icon('plus')}</button></div>
+      <form class="aj-quick" id="aj-quick" hidden>
+        ${isTask ? '<input class="input" name="title" placeholder="Görev yaz, Enter ile ekle" maxlength="200" aria-label="Hızlı görev" data-mic>'
+          : '<textarea class="textarea" name="body" rows="3" placeholder="Not yaz…" maxlength="5000" aria-label="Hızlı not" data-mic></textarea><label class="check small"><input type="checkbox" name="pinned"> Sabitle</label>'}
+        <div class="row"><button type="button" class="btn btn-sm btn-ghost" data-detail>Ayrıntılı</button><span class="spacer"></span><button class="btn btn-sm btn-primary" type="submit">Ekle</button></div></form>
+      <div class="w-scroll" id="aj-list" role="tabpanel" aria-labelledby="aj-tab-${tab}"></div>
+      <a class="small link aj-all" href="${isTask ? '#/gorevler' : '#/notlar'}">${isTask ? 'Bütün görevler' : 'Bütün notlar'} ›</a>`;
+    list();
+  }
+  const quick = on => {
+    const f = el.querySelector('#aj-quick');
+    f.hidden = !on;
+    el.querySelector('[data-quick]').setAttribute('aria-expanded', String(on));
+    if (on) f.querySelector('.input, .textarea').focus();
+  };
+  const guard = fn => fn().catch(err => toast(err.message, 'error'));
+
+  el.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target;
+    const v = f.querySelector('.input, .textarea');
+    if (!v.value.trim()) return v.focus();
+    guard(async () => {
+      await busy(e.submitter, () => (tab === 'tasks' ? api.createTask({ title: v.value.trim() }) : api.createNote({ body: v.value, pinned: f.pinned.checked })));
+      f.reset();
+      await refresh();
+      v.focus();
+    });
+  });
+  el.addEventListener('click', e => {
+    const hit = s => e.target.closest(s);
+    const t = hit('[data-tab]');
+    if (t) {
+      if (t.dataset.tab === tab) return;
+      tab = t.dataset.tab; save(TAB, tab);
+      return guard(async () => { await load(); draw(); el.querySelector(`[data-tab="${tab}"]`).focus(); });
+    }
+    if (hit('[data-quick]')) return quick(el.querySelector('#aj-quick').hidden);
+    if (hit('[data-detail]')) return tab === 'tasks' ? taskModal({ onSaved: refresh }) : noteModal({ categories, onSaved: refresh });
+    const d = hit('[data-done]');
+    if (d) {
+      const x = tasks.find(y => y.id === d.dataset.done);
+      return guard(async () => { await api.updateTask(x.id, { status: x.done ? 'yapilacak' : 'tamamlandi' }); toast(x.done ? 'Görev yeniden açıldı.' : 'Görev tamamlandı.', 'success'); await refresh(); });
+    }
+    const p = hit('[data-pin]');
+    if (p) { const n = notes.find(x => x.id === p.dataset.pin); return guard(async () => { await api.updateNote(n.id, { pinned: !n.pinned }); await refresh(); }); }
+    const ed = hit('[data-edit]');
+    if (ed) return tab === 'tasks' ? taskModal({ task: tasks.find(x => x.id === ed.dataset.edit), onSaved: refresh }) : noteModal({ note: notes.find(x => x.id === ed.dataset.edit), categories, onSaved: refresh });
+  });
+  await load();
+  draw();
 }

@@ -41,7 +41,7 @@ test('ilk açılış: yönetim merkezi → marka oluştur → kimlik → kütüp
     await page.goto(srv.base + '/');
     // Uygulama marka sayfasıyla değil yönetim merkeziyle açılır
     await page.getByRole('heading', { name: 'İlk markanı oluştur' }).waitFor();
-    assert.ok(await page.getByRole('link', { name: 'Çalışma masası', exact: true }).isVisible());
+    assert.ok(await page.getByRole('link', { name: 'Ajanda', exact: true }).isVisible());
     await page.getByLabel('Marka adı').fill('Kahve Durağı');
     await page.getByLabel('Sektör').fill('Kafe');
     await page.getByRole('button', { name: 'Oluştur' }).click();
@@ -180,9 +180,9 @@ test('içerik takvimi: boş güne tıklayıp planlama, düzenleme, haftalık gö
     assert.ok((await page.locator('.cal-item').textContent()).includes('B içeriği'));
 
     // Haftalık görünüm
-    await page.getByRole('tab', { name: 'Haftalık' }).click();
-    await page.locator('.cal-week').waitFor();
-    assert.equal(await page.locator('.cw-item').count(), 1);
+    await page.getByRole('tab', { name: 'Hafta', exact: true }).click();
+    await page.locator('.aj-week').waitFor();
+    assert.equal(await page.locator('.aj-item').count(), 1);
 
     // Marka çalışma alanı takviminde yalnızca o marka; marka seçimi kilitli
     await page.goto(srv.base + `/#/m/${a.id}/takvim`);
@@ -412,7 +412,7 @@ test('tasarım kuralları: düğme boyları, her sayfada aynı başlık yapısı
   const { browser, page, problems } = await open(srv);
   try {
     const brand = (await srv.request('POST', '/api/brands/demo')).data.brand;
-    const pages = ['#/markalar', '#/takvim', '#/gorevler', '#/notlar', '#/analizler', '#/ayarlar',
+    const pages = ['#/markalar', '#/gorevler', '#/notlar', '#/analizler', '#/ayarlar',
       `#/m/${brand.id}/kimlik`, `#/m/${brand.id}/fikirler`, `#/m/${brand.id}/takvim`, `#/m/${brand.id}/arsiv`, `#/m/${brand.id}/analiz`];
     for (const hash of pages) {
       await page.goto(srv.base + '/' + hash);
@@ -464,7 +464,7 @@ test('tablet genişliği: kenar çubuğu ikonlara iner, menü ögeleri erişileb
     await page.locator('.ops .welcome').waitFor();
     const w = await page.locator('.sidebar').evaluate(e => e.getBoundingClientRect().width);
     assert.ok(w < 100, 'kenar çubuğu daralmadı: ' + w);
-    assert.ok(await page.getByRole('link', { name: 'Çalışma masası', exact: true }).isVisible());
+    assert.ok(await page.getByRole('link', { name: 'Ajanda', exact: true }).isVisible());
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, 'yatay taşma: ' + overflow);
     assert.deepEqual(problems, []);
