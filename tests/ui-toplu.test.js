@@ -416,40 +416,39 @@ test('T.30 efektler: görev tamamlamada konfeti ve ses, geri almada yok, ses kap
   } finally { await browser.close(); await srv.stop(); }
 });
 
-test('T.28 Çalışma masası düzeni: 30 görev/not ile sayfa uzamaz, üç kart üst/alt hizalı (haftalık ve aylık), #/takvim aylık açar, tablette alt alta', { skip }, async () => {
+test('T.28 Ajanda düzeni: 30 görev/not ile sayfa uzamaz, takvim ve çalışma alanı alttan hizalı (haftalık ve aylık), #/takvim aylık açar, tablette alt alta', { skip }, async () => {
   const srv = await startServer();
   await srv.request('POST', '/api/brands/demo');
   for (let i = 0; i < 30; i++) { await srv.request('POST', '/api/tasks', { title: 'Görev ' + i }); await srv.request('POST', '/api/notes', { title: 'Not ' + i, body: 'Not gövdesi ' + i }); }
   const { browser, page, problems } = await open(srv, { width: 1440, height: 900 });
   try {
-    const edges = () => page.evaluate(() => ['#desk-tasks', '.desk-cal-card', '#desk-notes'].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }));
+    const edges = () => page.evaluate(() => ['.aj-card', '.aj-panel'].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }));
     // Günün özeti şeridi geç gelebilir ve sayfayı uzatır; bu testte kapalı (şerit T.11'de test ediliyor)
-    await page.goto(srv.base + '/#/masa');
+    await page.goto(srv.base + '/#/ajanda');
     await page.evaluate(() => localStorage.setItem('ium.reminders', JSON.stringify({ summary: false })));
     await page.reload();
-    await page.locator('#desk-notes .w-scroll').waitFor();
+    await page.locator('.aj-panel .aj-list').waitFor();
     await page.locator('[data-mode="hafta"]').click();
     await page.waitForTimeout(400);
-    for (const mode of ['hafta', 'ay']) {
+    for (const mode of ['hafta', 'ay', 'liste']) {
       await page.locator(`[data-mode="${mode}"]`).click();
       await page.waitForTimeout(500);
       const e = await edges();
-      assert.ok(Math.abs(e[0][0] - e[1][0]) <= 1 && Math.abs(e[1][0] - e[2][0]) <= 1, `${mode}: üst hizalar ${JSON.stringify(e)}`);
-      assert.ok(Math.abs(e[0][1] - e[1][1]) <= 1 && Math.abs(e[1][1] - e[2][1]) <= 1, `${mode}: alt hizalar ${JSON.stringify(e)}`);
+      assert.ok(Math.abs(e[0][1] - e[1][1]) <= 1, `${mode}: alt hizalar ${JSON.stringify(e)}`);
       const h = await page.evaluate(() => [document.documentElement.scrollHeight, innerHeight]);
       assert.ok(h[0] <= h[1] + 2, `${mode}: 30 görev/notla sayfa uzamamalı ${h}`);
     }
-    // Kolonlar bağımsız kayar; not ekleme alanı görünür kalır
-    await page.locator('#desk-notes .w-scroll').evaluate(e => { e.scrollTop = 5000; });
-    assert.ok(await page.locator('#wn-quick').isVisible());
-    assert.ok(await page.locator('#desk-tasks .w-scroll').evaluate(e => e.scrollHeight > e.clientHeight), 'görev kolonu kendi içinde kayar');
+    // Liste kendi içinde kayar; ekleme düğmesi görünür kalır
+    await page.locator('#aj-list').evaluate(e => { e.scrollTop = 5000; });
+    assert.ok(await page.locator('[data-quick]').isVisible());
+    assert.ok(await page.locator('#aj-list').evaluate(e => e.scrollHeight > e.clientHeight), 'görev listesi kendi içinde kayar');
     // #/takvim aylık görünümle açılır
     await page.goto(srv.base + '/#/takvim');
     await page.locator('.cal-cell').first().waitFor();
     // Tablet: kartlar alt alta
     await page.setViewportSize({ width: 900, height: 1000 });
-    await page.goto(srv.base + '/#/masa');
-    await page.locator('#desk-notes').waitFor();
+    await page.goto(srv.base + '/#/ajanda');
+    await page.locator('.aj-panel').waitFor();
     await page.waitForTimeout(400);
     const e = await edges();
     assert.ok(e[1][0] >= e[0][1] - 1 || e[0][0] >= e[1][1] - 1, `tablette alt alta ${JSON.stringify(e)}`);

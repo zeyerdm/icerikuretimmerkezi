@@ -82,7 +82,7 @@ test('T.38 otomatik testte tur kendiliğinden açılmaz', { skip }, async () => 
   } finally { await browser.close(); await srv.stop(); }
 });
 
-test('T.37 takvimde sürükle-bırak: aylık ve Çalışma masası haftalık görünüm, saat korunur; geçmiş güne bırakılmaz', { skip }, async () => {
+test('T.37 takvimde sürükle-bırak: aylık ve Ajanda haftalık görünüm, saat korunur; geçmiş güne bırakılmaz', { skip }, async () => {
   const srv = await startServer();
   const brand = (await srv.request('POST', '/api/brands', { name: 'Sürükle' })).data.brand;
   const now = new Date();
@@ -119,17 +119,17 @@ test('T.37 takvimde sürükle-bırak: aylık ve Çalışma masası haftalık gö
     await page.waitForTimeout(400);
     assert.equal(patched, 0);
 
-    // Çalışma masası haftalık: içeriği gelecek haftaya al (bütün günleri ileri tarih), başka bir güne sürükle
+    // Ajanda haftalık: içeriği gelecek haftaya al (bütün günleri ileri tarih), başka bir güne sürükle
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7, 9, 15);
     await srv.request('PATCH', `/api/contents/${c.id}`, { scheduledAt: today.toISOString() });
-    await page.goto(srv.base + '/#/masa');
+    await page.goto(srv.base + '/#/ajanda');
     await page.locator('[data-mode="hafta"]').click();
     await page.locator('[data-nav="1"]').first().click();
-    const wItem = page.locator(`.cw-item[data-item="${c.id}"]`);
+    const wItem = page.locator(`.aj-item[data-item="${c.id}"]`);
     await wItem.waitFor();
-    const other = await page.locator(`.cw-col[data-day]:not(.past):not([data-day="${localMidnight(today)}"])`).first().getAttribute('data-day');
-    await wItem.dragTo(page.locator(`.cw-col[data-day="${other}"]`));
-    await page.locator(`.cw-col[data-day="${other}"] .cw-item[data-item="${c.id}"]`).waitFor();
+    const other = await page.locator(`.aj-col[data-day]:not(.past):not([data-day="${localMidnight(today)}"])`).first().getAttribute('data-day');
+    await wItem.dragTo(page.locator(`.aj-col[data-day="${other}"]`));
+    await page.locator(`.aj-col[data-day="${other}"] .aj-item[data-item="${c.id}"]`).waitFor();
     d = await at();
     assert.equal(localMidnight(d), Number(other));
     assert.deepEqual([d.getHours(), d.getMinutes()], [9, 15]);
@@ -162,13 +162,17 @@ test('T.39 sesli not: tanıma varsa her alanda tek mikrofon, dikte metni yazar; 
     await page.getByRole('button', { name: 'Notu kaydet' }).click();
     await page.locator('.note-card', { hasText: 'kurabiye' }).waitFor();
     assert.equal(await page.locator('#quick-note .mic-btn').count(), 1);
-    // Görevler ve Çalışma masası alanları
+    // Görevler ve Ajanda alanları
     await page.goto(srv.base + '/#/gorevler');
     await page.getByLabel('Görev', { exact: true }).waitFor();
     assert.equal(await page.locator('.mic-btn').count(), 1);
-    await page.goto(srv.base + '/#/masa');
-    await page.locator('#wn-quick .mic-btn').waitFor();
-    assert.equal(await page.locator('#wt-quick .mic-btn').count(), 1);
+    await page.goto(srv.base + '/#/ajanda');
+    for (const tab of ['tasks', 'notes']) {
+      await page.locator(`[data-tab="${tab}"]`).click();
+      await page.locator('[data-quick]').click();
+      await page.locator('#aj-quick .mic-btn').waitFor();
+      assert.equal(await page.locator('#aj-quick .mic-btn').count(), 1);
+    }
     assert.deepEqual(problems, []);
   } finally { await browser.close(); }
 
