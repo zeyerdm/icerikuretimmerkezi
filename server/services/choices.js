@@ -1,5 +1,12 @@
 // 11.6 Hazır seçenekler: kullanıcı boş kutu karşısında düşünmesin diye her soruda seçilebilir cevaplar; özel durum için
 // arayüzde her zaman "Diğer" alanı da vardır. Seçilen etiketler doğrudan ilgili alana metin olarak yazılır.
+// Sade menü: her markada Markam, Tasarla, Tasarımlarım ve Takvim görünür; bunların dışındakiler kurulumda (ya da sonradan
+// Marka kimliği → Kanallar ve içerikler'den) seçilirse açılır.
+export const MODULES = {
+  fikirler: 'İçerik fikirleri', linkedin: 'LinkedIn', prompt: 'Prompt stüdyosu', haftalik: 'Haftalık kılavuz ve iş listeleri',
+  youtube: 'YouTube kapağı', kampanya: 'Kampanya kanvası', kutuphane: 'Kütüphane ve arşiv', arastirma: 'Rakipler, analiz ve aylık rapor'
+};
+export const pickModules = v => [...new Set((Array.isArray(v) ? v : []).map(String).filter(k => Object.hasOwn(MODULES, k)))];
 export const CHOICES = {
   sector: ['Kafe / restoran', 'Giyim ve moda', 'Güzellik ve bakım', 'Sağlık ve klinik', 'Eğitim / kurs', 'E-ticaret', 'Teknoloji / yazılım', 'Spor ve fitness', 'Emlak', 'Turizm ve otel', 'Kişisel marka / içerik üreticisi', 'Hizmet (ajans, danışmanlık)'],
   audience: ['Üniversite öğrencileri', '18–24 yaş gençler', '25–34 yaş çalışanlar', 'Aileler ve ebeveynler', 'Kadınlar', 'Erkekler', 'Yerel halk / mahalle', 'Profesyoneller ve işletmeler', 'Öğrenciler ve veliler', 'Turistler'],

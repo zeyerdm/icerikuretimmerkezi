@@ -168,7 +168,7 @@ export async function renderOnboard(view, brand = null) {
     }
     bot(`<b>${esc(q.label)}</b>${q.optional ? ' <span class="small muted">(isteğe bağlı)</span>' : ''}`);
     const vals = q.values || q.options || [];
-    const chips = (multi) => `<div class="chip-row">${(q.options || []).map((o, i) => `<label class="chip-check"><input type="${multi ? 'checkbox' : 'radio'}" name="opt" value="${esc(vals[i])}"><span>${esc(o)}</span></label>`).join('')}</div>`;
+    const chips = (multi) => `<div class="chip-row">${(q.options || []).map((o, i) => `<label class="chip-check"><input type="${multi ? 'checkbox' : 'radio'}" name="opt" value="${esc(vals[i])}" ${(q.checked || []).includes(vals[i]) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div>`;
     const other = q.other ? '<input class="input mt-2" name="other" maxlength="300" placeholder="Diğer (virgülle birden çok yazabilirsin)" aria-label="Diğer">' : '';
     const skip = '<button type="button" class="btn btn-ghost" data-skip>Geç</button>';
     let body = '';
@@ -187,7 +187,7 @@ export async function renderOnboard(view, brand = null) {
       try {
         st = await busy(btn, () => api.onboardAnswer(brand.id, q.key, { value }));
         // Seçime bağlı menü (LinkedIn, YouTube…) ve marka teması beklemeden güncellenir
-        if (['channels', 'contentKinds', 'hasMascot', 'logo', 'colors'].includes(q.key)) await refreshBrands().catch(() => {});
+        if (['channels', 'contentKinds', 'modules', 'hasMascot', 'logo', 'colors'].includes(q.key)) await refreshBrands().catch(() => {});
         next();
       } catch (err) { toast(err.message, 'error'); }
     };

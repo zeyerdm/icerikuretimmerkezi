@@ -6,6 +6,7 @@
 import { badRequest, notFound, parseJson, HEX } from '../lib/http.js';
 import { transaction } from '../db.js';
 import { TTS_VOICES } from './ai/catalog.js';
+import { MODULES, pickModules } from './choices.js';
 
 export const CHANNELS = { instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', linkedin: 'LinkedIn', facebook: 'Facebook', x: 'X (Twitter)', blog: 'Web sitesi / blog' };
 export const CONTENT_KINDS = { post: 'Tek görselli post', carousel: 'Kaydırmalı post (carousel)', story: 'Hikâye (story)', reels: 'Reels / kısa video', video: 'Uzun video', yazi: 'Yazı / blog' };
@@ -44,7 +45,7 @@ const lines = v => (Array.isArray(v) ? v : String(v || '').split('\n')).map(x =>
 export function createBrandSetupService({ db, brands, memory, identity, characterBook, assets, reels = null }) {
   // Maskot cevabının tek doğrusu prompt kimliğidir (Maskot sekmesinden kapatılırsa kurulum da "yok" görür)
   const read = id => {
-    const s = Object.assign({ channels: [], contentKinds: [], hasMascot: null, hasPlace: null, done: [], accounts: {} },
+    const s = Object.assign({ channels: [], contentKinds: [], hasMascot: null, hasPlace: null, done: [], accounts: {}, modules: null },
       parseJson((db.prepare('SELECT setup FROM brands WHERE id = ?').get(id) || {}).setup, {}) || {});
     s.hasMascot = identity.get(id).hasMascot ? true : (s.hasMascot == null ? null : false);
     return s;
@@ -109,7 +110,7 @@ export function createBrandSetupService({ db, brands, memory, identity, characte
         onboardAi: (read(b.id).onboard || {}).ai || null,
         voice: reels ? reels.settings(b.id) : null,
         voices: reels ? TTS_VOICES : {},
-        options: { channels: CHANNELS, contentKinds: CONTENT_KINDS }
+        options: { channels: CHANNELS, contentKinds: CONTENT_KINDS, modules: MODULES }
       });
     },
     save(brandId, stepId, body = {}) {
@@ -124,6 +125,7 @@ export function createBrandSetupService({ db, brands, memory, identity, characte
         if (stepId === 'yapi') {
           setup.channels = pickKeys(body.channels, CHANNELS);
           setup.contentKinds = pickKeys(body.contentKinds, CONTENT_KINDS);
+          if (Array.isArray(body.modules)) setup.modules = pickModules(body.modules);
           // Gönderilmeyen (null) cevap önceki hâlinde kalır: bir soruyu cevaplamak öbürünü cevaplamış saymaz
           if (body.hasMascot != null) setup.hasMascot = bool(body.hasMascot);
           if (body.hasPlace != null) setup.hasPlace = bool(body.hasPlace);

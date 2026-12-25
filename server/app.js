@@ -640,7 +640,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
       return res.json({ brand: existing, created: false });
     }
     const brand = transaction(db, () => {
-      const b = brands.markDemo(brands.create(DEMO_BRAND).id);
+      const b = brands.markDemo(brands.create({ ...DEMO_BRAND, modules: ['fikirler', 'kutuphane'] }).id);
       DEMO_IDEAS.forEach(i => {
         const idea = ideas.create(b.id, i, 'demo');
         if (i.favorite) ideas.update(b.id, idea.id, { favorite: true });

@@ -1,5 +1,6 @@
 // Marka profili, görsel kimlik ve marka hafızası.
 // Her sorgu marka sahibine göre süzülür; bir markanın verisi başka markanın işlemine karışmaz.
+import { pickModules } from './choices.js';
 import { badRequest, notFound, newId, now, text, HEX, parseJson } from '../lib/http.js';
 import { parseFolder, folderUrl } from './drive.js';
 import { engagementRate } from './workspace.js';
@@ -98,7 +99,7 @@ export function toBrand(row) {
     isDemo: Boolean(row.is_demo),
     website: row.website || '',
     // Kurulumda seçilen kanal ve içerik türleri: menü ve sorular buna göre açılır/kapanır (boşsa hepsi açık)
-    scope: (({ channels = [], contentKinds = [], hasMascot = null }) => ({ channels, contentKinds, hasMascot }))(parseJson(row.setup, {}) || {}),
+    scope: (({ channels = [], contentKinds = [], hasMascot = null, modules = null }) => ({ channels, contentKinds, hasMascot, modules }))(parseJson(row.setup, {}) || {}),
     driveFolderId: row.drive_folder || '',
     driveFolderUrl: folderUrl(row.drive_folder || ''),
     colors: Object.assign({ primary: '', secondary: [], backgrounds: [], heading: '', body: '' }, parseJson(row.colors, {})),
@@ -161,6 +162,8 @@ export function createBrandService(db, ownerId) {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(id, ownerId, profile.name, profile.sector, profile.description, profile.audience, profile.character, profile.tone,
           profile.goals, profile.competitors, profile.slogan, JSON.stringify(colors), JSON.stringify(fonts), drive, t, t);
+      // modules verilirse marka sade menüyle açılır; verilmezse (eski markalar gibi) bütün bölümler görünür
+      if (body && Array.isArray(body.modules)) db.prepare('UPDATE brands SET setup = ? WHERE id = ?').run(JSON.stringify({ modules: pickModules(body.modules) }), id);
       logActivity(id, 'brand.created', `${profile.name} markası oluşturuldu`);
       return service.get(id);
     },

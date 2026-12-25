@@ -2,7 +2,7 @@
 // Katmanı tıkla seç, sürükle taşı (ok tuşlarıyla ince ayar); yazı, renk, font, boyut sağ panelden; logo/maskot/görsel kütüphaneden.
 import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo, fontPickerHtml } from '../ui.js';
-import { state, go, route, noMascot } from '../app.js';
+import { state, go, route, noMascot, simpleMenu } from '../app.js';
 import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
 import { drawSlide, resolveImages, pendingFocus, slideBlob, hitTest, layerBox, handlesOf, fitText, textMetrics, THUMB, drawThumb } from '../postCanvas.js';
 import { downloadBlob, safeName, drawTitle, ensureTitleFonts } from '../titlePng.js';
@@ -116,7 +116,7 @@ export async function renderPosts(view, brand, sub) {
   if (!lastTpl && defTpl) lastTpl = defTpl.id;
   view.innerHTML = `
     ${pageHead({
-      title: 'Post stüdyosu',
+      title: simpleMenu(brand) ? 'Tasarımlarım' : 'Post stüdyosu',
       actions: `<button type="button" class="btn" data-story-news title="Kurumların seni anlattığı haber / blog yazısından duyuru story'si">${icon('link')}Haberden story</button>
         <a class="btn btn-primary" href="${base(brand)}/yeni">${icon('plus')}Yeni tasarım</a>
         <details class="menu-dd"><summary class="btn">Diğer ▾</summary><div class="menu-dd-list" role="menu">
@@ -1953,6 +1953,29 @@ async function renderEditor(view, brand, id, models) {
     };
   }
 
+  // Markanın kütüphanesindeki arka planlar (kategori: Arka plan) Zemin panelinde tek tıkla seçilir; toplu yükleme de buradan
+  let ownBgs = null;
+  async function drawOwnBackgrounds(box) {
+    if (!ownBgs) ownBgs = (await api.assets(brand.id, 'background').catch(() => ({ assets: [] }))).assets;
+    const el = box.querySelector('#bg-own'); if (!el) return;
+    const cur = (slide().bgImage || {}).src;
+    el.innerHTML = `<h4 class="ed-sub">Markanın arka planları${ownBgs.length ? ` (${ownBgs.length})` : ''}</h4>
+      ${ownBgs.length ? `<div class="bg-presets bg-own-list">${ownBgs.map(a => `<button type="button" class="bg-preset bg-preset-img ${cur === a.url ? 'on' : ''}" data-bg-own="${esc(a.id)}" title="${esc(a.label)}" aria-label="${esc(a.label)}" aria-pressed="${cur === a.url}"><img src="${esc(a.thumbUrl || a.url)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
+      <label class="btn btn-sm mt-2">${icon('upload')}Arka plan yükle (görseller ya da ZIP)<input type="file" class="sr-only" id="bg-own-up" multiple accept=".zip,application/zip,image/png,image/jpeg,image/webp"></label>`;
+    el.querySelector('#bg-own-up').addEventListener('change', async e => {
+      const files = [...e.target.files]; if (!files.length) return;
+      let added = 0; let skipped = 0; let why = '';
+      toast('Arka planlar yükleniyor…');
+      for (const f of files) {
+        try {
+          if (/\.zip$/i.test(f.name)) { const r = await api.uploadAssetPack(brand.id, f, 'background', f.name.replace(/\.zip$/i, '').slice(0, 60)); added += r.added.length; skipped += r.skipped; }
+          else { await api.uploadAsset(brand.id, f, 'background', f.name.replace(/\.[^.]+$/, '').slice(0, 80)); added++; }
+        } catch (err) { skipped++; why = err.message; }
+      }
+      toast(added ? `${added} arka plan markanın kütüphanesine eklendi${skipped ? `, ${skipped} dosya atlandı` : ''}.` : why || 'Arka plan eklenemedi.', added ? 'success' : 'error', 5000);
+      ownBgs = null; drawOwnBackgrounds(box);
+    });
+  }
   async function drawPanelBody() {
     const box = $('#ed-panel-body');
     if (!box || !panel) return;
@@ -2098,6 +2121,7 @@ async function renderEditor(view, brand, id, models) {
         <div class="bg-presets">${BG_PRESETS.map((p, i) => `<button type="button" class="bg-preset" data-bg-preset="${i}" style="background:${p.g ? gradCss(p.g) : p.c}" title="${esc(p.n)}" aria-label="${esc(p.n)}"></button>`).join('')}</div>
         <h4 class="ed-sub">Hazır zemin görselleri</h4>
         <div class="bg-presets">${TEMPLATE_BACKGROUNDS.map(b => `<button type="button" class="bg-preset bg-preset-img ${bi && bi.src === b.src ? 'on' : ''}" data-bg-ready="${esc(b.src)}" style="background-image:url('${esc(b.src)}')" title="${esc(b.name)}" aria-label="${esc(b.name)}"></button>`).join('')}</div>
+        <div id="bg-own"></div>
         <h4 class="ed-sub">Zemin görseli</h4>
         ${bi ? `<div class="seg mb-2">${[['cover', 'Kapla'], ['contain', 'Sığdır']].map(([k, v]) => `<button type="button" data-bg-fit="${k}" class="${bi.fit === k ? 'active' : ''}">${v}</button>`).join('')}</div>
           <label class="small" for="bg-zoom">Ölçek</label><input type="range" id="bg-zoom" min="100" max="300" step="5" value="${bi.zoom || 100}" data-bg-img="zoom">
@@ -2110,6 +2134,7 @@ async function renderEditor(view, brand, id, models) {
         <h4 class="ed-sub">Bütün sayfalar</h4>
         <div class="stack-sm">${data.slides.length > 1 ? `<button type="button" class="btn btn-sm" data-bg-all>${icon('grid')}Bu zemini bütün sayfalara uygula</button>` : ''}
         <label class="chip-check"><input type="checkbox" id="bg-pin" ${data.bgPin ? 'checked' : ''}><span>Zemini sabitle (yeni sayfalar bu zeminle açılır)</span></label></div>`;
+      drawOwnBackgrounds(box);
       return;
     }
     if (panel === 'ai') {
@@ -3483,6 +3508,12 @@ async function renderEditor(view, brand, id, models) {
     if (t.closest('[data-remove-bg]') && layer()) return removeBg(t.closest('[data-remove-bg]'));
     if (t.closest('[data-replace-image]') && layer()) return pickAsset(a => { const l = layer(); Object.assign(l, { prevSrc: l.prevSrc || l.src, prevAssetId: l.prevAssetId || l.assetId, src: a.url, assetId: a.id }); markDirty(); redraw(); });
     if (t.closest('[data-apply-all]') && layer()) return applyAll();
+    const own = t.closest('[data-bg-own]');
+    if (own) {
+      const a = (ownBgs || []).find(x => x.id === own.dataset.bgOwn); if (!a) return;
+      slide().bgImage = Object.assign({ fit: 'cover', dim: 0 }, slide().bgImage || {}, { src: a.url });
+      markDirty(); drawPanelBody(); return redraw();
+    }
     if (t.closest('[data-bg-image]')) return pickAsset(a => { slide().bgImage = Object.assign({ fit: 'cover', dim: 0 }, slide().bgImage || {}, { src: a.url }); markDirty(); drawPanelBody(); redraw(); });
     const ready = t.closest('[data-bg-ready]');
     if (ready) { slide().bgImage = { src: ready.dataset.bgReady, fit: 'cover', dim: 0 }; markDirty(); drawPanelBody(); return redraw(); }
