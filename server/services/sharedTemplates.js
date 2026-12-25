@@ -3,10 +3,12 @@
 // başlık/gövde rengi, başlık/gövde fontu, logo, maskot, görsel). Uygulanırken bu roller hedef markanın kimliğiyle
 // değiştirilir; hedef markada karşılığı olmayan görsel alanı "Görsel alanı" kutusuna döner (başka markanın dosyası taşınmaz).
 import { newId, now, text, notFound, parseJson, HEX } from '../lib/http.js';
-import { POST_KINDS, POST_FORMATS, cleanData } from './posts.js';
+import { POST_KINDS, POST_FORMATS, TEMPLATE_BG_SRC, cleanData } from './posts.js';
 import { BUILTIN_TEMPLATES, isBuiltin } from './builtinTemplates.js';
 import { badRequest } from '../lib/http.js';
 
+// Zemin görseli: markanın dosyası başka markaya taşınmaz, uygulamayla gelen şablon zemini korunur
+const keepBg = s => (s.bgImage && TEMPLATE_BG_SRC.test(String(s.bgImage.src)) ? { bgImage: s.bgImage } : {});
 const norm = c => String(c || '').toLowerCase();
 
 // Kaynak markanın kimliğinden renk → rol eşlemesi
@@ -75,7 +77,7 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
     return {
       format: data.format,
       slides: data.slides.map(s => ({
-        bg: s.bg, bgRole: roles.get(norm(s.bg)) || null,
+        bg: s.bg, bgRole: roles.get(norm(s.bg)) || null, ...keepBg(s),
         layers: s.layers.map(l => {
           const o = Object.assign({}, l);
           if (l.color && roles.has(norm(l.color))) o.colorRole = roles.get(norm(l.color));
@@ -169,7 +171,7 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
         delete o.colorRole; delete o.fontRole; delete o.imageRole; delete o.highlightRole; delete o.bgColorRole; delete o.strokeColorRole;
         layers.push(o);
       }
-      return { bg, layers }; // zemin görseli kaynak markanın dosyası olduğu için taşınmaz
+      return { bg, ...keepBg(s), layers };
     });
     return cleanData({ format: POST_FORMATS[tpl.format] ? tpl.format : '4:5', slides, caption: '', hashtags: [] }, b.id);
   }

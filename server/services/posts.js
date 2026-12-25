@@ -38,6 +38,8 @@ export function safeSvg(svg) {
   if (/<script|<foreignObject|<iframe|<image|<!ENTITY|<\?xml-stylesheet|javascript:|\son[a-z]+\s*=|(?:xlink:)?href\s*=\s*["'](?!#)/i.test(s)) return null;
   return s;
 }
+// Uygulamayla gelen şablon zeminleri: marka dosyası değildir, her markada kullanılabilir
+export const TEMPLATE_BG_SRC = /^\/img\/sablon-zemin\/[a-z0-9-]+\.webp$/;
 const ASSET_SRC = /^\/api\/brands\/[A-Za-z0-9-]+\/assets\/[A-Za-z0-9-]+\/file$/;
 
 // Açık renk üzerinde koyu, koyu renk üzerinde beyaz yazı
@@ -377,7 +379,7 @@ export function cleanData(data, brandId) {
       if (s && (s.frame === 'acilis' || s.frame === 'kapanis')) out.frame = s.frame; // 11.12 sabit açılış/kapanış
       // Zemin görseli (kütüphaneden): kaplar ya da sığar; üstüne isteğe bağlı karartma
       if (s && s.bgImage && s.bgImage.src) {
-        if (!ASSET_SRC.test(String(s.bgImage.src)) || !own(String(s.bgImage.src))) throw badRequest('Zemin görseli bu markanın kütüphanesinden olmalı.');
+        if (!TEMPLATE_BG_SRC.test(String(s.bgImage.src)) && (!ASSET_SRC.test(String(s.bgImage.src)) || !own(String(s.bgImage.src)))) throw badRequest('Zemin görseli bu markanın kütüphanesinden olmalı.');
         const dim = Math.max(0, Math.min(80, Math.round(Number(s.bgImage.dim) || 0)));
         out.bgImage = { src: s.bgImage.src, fit: s.bgImage.fit === 'contain' ? 'contain' : 'cover', dim };
         // Konum ve ölçek: yakınlaştırma (100-300) ve kaydırma (-50..50, yüzde)

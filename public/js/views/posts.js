@@ -13,6 +13,7 @@ import { filesToZip } from '../zip.js';
 import { openColorPicker, gradCss } from '../colorPicker.js';
 import { checkDesign, applyFix } from '../designCheck.js';
 import { svgUrl } from '../stockPacks.js';
+import { TEMPLATE_BACKGROUNDS } from '../templateBackgrounds.js';
 import { notifyDone } from '../notify.js';
 import { loadRegistry, itemsFor, allItems, search as searchEls, usage as elUsage, markUsed, toggleFav, byIds, ratioOf, previewSvg, loadCustom } from '../elements.js';
 
@@ -199,7 +200,7 @@ export async function renderPosts(view, brand, sub) {
 
   // Ortak şablon kütüphanesi: bütün markalarda kullanılır; önizleme bu markanın renk, font, logo ve maskotuyla
   // Bülten şablonları (aylık / haftalık bülten, gündem notu, yeni sayı duyurusu) kendi kategorisinde ve en başta
-  const shCatOf = t => (t.builtin ? (String(t.id).startsWith('hazir-bulten-') ? 'Bülten' : String(t.id).startsWith('hazir-story-') ? 'Duyuru story' : t.kindLabel) : 'Markalardan');
+  const shCatOf = t => (t.builtin ? (String(t.id).startsWith('hazir-bulten-') ? 'Bülten' : String(t.id).startsWith('hazir-story-') ? 'Duyuru story' : String(t.id).startsWith('hazir-yilsonu-') ? 'Yıl sonu' : t.kindLabel) : 'Markalardan');
   const shCats = [...sharedTpls.reduce((m, t) => m.set(shCatOf(t), (m.get(shCatOf(t)) || 0) + 1), new Map())].sort((a, b) => (a[0] === 'Markalardan') - (b[0] === 'Markalardan') || (b[0] === 'Bülten') - (a[0] === 'Bülten') || b[1] - a[1]);
   view.insertAdjacentHTML('beforeend', `<section class="card mt-4" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span><button type="button" class="btn btn-sm btn-ghost" id="sh-stock" title="Şablonlardaki fotoğraf alanlarını markana uygun stok fotoğraflarla doldurur">${icon('image')} Şablon görselleri</button></div>
     ${sharedTpls.length ? `<div class="chips mb-3" id="sh-cats" role="group" aria-label="Şablon kategorisi"><button type="button" class="chip active" data-sh-cat="">Tümü <small>${sharedTpls.length}</small></button>${shCats.map(([k, n]) => `<button type="button" class="chip" data-sh-cat="${esc(k)}">${esc(k)} <small>${n}</small></button>`).join('')}</div><div class="post-grid" id="sh-grid">${sharedTpls.map(t => `<div class="post-card tpl-card" data-sh-item="${esc(shCatOf(t))}">
@@ -2095,6 +2096,8 @@ async function renderEditor(view, brand, id, models) {
           <button type="button" class="cp-trigger" data-cp-bg title="Renk seçici ve gradyan"><span class="cp-trigger-sw" style="background:${g ? gradCss(g) : esc(sl.bg)}"></span><span>${g ? 'Gradyan' : esc(String(sl.bg).toUpperCase())}</span></button></div></div>
         <h4 class="ed-sub">Hazır zeminler</h4>
         <div class="bg-presets">${BG_PRESETS.map((p, i) => `<button type="button" class="bg-preset" data-bg-preset="${i}" style="background:${p.g ? gradCss(p.g) : p.c}" title="${esc(p.n)}" aria-label="${esc(p.n)}"></button>`).join('')}</div>
+        <h4 class="ed-sub">Hazır zemin görselleri</h4>
+        <div class="bg-presets">${TEMPLATE_BACKGROUNDS.map(b => `<button type="button" class="bg-preset bg-preset-img ${bi && bi.src === b.src ? 'on' : ''}" data-bg-ready="${esc(b.src)}" style="background-image:url('${esc(b.src)}')" title="${esc(b.name)}" aria-label="${esc(b.name)}"></button>`).join('')}</div>
         <h4 class="ed-sub">Zemin görseli</h4>
         ${bi ? `<div class="seg mb-2">${[['cover', 'Kapla'], ['contain', 'Sığdır']].map(([k, v]) => `<button type="button" data-bg-fit="${k}" class="${bi.fit === k ? 'active' : ''}">${v}</button>`).join('')}</div>
           <label class="small" for="bg-zoom">Ölçek</label><input type="range" id="bg-zoom" min="100" max="300" step="5" value="${bi.zoom || 100}" data-bg-img="zoom">
@@ -3481,6 +3484,8 @@ async function renderEditor(view, brand, id, models) {
     if (t.closest('[data-replace-image]') && layer()) return pickAsset(a => { const l = layer(); Object.assign(l, { prevSrc: l.prevSrc || l.src, prevAssetId: l.prevAssetId || l.assetId, src: a.url, assetId: a.id }); markDirty(); redraw(); });
     if (t.closest('[data-apply-all]') && layer()) return applyAll();
     if (t.closest('[data-bg-image]')) return pickAsset(a => { slide().bgImage = Object.assign({ fit: 'cover', dim: 0 }, slide().bgImage || {}, { src: a.url }); markDirty(); drawPanelBody(); redraw(); });
+    const ready = t.closest('[data-bg-ready]');
+    if (ready) { slide().bgImage = { src: ready.dataset.bgReady, fit: 'cover', dim: 0 }; markDirty(); drawPanelBody(); return redraw(); }
     if (t.closest('[data-bg-remove]')) { delete slide().bgImage; markDirty(); drawPanelBody(); return redraw(); }
     const fit2 = t.closest('[data-bg-fit]');
     if (fit2 && slide().bgImage) { slide().bgImage.fit = fit2.dataset.bgFit; markDirty(); drawPanelBody(); return redraw(); }
