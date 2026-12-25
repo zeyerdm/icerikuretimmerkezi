@@ -48,6 +48,7 @@ export function createCompareService({ db, ai, brands, prompts = null }) {
       const prompt = composed ? composed.prompt
         : (brand ? `Bu içerik şu marka için: aşağıdaki marka bilgisine ve iletişim diline uy.\n\nMARKA HAFIZASI:\n${brands.memory(brand.id)}\n\n` : '') + COMPARE_KINDS[kind].build(b);
 
+      ai.guardCompare(refs, prompt);
       const settled = await Promise.allSettled(refs.map(ref => ai.runOne(ref, { task: 'karsilastirma', brandId: brand ? brand.id : null, prompt, json: Boolean(composed) })));
       const results = settled.map((s, i) => {
         if (s.status !== 'fulfilled') return { ref: refs[i], label: ai.labelOf(refs[i]), ok: false, error: s.reason && s.reason.message ? s.reason.message : 'Bilinmeyen hata' };

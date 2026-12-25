@@ -4,9 +4,9 @@ import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, busy, errorNotice } from '../ui.js';
 import { state, refreshBrands, renderChrome, go } from '../app.js';
 import { settingsTabs } from './settings.js';
-import { budgetNote } from '../aiPicker.js';
+import { budgetNote, resetAiModels } from '../aiPicker.js';
 
-const TABS = [['karsilastir', 'Karşılaştır', '#/ai'], ['modeller', 'Sağlayıcılar ve modeller', '#/ai/modeller'], ['harcama', 'Harcama', '#/ai/harcama']];
+const TABS = [['karsilastir', 'Karşılaştır', '#/ai'], ['modeller', 'Sağlayıcılar ve modeller', '#/ai/modeller'], ['izin', 'Kullanım izni', '#/ai/izin'], ['harcama', 'Harcama', '#/ai/harcama']];
 const SOURCE_LABEL = { resmi: 'resmî fiyat', yaklasik: 'yaklaşık', canli: 'canlı (OpenRouter)', elle: 'elle girildi' };
 // "Bir Reels senaryosu" tahmini: marka hafızası + şablon ≈ 2.000 girdi, senaryo ≈ 1.500 çıktı token
 const EST = { input: 2000, output: 1500 };
@@ -39,6 +39,7 @@ export async function renderAi(view, tab = 'karsilastir') {
   };
   const body = view.querySelector('#ai-body');
   if (tab === 'modeller') return renderProviders(body, ov, view);
+  if (tab === 'izin') return renderPolicy(body, ov, view);
   if (tab === 'harcama') return renderSpend(body, ov, view);
   return renderCompare(body, ov, connected, view);
 }
@@ -60,6 +61,48 @@ function modelOptions(ov, lists, selected, { allowNone = false, noneLabel = 'Yed
     return opts.length ? `<optgroup label="${esc(p.label)}">${opts.map(o => `<option value="${esc(o.ref)}" ${o.ref === selected ? 'selected' : ''} ${o.off && o.ref !== selected ? 'disabled' : ''}>${esc(o.label)}</option>`).join('')}</optgroup>` : '';
   }).join('');
   return (allowNone ? `<option value="">${esc(noneLabel)}</option>` : '') + groups;
+}
+
+// ---------------------------------------------------------------- Kullanım izni
+function renderPolicy(body, ov, view) {
+  const p = ov.policy;
+  body.innerHTML = `<form class="card" id="policy-form">
+    <div class="card-head"><h3>Yapay zekâ ne zaman kullanılsın?</h3></div>
+    <div class="policy-modes" role="radiogroup" aria-label="Yapay zekâ kullanım seçeneği">
+      ${Object.entries(p.modes).map(([id, m]) => `<label class="ai-opt"><input type="radio" name="mode" value="${id}" ${p.mode === id ? 'checked' : ''}><span><b>${esc(m.label)}</b><span class="small muted">${esc(m.hint)}</span></span></label>`).join('')}
+    </div>
+    <fieldset class="policy-limits" id="policy-limits">
+      <legend class="sr-only">Limitli kullanım ayarları</legend>
+      <div class="row wrap">
+        <div class="field"><label for="pl-month">Aylık sınır ($)</label><input class="input w-sm" id="pl-month" type="number" min="0.5" step="0.5" value="${ov.budget.monthlyUsd || ''}"></div>
+        <div class="field"><label for="pl-each">İşlem başına sınır ($)</label><input class="input w-sm" id="pl-each" type="number" min="0" step="0.01" value="${ov.budget.confirmUsd}"><span class="hint">Aşan işlem önce sorulur. 0 = sorma.</span></div>
+      </div>
+      <h4>İzin verilen işler</h4>
+      <div class="policy-tasks">${Object.entries(p.taskLabels).map(([id, label]) => `<label class="check"><input type="checkbox" name="task" value="${id}" ${p.tasks.includes(id) ? 'checked' : ''}> ${esc(label)}</label>`).join('')}</div>
+      <label class="check"><input type="checkbox" id="pl-bg" ${p.background ? 'checked' : ''}> Sayfa açılınca ya da arka planda kendiliğinden de çalışabilsin</label>
+    </fieldset>
+    <div class="card-actions"><button class="btn btn-primary" type="submit">Kaydet</button></div>
+  </form>`;
+  const form = body.querySelector('#policy-form');
+  const mode = () => form.querySelector('[name=mode]:checked').value;
+  const draw = () => { form.querySelector('#policy-limits').hidden = mode() !== 'limitli'; };
+  form.addEventListener('change', draw);
+  draw();
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const next = { mode: mode() };
+    if (next.mode === 'limitli') {
+      Object.assign(next, { monthlyUsd: Number(form.querySelector('#pl-month').value || 0), confirmUsd: Number(form.querySelector('#pl-each').value || 0),
+        background: form.querySelector('#pl-bg').checked, tasks: [...form.querySelectorAll('[name=task]:checked')].map(x => x.value) });
+    }
+    try {
+      await busy(e.submitter, () => api.aiSavePolicy(next));
+      resetAiModels();
+      toast('Kullanım izni kaydedildi.', 'success');
+      await refreshChrome();
+      renderAi(view, 'izin');
+    } catch (err) { toast(err.message, 'error'); }
+  });
 }
 
 // ---------------------------------------------------------------- Karşılaştır

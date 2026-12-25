@@ -186,7 +186,7 @@ async function renderDossier(view, brand) {
       const url = String(fd.get('url') || '').trim();
       if (!url) throw new Error('Web sitesi adresini yaz.');
       const r = await api.onboardSite(brand.id, { url });
-      toast(`${r.found.join(' · ')}${r.aiStarted ? ' · Yapay zekâ arka planda bilgi ve fikir çıkarıyor.' : ' · Yapay zekâ bağlı olmadığı için yalnız iletişim bilgileri alındı.'}`, 'success', 9000);
+      toast(`${r.found.join(' · ')}${r.aiStarted ? ' · Yapay zekâ arka planda bilgi ve fikir çıkarıyor.' : ' · Yapay zekâ kullanılmadı, yalnız iletişim bilgileri alındı.'}`, 'success', 9000);
       renderDossier(view, brand);
     }
   }));

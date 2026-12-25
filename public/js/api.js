@@ -1,4 +1,5 @@
 // Sunucu API istemcisi: tüm istekler buradan geçer, hatalar tek biçimde fırlatılır.
+import { askAi } from './aiPermit.js';
 export class ApiError extends Error {
   constructor(status, code, message) {
     super(message);
@@ -38,8 +39,10 @@ async function request(method, url, body, headers = {}) {
     // Telefondan erişimde oturum düştüyse giriş sayfasına
     if (res.status === 401 && e.code === 'LOGIN_REQUIRED') location.href = e.login || '/giris';
     if (res.status === 403 && e.code === 'TERMS_REQUIRED') location.href = e.login || '/hesap/onay';
-    // Ücretli işlem onayı: tahmini tutar sınırı aşıyor; kullanıcı onaylarsa aynı istek onayla tekrar gönderilir
-    if (e.code === 'COST_CONFIRM') return confirmCost(e.message, () => request(method, url + (body instanceof Blob ? (url.includes('?') ? '&' : '?') + 'confirmCost=1' : ''), body instanceof Blob ? body : Object.assign({}, body || {}, { confirmCost: true }), headers));
+    // Yapay zekâ izni ya da ücret onayı: kullanıcı izin verirse aynı istek izinle, isterse yapay zekâsız tekrar gönderilir
+    if (needsAnswer(e)) return permitted(e, init.signal, flag => withSignal(init.signal, () => (body instanceof Blob
+      ? request(method, `${url}${url.includes('?') ? '&' : '?'}${flag}=1`, body, headers)
+      : request(method, url, Object.assign({}, body || {}, { [flag]: true }), headers))));
     // Sunucunun önündeki vekil (ör. nginx / Cloudflare) JSON olmayan hata döndürdüyse durum kodu gösterilir
     const fallback = res.status === 413 ? 'Dosya sunucunun kabul ettiği boyuttan büyük (413). Sunucudaki yükleme sınırının yükseltilmesi gerekiyor.' : `İstek başarısız oldu (${res.status}).`;
     throw new ApiError(res.status, e.code || 'ERROR', e.message || fallback);
@@ -47,9 +50,12 @@ async function request(method, url, body, headers = {}) {
   return data;
 }
 
-function confirmCost(message, again) {
-  if (typeof confirm === 'function' && confirm(message)) return again();
-  throw new ApiError(409, 'AI_CANCELLED', 'Vazgeçildi; ücretli işlem yapılmadı.');
+const needsAnswer = e => Boolean(e) && (e.code === 'AI_CONFIRM' || e.code === 'COST_CONFIRM');
+async function permitted(e, signal, again) {
+  const answer = await askAi(e, signal);
+  if (answer === 'izin') return again('confirmCost');
+  if (answer === 'atla') return again('aiSkip');
+  throw new ApiError(409, 'AI_CANCELLED', 'Vazgeçildi; yapay zekâ kullanılmadı.');
 }
 
 // 8.4 Akışlı istek: sunucu metni parça parça (SSE) gönderir; signal ile iptal edilir. Sonuç normal istekle aynıdır.
@@ -66,7 +72,7 @@ export async function streamRequest(method, url, body, { onDelta = () => {}, onR
     const data = await res.json().catch(() => null);
     if (!res.ok) {
       const e = (data && data.error) || {};
-      if (e.code === 'COST_CONFIRM') return confirmCost(e.message, () => streamRequest(method, url, Object.assign({}, body || {}, { confirmCost: true }), { onDelta, onReset, signal }));
+      if (needsAnswer(e)) return permitted(e, signal, flag => streamRequest(method, url, Object.assign({}, body || {}, { [flag]: true }), { onDelta, onReset, signal }));
       // Sunucunun önündeki vekil (ör. nginx / Cloudflare) JSON olmayan hata döndürdüyse durum kodu gösterilir
     const fallback = res.status === 413 ? 'Dosya sunucunun kabul ettiği boyuttan büyük (413). Sunucudaki yükleme sınırının yükseltilmesi gerekiyor.' : `İstek başarısız oldu (${res.status}).`;
     throw new ApiError(res.status, e.code || 'ERROR', e.message || fallback);
@@ -90,7 +96,7 @@ export async function streamRequest(method, url, body, { onDelta = () => {}, onR
         if (ev === 'delta') onDelta(data.t || '');
         else if (ev === 'reset') onReset();
         else if (ev === 'done') { if (data.status >= 400) throw new ApiError(data.status, 'ERROR', 'İstek başarısız oldu.'); return data.body; }
-        else if (ev === 'error' && data.error && data.error.code === 'COST_CONFIRM') { reader.cancel().catch(() => {}); return confirmCost(data.error.message, () => streamRequest(method, url, Object.assign({}, body || {}, { confirmCost: true }), { onDelta, onReset, signal })); }
+        else if (ev === 'error' && needsAnswer(data.error)) { reader.cancel().catch(() => {}); return await permitted(data.error, signal, flag => streamRequest(method, url, Object.assign({}, body || {}, { [flag]: true }), { onDelta, onReset, signal })); }
         else if (ev === 'error') { const e = data.error || {}; throw new ApiError(data.status || 500, e.code || 'ERROR', e.message || 'İstek başarısız oldu.'); }
       }
     }
@@ -136,6 +142,7 @@ export const api = {
   aiSaveTasks: tasks => request('PUT', '/api/ai/tasks', { tasks }),
   aiSmoke: () => request('POST', '/api/ai/smoke'),
   aiCheckModels: () => request('POST', '/api/ai/check-models'),
+  aiSavePolicy: body => request('PUT', '/api/ai/policy', body),
   aiSaveBudget: body => request('PUT', '/api/ai/budget', body),
   aiSavePrice: (ref, price) => request('PUT', '/api/ai/prices', { ref, price }),
   aiUsage: month => request('GET', '/api/ai/usage' + (month ? '?month=' + encodeURIComponent(month) : '')),

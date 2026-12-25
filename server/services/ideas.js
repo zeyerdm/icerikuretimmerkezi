@@ -3,6 +3,7 @@
 // 10.5 Fikir işlemleri: benzerlerini üret, favori, kullanıldı, arşiv, sil; kullanılanları toplu arşivle/sil.
 // 10.6 Tekrarın önlenmesi: fikir bir yerde kullanılınca işaretlenir; rastgele seçimlere girmez, başka yerde kullanılırken
 // ve çok benzer bir fikir eklenirken uyarı verilir.
+import { needsAnswer } from './ai/policy.js';
 import { notFound, badRequest, newId, now, text, oneOf } from '../lib/http.js';
 import { polish } from './reels/rules.js';
 
@@ -176,7 +177,7 @@ export function createIdeaService(db, { ai = null, brands = null } = {}) {
             'FİKİRLER:', lines.map((l, i) => `${i + 1}. ${l}`).join('\n'), '',
             'Sadece şu JSON biçiminde yanıt ver (her fikir için bir satır, sıra korunur):', JSON.stringify({ items: [{ n: 1, format: 'reels', category: 'egitici' }] })
           ].join('\n');
-          const out = await ai.run({ task: 'fikir', brandId, prompt, json: true, modelRef, effort: 'low', temperature: 0.2 });
+          const out = await ai.run({ task: 'fikir', brandId, prompt, json: true, modelRef, effort: 'low', temperature: 0.2, what: 'Fikirleri türüne ve kategorisine ayırma', optional: true });
           for (const it of (out.output && Array.isArray(out.output.items) ? out.output.items : [])) {
             const i = Number(it && it.n) - 1;
             if (!guess[i]) continue;
@@ -184,7 +185,10 @@ export function createIdeaService(db, { ai = null, brands = null } = {}) {
             if (IDEA_CATEGORIES[it.category]) guess[i].category = it.category;
           }
           ai_ = { model: out.servedRef || out.ref, modelLabel: ai.labelOf(out.servedRef || out.ref), cost: out.cost, ms: out.ms };
-        } catch (err) { aiNote = `Yapay zekâ sınıflandıramadı (${err.message}); anahtar kelimelere göre ayrıldı.`; }
+        } catch (err) {
+          if (needsAnswer(err)) throw err;
+          aiNote = err.code === 'AI_ATLANDI' || err.code === 'AI_KAPALI' ? 'Yapay zekâ kullanılmadı; anahtar kelimelere göre ayrıldı.' : `Yapay zekâ sınıflandıramadı (${err.message}); anahtar kelimelere göre ayrıldı.`;
+        }
       }
       const added = []; const skipped = [];
       lines.forEach((l, i) => {

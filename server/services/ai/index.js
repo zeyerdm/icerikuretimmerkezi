@@ -9,12 +9,14 @@ import { createOpenAiCompatibleProvider } from './providers/openai.js';
 import { cancelled } from './providers/common.js';
 import { currentStream } from '../../lib/streamCtx.js';
 import { usageScope, costCtx } from '../../lib/usageCtx.js';
+import { POLICY_MODES, POLICY_TASKS, normalizePolicy, permissionError } from './policy.js';
 
 const TASKS_SETTING = 'ai.tasks';
 const BUDGET_SETTING = 'ai.budget';
 const PRICES_SETTING = 'ai.prices';
 const IMAGE_SETTING = 'ai.imageModel';
 const UNAVAILABLE = 'ai.unavailable'; // erişilemeyen model ref'leri (JSON dizi)
+const POLICY_SETTING = 'ai.policy';
 const keySetting = id => `ai.${id}.apiKey`;
 export const GEMINI_TEXT_MODELS = MODELS.filter(m => m.provider === 'gemini').map(m => m.id);
 // İşe göre hız (düşünme derinliği): Hızlı = düşünme kapalı / az, Dengeli = orta, Derin = modelin kendi varsayılanı.
@@ -32,7 +34,7 @@ const RETRY_DELAYS = [1500, 4000];
 const BUSY_MS = 3 * 60 * 1000; // yoğun diyen model bu süre en sona alınır
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export function createAiService(settings, { db, provider: legacyProvider, fetchImpl, providers: overrides = {}, retryDelays = RETRY_DELAYS, allowEnvKeys = true } = {}) {
+export function createAiService(settings, { db, provider: legacyProvider, fetchImpl, providers: overrides = {}, retryDelays = RETRY_DELAYS, allowEnvKeys = true, defaultPolicy = null } = {}) {
   // Çevrimiçi (çok hesaplı) sürümde sunucunun ortam değişkenindeki anahtar hiçbir hesaba verilmez:
   // her kullanıcı kendi anahtarını bağlar (allowEnvKeys: false).
   const envKey = id => (allowEnvKeys ? process.env[PROVIDERS[id].env] || '' : '');
@@ -95,11 +97,37 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
   }
 
   const budget = () => Object.assign({ monthlyUsd: 0, warnPercent: 80, confirmUsd: 0.1 }, parseJson(settings.get(BUDGET_SETTING) || '{}', {}));
-  // Ücretli işlem onayı: tahmini tutar sınırı aşarsa (ve istekte onay yoksa) 409 COST_CONFIRM; istemci sorar, onaylanınca tekrar gönderir.
-  // 0 = hiç sorma. Arka plan işlerinde (bağlam yok) sorulmaz.
-  function guardCost(estimate, what) {
+  // --- Kullanım politikası: bütün yapay zekâ çağrıları bu kilitten geçer ---
+  const policy = () => normalizePolicy(parseJson(settings.get(POLICY_SETTING) || 'null', null) || defaultPolicy);
+  const isOff = () => policy().mode === 'kapali';
+  // Kilit her çağrıda ayarı yeniden okur; politika iş sürerken değişirse sonraki çağrı durur.
+  // Kontrollü: istekte açık izin yoksa 409 AI_CONFIRM. Limitli: izinli işler sınırlar içinde sorulmadan çalışır; işlem başına
+  // sınırı aşan ya da fiyatı bilinmeyen işlem sorulur. İstek bağlamı olmayan çağrı arka plan işidir ve kullanıcıya sorulamaz.
+  function guard({ what, task = null, ref = null, estimate = 0, known = estimate > 0, optional = false }) {
+    const p = policy();
     const st = costCtx.getStore();
-    if (!st || st.confirmed || !(estimate > 0)) return;
+    const free = Boolean(ref) && (parseRef(ref) || {}).provider === 'fake'; // yalnız testlerdeki sahte sağlayıcı
+    if (p.mode === 'kapali') throw new HttpError(403, 'AI_KAPALI', 'Yapay zekâ kapalı (Tamamen tokensız). Açmak için Ayarlar → Yapay zekâ → Kullanım izni.');
+    if (st && st.skip) throw new HttpError(409, 'AI_ATLANDI', 'Bu işlem yapay zekâ kullanılmadan yapılıyor.');
+    if (p.mode === 'limitli') {
+      if (task && !p.tasks.includes(task)) throw new HttpError(403, 'AI_IZIN_YOK', `"${POLICY_TASKS[task] || task}" için yapay zekâ izni kapalı. Ayarlar → Yapay zekâ → Kullanım izni bölümünden açabilirsin.`);
+      const b = budgetStatus();
+      if (b.monthlyUsd > 0 && b.spent + estimate > b.monthlyUsd) throw new HttpError(402, 'AI_BUDGET', `Bu işlem aylık sınırı aşıyor (harcanan ${b.spent.toFixed(2)} $, tahmini ${estimate.toFixed(3)} $, sınır ${b.monthlyUsd} $).`);
+    }
+    if (st && st.confirmed) return;
+    const lim = Number(budget().confirmUsd) || 0;
+    if (!st) {
+      if (p.mode === 'limitli' && p.background && (known || free) && !(lim > 0 && estimate > lim)) return;
+      throw new HttpError(403, 'AI_ARKA_PLAN', 'Bu yapay zekâ işi kendiliğinden başlatılmadı: arka planda kullanım kapalı ya da sınırın dışında.');
+    }
+    const ask = () => permissionError({ what, estimate, known, model: ref && !free ? labelOf(ref) : '', optional });
+    if (p.mode === 'kontrollu') throw ask();
+    if (!known && !free) throw ask();
+    guardCost(estimate, what);
+  }
+  // Ücretli işlem onayı (limitli kullanım): tahmini tutar işlem başına sınırı aşarsa 409 COST_CONFIRM. 0 = sorma.
+  function guardCost(estimate, what) {
+    if (!(estimate > 0)) return;
     const lim = Number(budget().confirmUsd) || 0;
     if (lim > 0 && estimate > lim) throw new HttpError(409, 'COST_CONFIRM', `${what} yaklaşık $${estimate.toFixed(3)} tutacak (işlem başına onay sınırı $${lim}). Devam edilsin mi?`);
   }
@@ -171,7 +199,8 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
   }
 
   // İş için atanan modelle (ya da o an seçilen modelle) çalıştırır; geçici bir hata olursa işin yedek modeline geçer
-  async function run({ task = 'fikir', brandId = null, prompt, json = false, temperature = 0.8, modelRef = null, images = [], videoUrl = null, effort = null }) {
+  async function run({ task = 'fikir', brandId = null, prompt, json = false, temperature = 0.8, modelRef = null, images = [], videoUrl = null, effort = null, what = null, optional = false }) {
+    if (isOff()) guard({});
     checkBudget();
     const a = assignment(task);
     let primary = a.primary;
@@ -182,7 +211,7 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
       primary = modelRef;
     }
     if (!primary) throw new HttpError(409, 'AI_NOT_CONFIGURED', 'AI bağlı değil. Yapay zekâ → Sağlayıcılar bölümünden bir anahtar ekle.');
-    guardCost(estimateText(primary, String(prompt || '').length), 'Bu yapay zekâ işlemi');
+    guard({ what: what || (TASKS[task] ? TASKS[task].label : 'Yapay zekâ işlemi'), task, ref: primary, estimate: estimateText(primary, String(prompt || '').length), known: Boolean(priceFor(primary)), optional });
     // Yedek: işe atanmış yedek model; yoksa aynı sağlayıcının hafif modeli (ör. Gemini Flash → Flash Lite)
     let fb = a.fallback && a.fallback !== primary ? a.fallback : null;
     if (!fb) {
@@ -262,6 +291,7 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
     };
   }
   async function image({ brandId = null, prompt, modelRef: ref = null, aspect = '1:1', refs = [], keepAspect = false }) {
+    if (isOff()) guard({});
     checkBudget();
     const chosen = ref || imageDefault();
     if (!chosen) throw new HttpError(409, 'AI_IMAGE_NOT_CONFIGURED', 'Görsel üretimi için Gemini, OpenAI ya da OpenRouter anahtarı gerekli. Yapay zekâ → Sağlayıcılar bölümünden ekle.');
@@ -270,7 +300,7 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
     if (!isConfigured(p.provider)) throw new HttpError(409, 'AI_NOT_CONFIGURED', `${PROVIDERS[p.provider].label} bağlı değil.`);
     if (!IMAGE_ASPECTS[aspect]) throw badRequest('Geçersiz görsel oranı.');
     const cat = imageCatalog(chosen);
-    guardCost(cat ? cat.perImage : 0, 'Bu görsel');
+    guard({ what: 'Görsel üretimi', task: 'gorsel', ref: chosen, estimate: cat ? cat.perImage : 0 });
     const started = Date.now();
     try {
       const r = await providers[p.provider].image({ model: p.id, prompt, aspect: keepAspect ? null : aspect, refs: cat && cat.refs === false ? [] : refs });
@@ -288,12 +318,15 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
     return { configured: isConfigured('gemini'), voices: TTS_VOICES, models: TTS_MODELS.map(m => Object.assign({}, m, { ref: modelRef(m.provider, m.id) })), default: modelRef('gemini', TTS_MODELS[0].id) };
   }
   async function speech({ brandId = null, text, voice = 'Kore', modelRef: ref = null }) {
+    if (isOff()) guard({});
     checkBudget();
     if (!isConfigured('gemini') || !providers.gemini.speech) throw new HttpError(409, 'AI_TTS_NOT_CONFIGURED', 'Seslendirme için Google Gemini anahtarı gerekli. Yapay zekâ → Sağlayıcılar bölümünden ekle.');
     const chosen = ref || modelRef('gemini', TTS_MODELS[0].id);
     const cat = TTS_MODELS.find(m => modelRef(m.provider, m.id) === chosen);
     if (!cat) throw badRequest('Geçersiz seslendirme modeli.');
     if (!TTS_VOICES[voice]) throw badRequest('Geçersiz ses.');
+    // Konuşma ≈ saniyede 25 ses token'ı, 14 karakter
+    guard({ what: 'Seslendirme', task: 'seslendirme', ref: chosen, estimate: ((String(text).length / 3.5) * cat.price.input + (String(text).length / 14) * 25 * cat.price.output) / 1e6 });
     const started = Date.now();
     try {
       const r = await providers.gemini.speech({ model: cat.id, text, voice });
@@ -313,13 +346,14 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
       models: VIDEO_MODELS.map(m => Object.assign({}, m, { ref: modelRef(m.provider, m.id), cost: m.perSecond * m.seconds })) };
   }
   async function videoStart({ prompt, modelRef: ref = null, aspect = '9:16' }) {
+    if (isOff()) guard({});
     checkBudget();
     if (!videoOverview().configured) throw new HttpError(409, 'AI_VIDEO_NOT_CONFIGURED', 'Video üretimi için Google Gemini anahtarı (Veo erişimiyle) gerekli.');
     const chosen = ref || videoOverview().default;
     const cat = videoCat(chosen);
     if (!cat) throw badRequest('Geçersiz video modeli.');
     if (!VIDEO_ASPECTS[aspect]) throw badRequest('Geçersiz video oranı.');
-    guardCost(cat.perSecond * cat.seconds, `${cat.seconds} saniyelik video`);
+    guard({ what: `${cat.seconds} saniyelik video`, task: 'video', ref: chosen, estimate: cat.perSecond * cat.seconds });
     const r = await providers.gemini.videoStart({ model: cat.id, prompt, aspect });
     return { operation: r.operation, ref: chosen, label: cat.label };
   }
@@ -350,9 +384,24 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
 
   const service = {
     // Toplu iş onayı: kuyruğa alırken toplam tahmini tutar (arka plandaki işler ayrıca sorulmaz)
-    guardBatch(calls, modelRef = null, task = 'yazim') {
+    guardBatch(calls, modelRef = null, task = 'yazim', { what = `${calls} yapay zekâ işlemi (toplu üretim)`, optional = false } = {}) {
       const ref = modelRef || assignment(task).primary;
-      guardCost(calls * estimateText(ref, 8000, 3000), `${calls} yapay zekâ işlemi (toplu üretim)`);
+      guard({ what, task, ref, estimate: calls * estimateText(ref, 8000, 3000), known: Boolean(ref && priceFor(ref)), optional });
+    },
+    policy,
+    isOff,
+    policyView: () => Object.assign(policy(), { modes: POLICY_MODES, taskLabels: POLICY_TASKS }),
+    // Limitli kullanım aylık sınır olmadan açılamaz; sınır ve politika birlikte kaydedilir
+    setPolicy({ mode, background, tasks, monthlyUsd, confirmUsd } = {}) {
+      const cur = policy();
+      const next = { mode: mode === undefined ? cur.mode : mode, background: background === undefined ? cur.background : background === true, tasks: tasks === undefined ? cur.tasks : tasks };
+      if (!Object.hasOwn(POLICY_MODES, String(next.mode))) throw badRequest('Geçersiz yapay zekâ kullanım seçeneği.');
+      if (!Array.isArray(next.tasks) || next.tasks.some(t => !Object.hasOwn(POLICY_TASKS, String(t)))) throw badRequest('Geçersiz iş izni.');
+      if (next.mode === 'limitli' && !(Number(monthlyUsd === undefined ? budget().monthlyUsd : monthlyUsd) > 0)) throw badRequest('Limitli kullanım için aylık sınır gir (0\'dan büyük olmalı).');
+      const old = settings.get(POLICY_SETTING);
+      settings.set(POLICY_SETTING, JSON.stringify(next));
+      try { if (monthlyUsd !== undefined || confirmUsd !== undefined) service.setBudget({ monthlyUsd, confirmUsd }); } catch (err) { settings.set(POLICY_SETTING, old || ''); throw err; }
+      return service.policyView();
     },
     openrouterCredits,
     providers,
@@ -380,7 +429,9 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
       const p = a.primary && parseRef(a.primary);
       const gKey = getKey('gemini');
       return {
-        configured: Boolean(a.primary),
+        configured: Boolean(a.primary) && !isOff(), // tokensız kullanımda ekranlar yapay zekâ düğmelerini göstermez
+        connected: Boolean(a.primary),
+        policy: { mode: policy().mode, background: policy().background },
         provider: p ? p.provider : null,
         providerLabel: p ? (PROVIDERS[p.provider] || { label: providers[p.provider].label }).label : null,
         model: p ? labelOf(a.primary) : null,
@@ -412,6 +463,7 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
     // Günde bir kez (açılışta) model listesi kontrolü: ücretsizdir (yalnız liste çekilir, üretim yapılmaz); kapanan
     // modeller "erişilemez" işaretlenir ve yedek zincirinde atlanır
     async dailyModelCheck() {
+      if (isOff()) return null;
       const last = Date.parse(settings.get('ai.lastModelCheck') || '') || 0;
       if (Date.now() - last < 24 * 3600 * 1000) return null;
       if (!['anthropic', 'openai', 'gemini'].some(isConfigured)) return null;
@@ -419,6 +471,8 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
       return service.checkModels();
     },
     async smokeTest() {
+      const refs = Object.keys(TASKS).map(t => assignment(t).primary).filter(Boolean);
+      guard({ what: `${refs.length} model denemesi`, ref: refs[0] || null, estimate: refs.reduce((n, r) => n + estimateText(r, 60, 20), 0), known: refs.every(r => priceFor(r)) });
       const rows = [];
       const bad = new Set(unavailable());
       for (const [task, t] of Object.entries(TASKS)) {
@@ -453,6 +507,7 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
         speeds: Object.fromEntries(Object.entries(SPEEDS).map(([k, v]) => [k, v.label])),
         tasks: Object.entries(TASKS).map(([id, t]) => Object.assign({ id }, t, assignment(id), { primaryLabel: assignment(id).primary ? labelOf(assignment(id).primary) : null, primaryUnavailable: unavailable().includes(assignment(id).primary), primaryPrice: assignment(id).primary ? priceFor(assignment(id).primary) : null })),
         budget: budgetStatus(),
+        policy: service.policyView(),
         priceOverrides: priceOverrides()
       };
     },
@@ -499,6 +554,7 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
       if (monthlyUsd !== undefined) {
         const v = Number(monthlyUsd);
         if (!Number.isFinite(v) || v < 0 || v > 100000) throw badRequest('Aylık sınır 0 ile 100000 $ arasında olmalı (0 = sınırsız).');
+        if (v === 0 && settings.get(POLICY_SETTING) && policy().mode === 'limitli') throw badRequest('Limitli kullanımda aylık sınır 0 olamaz. Önce Kullanım izni bölümünden seçeneği değiştir.');
         b.monthlyUsd = Math.round(v * 100) / 100;
       }
       if (warnPercent !== undefined) {
@@ -555,7 +611,19 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
     },
 
     run,
-    runOne: async (ref, opts) => { checkBudget(); return runOne(ref, opts); },
+    runOne: async (ref, opts) => {
+      if (isOff()) guard({});
+      checkBudget();
+      guard({ what: opts.what || 'Yapay zekâ işlemi', task: opts.task, ref, estimate: estimateText(ref, String(opts.prompt || '').length), known: Boolean(priceFor(ref)) });
+      return runOne(ref, opts);
+    },
+    // Aynı isteğin birden çok modele gönderilmesi: izin hepsi için bir kez ve kayıt açılmadan istenir
+    guardCompare(refs, prompt) {
+      if (isOff()) guard({});
+      checkBudget();
+      const unknown = refs.find(r => !priceFor(r) && (parseRef(r) || {}).provider !== 'fake');
+      guard({ what: `Model karşılaştırma (${refs.map(labelOf).join(', ')})`, task: 'karsilastirma', ref: unknown || refs[0], estimate: refs.reduce((n, r) => n + estimateText(r, String(prompt || '').length), 0), known: refs.every(r => priceFor(r)) });
+    },
     labelOf,
     priceFor,
 

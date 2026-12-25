@@ -129,7 +129,7 @@ function securityHeaders(req, res, next) {
 
 const TOKEN_SETTING = 'update.githubToken';
 
-export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'data'), root = ROOT, aiProvider, aiProviders, fetchImpl, updateFetch, driveFetch, stockFetch, aiRetryDelays, videoPollMs, onboardReadMs, siteFetch, siteAllowPrivate = false, remoteSpawn, remoteBins, remoteAccess = process.env.REMOTE_ACCESS === '1', queueAutostart = true, restart = code => process.exit(code), hosted = false, onError = null } = {}) {
+export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'data'), root = ROOT, aiProvider, aiProviders, fetchImpl, updateFetch, driveFetch, stockFetch, aiRetryDelays, videoPollMs, onboardReadMs, siteFetch, siteAllowPrivate = false, remoteSpawn, remoteBins, remoteAccess = process.env.REMOTE_ACCESS === '1', queueAutostart = true, aiPolicy = null, restart = code => process.exit(code), hosted = false, onError = null } = {}) {
   // hosted: çok hesaplı sunucuda bir hesabın uygulaması (server/hosted). Sunucuyu ilgilendiren
   // işlemler (güncelleme, yeniden başlatma, telefon tüneli, sunucu klasörüne yedek kopyası) kapalıdır.
   if (hosted) remoteAccess = false;
@@ -137,7 +137,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const db = openDb(path.join(dataDir, 'app.db'));
   const ownerId = ensureOwner(db);
   const settings = createSettingsStore(db, createCipher(dataDir));
-  const ai = createAiService(settings, { db, provider: aiProvider, fetchImpl, providers: aiProviders, retryDelays: aiRetryDelays, allowEnvKeys: !hosted });
+  const ai = createAiService(settings, { db, provider: aiProvider, fetchImpl, providers: aiProviders, retryDelays: aiRetryDelays, allowEnvKeys: !hosted, defaultPolicy: aiPolicy });
   const brands = createBrandService(db, ownerId);
   const assets = createAssetService(db, path.join(dataDir, 'uploads'));
   const ideas = createIdeaService(db, { ai, brands });
@@ -161,7 +161,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const planLinks = createPlanLinks({ db, brands, workspace, trash });
   const designExports = createDesignExports({ db, brands, workspace });
   let promptsRef = null; // Prompt stüdyosu aşağıda kurulur; toplu Reels işleri ona buradan ulaşır
-  const queue = createGenQueue({ db, brands, posts, ideas, getPrompts: () => promptsRef, autostart: queueAutostart });
+  const queue = createGenQueue({ db, ai, brands, posts, ideas, getPrompts: () => promptsRef, autostart: queueAutostart });
   const elements = createElementService(db, path.join(dataDir, 'uploads', 'elements'));
   const perf = createPerfService({ db, ai, brands, assets });
   const shared = createSharedTemplateService({ db, ownerId, brands, assets });
@@ -243,7 +243,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   // Ücretli işlem onayı: istemci onay verdiyse (confirmCost) bu istekteki işlemler sorulmadan çalışır
   api.use((req, res, next) => {
     if (req.method === 'GET') return next();
-    costCtx.run({ confirmed: Boolean((req.body && req.body.confirmCost) || req.query.confirmCost === '1') }, next);
+    const on = k => Boolean((req.body && req.body[k] === true) || req.query[k] === '1');
+    costCtx.run({ confirmed: on('confirmCost'), skip: on('aiSkip') }, next);
   });
 
   // O2: yapay zekâ harcaması istek bağlamıyla içeriğe ya da bağlı kayda (post, prompt, senaryo) yazılır
@@ -387,6 +388,13 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.get('/ai/openrouter/credits', route(async (req, res) => res.json({ credits: await ai.openrouterCredits() })));
   api.get('/ai/models/:provider', route(async (req, res) => res.json({ models: await ai.listModels(String(req.params.provider)) })));
   api.put('/ai/tasks', (req, res) => { ai.setTasks(req.body && req.body.tasks); res.json(aiOverview()); });
+  api.put('/ai/policy', (req, res) => {
+    const before = ai.policy().mode;
+    ai.setPolicy(req.body || {});
+    const after = ai.policy().mode;
+    if (before !== after) brands.logActivity(null, 'ai.policy', `Yapay zekâ kullanımı: ${ai.policyView().modes[after].label}`);
+    res.json(aiOverview());
+  });
   api.put('/ai/budget', (req, res) => { ai.setBudget(req.body || {}); res.json(aiOverview()); });
   api.put('/ai/prices', (req, res) => {
     const body = req.body || {};
@@ -1007,7 +1015,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.put('/brands/:brandId/post-templates/:tid/match', (req, res) => res.json({ template: posts.setTemplateMatch(req.brand.id, req.params.tid, req.body || {}) }));
   // Toplu üretim kuyruğu
   api.get('/brands/:brandId/gen-jobs', (req, res) => res.json({ jobs: queue.list(req.brand.id, { batchId: req.query.batch || null, type: req.query.type }), batches: queue.batches(req.brand.id, { type: req.query.type }), statuses: queue.statuses }));
-  api.post('/brands/:brandId/gen-batches', (req, res) => { const b = req.body || {}; if (Array.isArray(b.ideaIds) && b.ideaIds.length) ai.guardBatch(b.ideaIds.length * (b.type === 'reels' ? 2 : 1), b.model || null); res.status(201).json(queue.createBatch(req.brand.id, { ideaIds: b.ideaIds, category: b.category || null, format: b.format || null, templateId: b.templateId || null, templateVersion: b.templateVersion || null, slides: b.slides, mascot: b.mascot, modelRef: b.model || null, force: Boolean(b.force), type: b.type === 'reels' ? 'reels' : 'post', scenes: b.scenes })); });
+  api.post('/brands/:brandId/gen-batches', (req, res) => { const b = req.body || {}; res.status(201).json(queue.createBatch(req.brand.id, { ideaIds: b.ideaIds, category: b.category || null, format: b.format || null, templateId: b.templateId || null, templateVersion: b.templateVersion || null, slides: b.slides, mascot: b.mascot, modelRef: b.model || null, force: Boolean(b.force), type: b.type === 'reels' ? 'reels' : 'post', scenes: b.scenes })); });
   api.post('/brands/:brandId/gen-batches/:bid/:action', (req, res) => {
     const a = req.params.action;
     if (!['pause', 'resume', 'cancel'].includes(a)) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Geçersiz işlem.' } });

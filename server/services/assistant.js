@@ -2,7 +2,7 @@
 // (fikir kaydetme/düzenleme, Reels fikir havuzu, Reels senaryosu, post tasarımı, prompt, takvim, görev).
 // Yanıt biçimi: { reply, actions: [...] }. Bilinmeyen veya geçersiz işlemler uygulanmaz; başarısız olan işlem
 // sonuç listesinde hata olarak görünür (yapılmış gibi gösterilmez).
-import { newId, now, text, parseJson } from '../lib/http.js';
+import { newId, now, text, parseJson, badRequest } from '../lib/http.js';
 import { transaction } from '../db.js';
 import { IDEA_CATEGORIES, IDEA_FORMATS } from './ideas.js';
 import { CONTENT_TYPES } from './workspace.js';
@@ -198,6 +198,8 @@ export function createAssistantService({ db, ai, brands, ideas, reels = null, po
             const p = await posts.create(brandId, { topic: topic.slice(0, 1000), kind, slides: Math.max(3, Math.min(10, Number(a.slides) || 6)) });
             results.push({ type: 'create_post', ok: true, id: p.id, title: p.title });
           } else if (a.type === 'create_image' && images) {
+            // Sohbet izni görseli kapsamaz: görselin ücreti ayrıdır
+            if (ai.policy().mode === 'kontrollu') throw badRequest('Görsel üretimi ayrı izin ister. Prompt stüdyosundan üretebilirsin.');
             const r = await images.generate(brandId, { prompt: String(a.prompt || '').slice(0, 4000), aspect: ['1:1', '4:5', '9:16', '16:9'].includes(a.aspect) ? a.aspect : '1:1', useMascot: Boolean(a.useMascot) });
             results.push({ type: 'create_image', ok: true, asset: { id: r.asset.id, url: r.asset.url }, modelLabel: r.ai.modelLabel });
           } else if (a.type === 'create_prompt' && prompts) {
@@ -256,7 +258,7 @@ export function createAssistantService({ db, ai, brands, ideas, reels = null, po
           sourceContext = sources.recentContext(brand.id, message, 8);
         }
       }
-      const response = await ai.generate(buildPrompt(brand, brands.memory(brand.id, { light: !wantsProduction(message) }), past, message, sourceContext), { json: true, temperature: 0.8, task: 'fikir', brandId: brand.id });
+      const response = await ai.generate(buildPrompt(brand, brands.memory(brand.id, { light: !wantsProduction(message) }), past, message, sourceContext), { json: true, temperature: 0.8, task: 'fikir', what: 'Asistanın cevabı ve istediğin metinler', brandId: brand.id });
       const reply = typeof (response && response.reply) === 'string' && response.reply.trim()
         ? response.reply.trim()
         : 'Yanıt oluşturulamadı, mesajını biraz farklı yazıp tekrar dener misin?';

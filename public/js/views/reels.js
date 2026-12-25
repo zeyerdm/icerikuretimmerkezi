@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { openRecipes } from '../recipes.js';
 import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo } from '../ui.js';
 import { state, go } from '../app.js';
-import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
+import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint, aiOffText } from '../aiPicker.js';
 import { drawTitle, ensureTitleFonts, titleBlob, downloadBlob, safeName } from '../titlePng.js';
 import { reviewBox } from './review.js';
 import { reelsTabs } from './reelsTabs.js';
@@ -28,7 +28,7 @@ export async function renderReels(view, brand, sub) {
     title: 'Reels ve video', desc: `${esc(brand.name)} için Reels fikir havuzu ve saniye saniye senaryolar. Senaryodan Flow/Veo prompt'u, başlık görseli ve altyazı çıkar.`,
     actions: `<button class="btn" data-settings>${icon('settings')}Reels ayarları</button>${aiReady ? `<button class="btn btn-primary" data-new>${icon('plus')}Yeni senaryo</button>` : ''}`
   });
-  const notice = aiReady ? '' : `<div class="notice mb-4"><div><strong>AI bağlı değil.</strong> Fikirleri elle ekleyebilirsin; senaryo yazdırmak ve havuzu genişletmek için bir yapay zekâ sağlayıcısı bağla.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>`;
+  const notice = aiReady ? '' : `<div class="notice mb-4"><div><strong>${aiOffText(models.ov)}</strong> Fikirleri elle ekleyebilirsin; senaryo yazdırmak ve havuzu genişletmek için bir yapay zekâ sağlayıcısı bağla.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>`;
   if (sub === 'liste') return renderList(view, brand, models, head + notice + tabs(brand, 'liste'), meta, aiReady);
   if (sub === 'kaliplar') return renderPatterns(view, brand, models, head + notice + tabs(brand, 'kaliplar'), meta, aiReady);
   return renderPool(view, brand, models, head + notice + tabs(brand, 'havuz'), meta, aiReady);
@@ -454,8 +454,6 @@ async function renderDetail(view, brand, id, models) {
     const vs = e.target.closest('[data-vg-scene]');
     if (vs) {
       const i = Number(vs.dataset.vgScene);
-      const m = vg.models.find(x => x.ref === view.querySelector('#vg-model').value);
-      if (!confirm(`Sahne ${i + 1} için ${m ? m.label : 'Veo'} ile video üretilsin mi? Yaklaşık tutar ${m ? usd(m.cost) : 'bilinmiyor'}.`)) return;
       try {
         const { job } = await busyTimer(vs, () => api.startVideo(brand.id, r.id, { sceneIndex: i, model: view.querySelector('#vg-model').value, aspect: view.querySelector('#vg-aspect').value }), 'Başlatılıyor');
         jobs = [job, ...jobs];

@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo, fontPickerHtml } from '../ui.js';
 import { state, go, route, noMascot, simpleMenu } from '../app.js';
 import { planBanner, claimPlan, scheduleDialog } from './planLink.js';
-import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
+import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint, aiOffText, aiMayAutoRun } from '../aiPicker.js';
 import { drawSlide, resolveImages, pendingFocus, slideBlob, hitTest, layerBox, handlesOf, imageRect, fitText, textMetrics, THUMB, drawThumb } from '../postCanvas.js';
 import { downloadBlob, safeName, drawTitle, ensureTitleFonts } from '../titlePng.js';
 import { reviewBox } from './review.js';
@@ -148,7 +148,7 @@ export async function renderPosts(view, brand, sub) {
       </form>
     </section>` : ''}
     <section class="card mb-4 gen-queue" id="gen-queue" hidden></section>
-    ${aiReady ? '' : '<div class="notice mb-4"><div><strong>AI bağlı değil.</strong> Boş tasarımla başlayabilirsin; konudan metin yazdırmak için bir sağlayıcı bağla.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>'}
+    ${aiReady ? '' : '<div class="notice mb-4"><div><strong>${aiOffText(models.ov)}</strong> Boş tasarımla ya da hazır şablonla başlayabilirsin.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>'}
     ${posts.length ? `<h3 class="ps-h">Tasarımlarım <span class="small muted">${posts.filter(p => !p.archived).length}</span></h3>${[[posts.filter(p => !p.archived), ''], [posts.filter(p => p.archived), 'Arşivlenen tasarımlar']].filter(([l]) => l.length).map(([list, head]) => `${head ? `<details class="post-archive mt-4"><summary class="ed-sub">${head} (${list.length})</summary>` : ''}<div class="post-grid">${list.map(p => `
       <div class="post-card-wrap"><a class="card post-card" href="${base(brand)}/${esc(p.id)}">
         <div class="post-thumb"><canvas data-thumb="${esc(p.id)}" aria-hidden="true"></canvas></div>
@@ -1393,8 +1393,9 @@ async function renderEditor(view, brand, id, models) {
       if (cp) { const p = r.posts.find(x => x.id === cp.dataset.srCopy); const txt = [String(p.data.caption || '').trim(), (p.data.hashtags || []).join(' ')].filter(Boolean).join('\n\n'); navigator.clipboard.writeText(txt).then(() => toast('Açıklama kopyalandı.', 'success'), () => toast('Kopyalanamadı.', 'error')); return; }
       if (e.target.closest('[data-sr-capgen]')) { if (confirm('Bütün karelerin açıklamaları yeniden yazılsın mı? Elle yaptığın düzeltmeler silinir.')) genCaps(true); }
     });
-    if (aiReady && r.posts.some(p => !String(p.data.caption || '').trim())) genCaps(false);
-    else if (!aiReady && r.posts.some(p => !String(p.data.caption || '').trim())) capNote.textContent = 'Açıklamaların otomatik yazılması için AI bağla.';
+    if (aiReady && aiMayAutoRun(models.ov) && r.posts.some(p => !String(p.data.caption || '').trim())) genCaps(false);
+    else if (aiReady && r.posts.some(p => !String(p.data.caption || '').trim())) capNote.textContent = 'Eksik açıklamaları yazdırmak için "Açıklamaları yeniden yaz" düğmesini kullan.';
+    else if (!aiReady && r.posts.some(p => !String(p.data.caption || '').trim())) capNote.textContent = `Açıklamalar otomatik yazılmadı: ${aiOffText(models.ov)}`;
     // Kaydırmalı karelerde bütün sayfalar iner: 01-1, 01-2 …
     const blobs = async () => { const out = []; for (let i = 0; i < r.posts.length; i++) { const ss = r.posts[i].data.slides; for (let j = 0; j < ss.length; j++) out.push({ bl: await slideBlob(ss[j], cell), name: `${String(i + 1).padStart(2, '0')}${ss.length > 1 ? '-' + (j + 1) : ''}-${safeName(post.title)}.png` }); } return out; };
     r.posts.forEach((p, i) => { const c = m.form.querySelector(`[data-sr-c="${i}"]`); resolveImages(p.data.slides[0]).then(() => { if (c && c.isConnected) drawSlide(c, p.data.slides[0], cell); }); });
@@ -3400,7 +3401,7 @@ async function renderEditor(view, brand, id, models) {
       }
     }
     const parts = [nLogo ? `logo ${nLogo} yere kondu` : '', nImg ? `${nImg} görsel alanı doldu` : '', nText ? `${nText} metin marka için yeniden yazıldı (geri almak için Ctrl+Z)` : ''].filter(Boolean);
-    const notes = [!logo ? 'Markada logo yok (Kütüphane → Logo).' : '', emptyPh ? `${emptyPh} görsel alanı boş kaldı; Stok'tan ya da Yüklemeler'den sürükle.` : '', !aiReady ? 'Metinler için AI bağlı değil.' : '', aiReady && !nText ? 'Metinler değişmedi.' : '', srcNote].filter(Boolean);
+    const notes = [!logo ? 'Markada logo yok (Kütüphane → Logo).' : '', emptyPh ? `${emptyPh} görsel alanı boş kaldı; Stok'tan ya da Yüklemeler'den sürükle.` : '', !aiReady ? `Metinler yazılmadı: ${aiOffText(models.ov)}` : '', aiReady && !nText ? 'Metinler değişmedi.' : '', srcNote].filter(Boolean);
     toast((parts.length ? 'Markaya göre dolduruldu: ' + parts.join(', ') + '. ' : 'Doldurulacak bir şey bulunamadı. ') + notes.join(' '), parts.length ? 'success' : 'info', 7000);
   }
 

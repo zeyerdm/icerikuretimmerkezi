@@ -50,7 +50,8 @@ function theme() {
 }
 
 function draw() {
-  const aiReady = state.settings.ai.configured;
+  const aiOff = state.settings.ai.policy.mode === 'kapali';
+  const aiReady = state.settings.ai.configured || aiOff; // tokensız kullanımda kayıtlardan cevaplanan sorular çalışır
   theme();
   host.innerHTML = `
     <section class="ai-panel chat card" aria-label="AI asistanı" hidden>
@@ -63,11 +64,11 @@ function draw() {
       </div>
       <div class="chat-body" id="chat-body" tabindex="0" role="region" aria-label="Sohbet"><div class="msg msg-assistant msg-typing">Yükleniyor…</div></div>
       <div class="chat-foot">
-        ${aiReady ? `<div class="chips">${CHIPS.map(c => `<button type="button" class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
+        ${aiOff ? '<div class="notice"><div><strong>Yapay zekâ kapalı:</strong> yalnızca kayıtlardan cevaplanabilen sorular yanıtlanır.</div><a class="btn btn-sm" href="#/ai/izin">Değiştir</a></div>' : aiReady ? `<div class="chips">${CHIPS.map(c => `<button type="button" class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
           : '<div class="notice"><div><strong>Asistan kapalı:</strong> çalışması için bir yapay zekâ sağlayıcısı bağla.</div><a class="btn btn-sm" href="#/ai/modeller">Sağlayıcı bağla</a></div>'}
         <button type="button" class="btn btn-sm ai-reply" data-ai-reply>${icon('edit')}Yanıt yaz</button>
         <form class="composer" id="composer">
-          <textarea class="textarea" id="chat-input" rows="1" placeholder="${aiReady ? 'Örn: Bu marka için haftaya 5 fikir üret' : 'Önce AI bağlantısını kur'}" ${aiReady ? '' : 'disabled'} maxlength="4000"></textarea>
+          <textarea class="textarea" id="chat-input" rows="1" placeholder="${aiOff ? 'Örn: Bu hafta ne var?' : aiReady ? 'Örn: Bu marka için haftaya 5 fikir üret' : 'Önce AI bağlantısını kur'}" ${aiReady ? '' : 'disabled'} maxlength="4000"></textarea>
           <button class="btn btn-primary" type="submit" ${aiReady ? '' : 'disabled'} aria-label="Gönder">${icon('send')}</button>
         </form>
       </div>

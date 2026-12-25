@@ -3280,3 +3280,15 @@ html[data-theme="dark"] .aj-card, html[data-theme="dark"] .aj-panel, html[data-t
 }
 .ops .welcome .w-date { color: #4a3d7d; } html[data-theme="dark"] .ops .welcome .w-date { color: #c9bdf0; }
 html[data-theme="dark"] .dk-why.late { color: #ff9d94; }
+
+/* Yapay zekâ kullanım izni */
+.policy-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--s-3); }
+.policy-limits { border: 0; border-top: 1px solid var(--line); margin: var(--s-4) 0 0; padding: var(--s-4) 0 0; min-width: 0; }
+.policy-limits:not([hidden]) { display: grid; gap: var(--s-4); }
+.policy-limits .row { align-items: flex-start; }
+.policy-tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-2) var(--s-4); }
+.ai-permit { border: 0; border-radius: var(--r-xl); padding: var(--s-5); width: min(460px, calc(100vw - 32px)); background: var(--surface); color: inherit; box-shadow: var(--shadow-lg); }
+.ai-permit::backdrop { background: rgb(20 14 30 / .5); }
+.ai-permit form { display: grid; gap: var(--s-4); }
+.ai-permit h3, .ai-permit p { margin: 0; }
+.ai-permit-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
