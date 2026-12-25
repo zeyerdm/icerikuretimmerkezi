@@ -341,7 +341,7 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
 }
 
 // 8.16 Haftalık plan sihirbazı: N içerik → taslak (fikir havuzu, Reels havuzu, özel günler, aylık hedef) → düzenle → takvime yaz
-function weekPlanModal(brandId, lockBrand, onDone) {
+export function weekPlanModal(brandId, lockBrand, onDone) {
   if (!brandId) return toast('Önce bir marka oluştur.', 'error');
   const types = state.meta.contentTypes;
   const mon = d => { const x = startOfWeek(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };

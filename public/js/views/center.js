@@ -8,6 +8,7 @@ import { esc, icon, toast, timeAgo, fmtDate, timeStr, columnChart, ring, sameDay
 import { state, refreshBrands, go, openDemoBrand } from '../app.js';
 import * as S from '../stats.js';
 import { contentModal, taskModal, noteModal } from './forms.js';
+import { mountDesk } from './approvalDesk.js';
 
 export async function renderCenter(view) {
   view.innerHTML = '<div class="center" aria-busy="true"><div class="skeleton" style="height:200px"></div><div class="kpis">' + '<div class="skeleton" style="height:150px"></div>'.repeat(5) + '</div><div class="grid-2"><div class="skeleton" style="height:320px"></div><div class="skeleton" style="height:320px"></div></div></div>';
@@ -19,12 +20,17 @@ export async function renderCenter(view) {
   const openTasks = d.tasks.filter(t => !t.done);
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Günaydın' : hour < 18 ? 'İyi günler' : 'İyi akşamlar';
-  const summary = [
-    week.scheduledPending ? `bu hafta <b>${week.scheduledPending}</b> içerik yayın bekliyor` : null,
-    k.approval ? `<b>${k.approval}</b> içerik onay bekliyor` : null,
-    k.overdueTasks ? `<b>${k.overdueTasks}</b> görevin süresi geçti` : (k.openTasks ? `<b>${k.openTasks}</b> açık görevin var` : null),
-    perf.overdue ? `<b>${perf.overdue}</b> içerik tarihi geçtiği halde tamamlanmadı` : null
-  ].filter(Boolean);
+  // Üst satır ve özet: onay masasında bir iş bitince de yeniden hesaplanır
+  const headline = () => { const n = S.deskItems(d).length; return n ? `${hello}, <span id="w-count">${n}</span> iş seni bekliyor` : `${hello}! Masan temiz`; };
+  const summary = () => {
+    const k = S.counts(d); const week = S.thisWeek(d); const perf = S.performance(d);
+    return [
+      week.scheduledPending ? `bu hafta <b>${week.scheduledPending}</b> içerik yayın bekliyor` : null,
+      k.approval ? `<b>${k.approval}</b> içerik onay bekliyor` : null,
+      k.overdueTasks ? `<b>${k.overdueTasks}</b> görevin süresi geçti` : (k.openTasks ? `<b>${k.openTasks}</b> açık görevin var` : null),
+      perf.overdue ? `<b>${perf.overdue}</b> içerik tarihi geçtiği halde tamamlanmadı` : null
+    ].filter(Boolean).join(' · ');
+  };
 
   const today = new Date().toISOString().slice(0, 10);
   const lateTasks = openTasks.filter(t => t.dueDate && t.dueDate < today);
@@ -35,21 +41,14 @@ export async function renderCenter(view) {
 
   view.innerHTML = `
     <div class="center ops">
-      <section class="card welcome">
+      <section class="card welcome ${d.brands.length ? 'w-mini' : ''}">
         <div class="w-orb"></div><span class="w-deco d1">✦</span><span class="w-deco d2">★</span><span class="w-deco d3">✿</span>
-        ${d.brands.length ? `<div class="w-side" aria-label="Bu haftanın özeti">
-          <div class="w-side-top"><span class="w-side-title">Bu hafta</span><span class="kpi k1" title="Yönetilen marka"><span class="kpi-num">${k.brands}</span> aktif marka</span></div>
-          <div class="w-chips"><span class="wc c1"><b>${week.created}</b>üretim</span><span class="wc c2"><b>${week.completed}</b>tamamlanan</span><span class="wc c3"><b>${week.scheduledPending}</b>yayın bekliyor</span></div>
-          ${(() => { const mx = Math.max(1, ...week.days.map(x => x.created + x.completed)); const today = (new Date().getDay() + 6) % 7; return `<div class="w-bars" aria-label="Günlük üretim">${week.days.map((x, i) => `<div class="wb ${i === today ? 'today' : ''}" title="${esc(x.label)}: ${x.created} üretim, ${x.completed} tamamlanan"><i style="height:${Math.max(8, Math.round((x.created + x.completed) / mx * 100))}%"></i><span>${esc(x.label)}</span></div>`).join('')}</div>`; })()}
-          ${(() => { const b = badges({ contents: d.contents, ideas: d.ideas || [], weekCreated: week.created }); return b.list.length ? `<div class="badge-row" aria-label="Rozetler">${b.list.slice(0, 3).map(x => `<span class="bdg bdg-${x.tone}">${x.icon} ${esc(x.text)}</span>`).join('')}</div>` : ''; })()}
-          ${d.activity[0] ? `<div class="w-side-last" title="${esc(d.activity[0].summary)}">${icon('refresh')}<span>${esc(d.activity[0].summary)}</span><em>${timeAgo(d.activity[0].createdAt)}</em></div>` : ''}
-        </div>` : ''}
         <div class="w-text">
           <div class="w-slogan"><img src="/img/logo.svg" alt="">Zanvas · Fikirden üretime, her şey tek merkezde</div>
           <div class="w-date">${esc(fmtDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }))}</div>
           ${d.brands.length ? `
-            <h1>${hello}! Bugün neler üretiyoruz?</h1>
-            ${summary.length ? `<p class="w-summary" id="w-summary">${summary.join(' · ')}</p>` : ''}
+            <h1 id="w-head">${headline()}</h1>
+            <p class="w-summary" id="w-summary">${summary()}</p>
             <div class="w-actions">
               <button class="btn btn-primary" data-act="plan">${icon('calendar')}İçerik planla</button>
               <button class="btn" data-act="task">${icon('tasks')}Görev ekle</button>
@@ -67,6 +66,7 @@ export async function renderCenter(view) {
         </div>
       </section>
 
+      ${d.brands.length ? '<section class="card apdesk" id="apdesk" aria-label="Onay masası"></section>' : ''}
       <div class="ops-three">
         <section class="card ops-col tone-violet">
           <div class="card-head"><h3><span class="h-ic">${icon('tasks')}</span>Bugünün işleri <span class="count">${openTasks.length}</span></h3><a class="small link" href="#/gorevler">Tüm görevler ›</a></div>
@@ -76,13 +76,19 @@ export async function renderCenter(view) {
         </section>
         <section class="card ops-col tone-mint">
           <div class="card-head"><h3><span class="h-ic">${icon('calendar')}</span>Yaklaşan içerikler <span class="count">${soon.length}</span></h3><a class="small link" href="#/masa">Takvim ›</a></div>
-          <div class="ops-scroll">${soon.length ? agenda(soon) : emptyCta('calendar', 'Önümüzdeki 7 gün boş', 'Yayın akışını doldurmak için bir içerik planla.', 'Hemen planla', 'plan')}</div>
+          <div class="ops-scroll" id="w-soon">${soon.length ? agenda(soon) : emptyCta('calendar', 'Önümüzdeki 7 gün boş', 'Yayın akışını doldurmak için bir içerik planla.', 'Hemen planla', 'plan')}</div>
         </section>
         <section class="card ops-col tone-peach" id="upcoming-days"><div class="card-head"><h3><span class="h-ic">${icon('star')}</span>Yaklaşan özel günler</h3><a class="small link" href="#/masa">Takvim ›</a></div><div class="ops-scroll"><div class="skeleton" style="height:120px"></div></div></section>
       </div>
       <div class="ops-two">
         <section class="card tone-sky">
           <div class="card-head"><h3><span class="h-ic">${icon('chart')}</span>Haftalık performans</h3><a class="small link" href="#/analizler">Tüm analizler ›</a></div>
+          ${d.brands.length ? `<div class="w-side w-week" aria-label="Bu haftanın özeti">
+            <div class="w-side-top"><span class="w-side-title">Bu hafta</span><span class="kpi k1" title="Yönetilen marka"><span class="kpi-num">${k.brands}</span> aktif marka</span></div>
+            <div class="w-chips"><span class="wc c1"><b>${week.created}</b>üretim</span><span class="wc c2"><b>${week.completed}</b>tamamlanan</span><span class="wc c3"><b>${week.scheduledPending}</b>yayın bekliyor</span></div>
+            ${(() => { const b = badges({ contents: d.contents, ideas: d.ideas || [], weekCreated: week.created }); return b.list.length ? `<div class="badge-row" aria-label="Rozetler">${b.list.slice(0, 3).map(x => `<span class="bdg bdg-${x.tone}">${x.icon} ${esc(x.text)}</span>`).join('')}</div>` : ''; })()}
+            ${d.activity[0] ? `<div class="w-side-last" title="${esc(d.activity[0].summary)}">${icon('refresh')}<span>${esc(d.activity[0].summary)}</span><em>${timeAgo(d.activity[0].createdAt)}</em></div>` : ''}
+          </div>` : ''}
           ${week.created || week.completed ? columnChart(week.days.map(x => ({ label: x.label, values: [x.created, x.completed] })),
             [{ name: 'Üretilen', color: 'var(--c-violet)' }, { name: 'Tamamlanan', color: 'var(--st-pub)' }], { height: 120 })
             : emptyCta('chart', 'Bu hafta henüz üretim yok', 'Fikir ekledikçe ve içerikleri tamamladıkça grafik dolar.', 'İçerik planla', 'plan')}
@@ -90,6 +96,17 @@ export async function renderCenter(view) {
         <section class="card tone-lemon" id="recent-notes"><div class="card-head"><h3><span class="h-ic">${icon('notes')}</span>Son notlar</h3><a class="small link" href="#/notlar">Tüm notlar ›</a></div><div class="skeleton" style="height:60px"></div></section>
       </div>
     </div>`;
+
+  const deskBox = view.querySelector('#apdesk');
+  if (deskBox) mountDesk(deskBox, d, {
+    refresh: () => renderCenter(view),
+    onChange: () => {
+      view.querySelector('#w-head').innerHTML = headline();
+      view.querySelector('#w-summary').innerHTML = summary();
+      const next = S.upcoming(d, 7);
+      if (next.length) view.querySelector('#w-soon').innerHTML = agenda(next);
+    }
+  });
 
   // Son notlar: sabitlenenler önce, en fazla 2
   notesP.then(({ notes }) => {
