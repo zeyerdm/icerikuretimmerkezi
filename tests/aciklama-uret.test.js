@@ -1,7 +1,14 @@
 // Açıklama üret: tasarımdaki yazılardan açıklama + hashtag; bölünen seri karelerine ayrı ayrı açıklama
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
 import { startServer, fakeProvider } from './helpers.js';
+import { HttpError } from '../server/lib/http.js';
+
+let chromium = null;
+try { chromium = createRequire(import.meta.url)('playwright').chromium; } catch { chromium = null; }
 
 test('Açıklama üret: tek tasarım ve bölünmüş seri kareleri', async () => {
   let calls = 0;
@@ -47,4 +54,29 @@ test('Açıklama üret: tek tasarım ve bölünmüş seri kareleri', async () =>
     const c3 = await s.request('POST', `${P}/${board.id}/split-captions`, { force: true });
     assert.equal(c3.data.written, 3);
   } finally { await s.stop(); }
+});
+
+test('arayüz: yazısı görselin içinde olan tasarımda da açıklama üretilir; hata nedeni panelde kalır', { skip: !chromium && 'Playwright yok' }, async () => {
+  const provider = fakeProvider([new HttpError(402, 'AI_QUOTA', 'Günlük kota doldu.'), { 'açıklama': 'Görselden yazıldı.', hashtags: ['#a'] }]);
+  const s = await startServer({ aiProvider: provider }); const browser = await chromium.launch();
+  try {
+    const b = (await s.request('POST', '/api/brands', { name: 'Görselli' })).data.brand; const other = (await s.request('POST', '/api/brands', { name: 'Başka' })).data.brand;
+    const img = fs.readFileSync(path.resolve(import.meta.dirname, '../public/img/sablon-zemin/kitap.webp'));
+    const up = async id => (await s.request('POST', `/api/brands/${id}/assets?category=brand_image&label=x`, img, { 'Content-Type': 'image/webp' })).data.asset;
+    const asset = await up(b.id); const foreign = await up(other.id);
+    const P = `/api/brands/${b.id}/posts`;
+    assert.equal((await s.request('POST', `${P}/caption`, { texts: [], images: [foreign.url, 'https://x.test/a.png'] })).status, 400, 'başka markanın görseli okunmaz');
+    const { data: { post } } = await s.request('POST', P, { blank: true, title: 'T' });
+    const save = layers => s.request('PUT', `${P}/${post.id}`, { data: { ...post.data, slides: [{ bg: '#ffffff', layers }] } });
+    assert.equal((await save([{ id: 'gorsel01', type: 'image', src: asset.url, assetId: asset.id, x: 0, y: 0, w: 1080, h: 1350 }])).status, 200);
+    const page = await browser.newPage({ viewport: { width: 1400, height: 900 } }); page.setDefaultTimeout(8000);
+    const open = async () => { await page.goto('about:blank'); await page.goto(`${s.base}/#/m/${b.id}/post/${post.id}`); await page.locator('[data-rail="aciklama"]').click(); await page.locator('#pc-gen').click(); };
+    await open();
+    await page.locator('#pc-err', { hasText: 'Günlük kota doldu.' }).waitFor();
+    await page.locator('#pc-gen').click();
+    await page.waitForFunction(() => document.querySelector('#pc-caption').value === 'Görselden yazıldı.');
+    assert.equal(provider.calls.at(-1).opts.images.length, 1);
+    await save([]); await open();
+    await page.locator('#pc-err', { hasText: 'okunacak yazı ya da görsel yok' }).waitFor();
+  } finally { await browser.close(); await s.stop(); }
 });

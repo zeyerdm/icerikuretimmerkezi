@@ -2222,20 +2222,24 @@ async function renderEditor(view, brand, id, models) {
       return;
     }
     if (panel === 'aciklama') {
-      box.innerHTML = `${head}${aiReady ? `<div class="ai-go mb-3">${modelSelect(models, 'yazim', { id: 'pc-model' })}<button type="button" class="btn btn-primary" id="pc-gen">${icon('sparkle')}${data.caption ? 'Yeniden üret' : 'Açıklama üret'}</button></div><p class="small muted mb-3">Tasarımdaki yazılardan ve marka bilgilerinden yazılır.${post.kind === 'seri' ? ' Bölünen karelerin açıklamaları "Böl ve paylaş" adımında ayrıca yazılır.' : ''}</p>` : '<div class="notice mb-3"><div>Açıklamayı otomatik yazdırmak için AI bağla.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>'}<div class="field"><label for="pc-caption">${post.kind === 'linkedin' ? 'LinkedIn paylaşım metni' : post.kind === 'youtube' ? 'YouTube açıklaması' : 'Instagram açıklaması'}</label><textarea class="textarea" id="pc-caption" rows="8" maxlength="3000">${esc(data.caption || '')}</textarea></div>
+      box.innerHTML = `${head}${aiReady ? `<div class="ai-go mb-3">${modelSelect(models, 'yazim', { id: 'pc-model' })}<button type="button" class="btn btn-primary" id="pc-gen">${icon('sparkle')}${data.caption ? 'Yeniden üret' : 'Açıklama üret'}</button></div><p class="small muted mb-3">Tasarımdaki yazılardan (yazı yoksa görselden) ve marka bilgilerinden yazılır.${post.kind === 'seri' ? ' Bölünen karelerin açıklamaları "Böl ve paylaş" adımında ayrıca yazılır.' : ''}</p><p class="notice mb-3" id="pc-err" role="alert" hidden></p>` : '<div class="notice mb-3"><div>Açıklamayı otomatik yazdırmak için AI bağla.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>'}<div class="field"><label for="pc-caption">${post.kind === 'linkedin' ? 'LinkedIn paylaşım metni' : post.kind === 'youtube' ? 'YouTube açıklaması' : 'Instagram açıklaması'}</label><textarea class="textarea" id="pc-caption" rows="8" maxlength="3000">${esc(data.caption || '')}</textarea></div>
         <div class="field mt-3"><label for="pc-tags">Hashtag'ler</label><input class="input" id="pc-tags" value="${esc((data.hashtags || []).join(' '))}" maxlength="400"></div>
         <button type="button" class="btn btn-primary btn-sm w-full mt-3" id="pc-copy">${icon('copy')}Açıklamayı ve hashtag'leri kopyala</button>
         <div id="pc-review" class="mt-3"></div>`;
       const gen = box.querySelector('#pc-gen');
       if (gen) gen.addEventListener('click', async () => {
         const texts = data.slides.flatMap((s, i) => s.layers.filter(l => l.type === 'text' && String(l.text || '').trim().length > 2).map(l => ({ slide: i, text: l.text })));
-        if (!texts.length) return toast('Tasarımda açıklamaya temel olacak yazı yok.', 'info');
+        // Yazı yok ya da çok azsa tasarımın görselleri okutulur (logo ve maskot dışında, büyükten küçüğe)
+        const images = texts.reduce((n, t) => n + t.text.length, 0) >= 40 ? [] : [...new Set(data.slides.flatMap(s => [...(s.bgImage ? [{ src: s.bgImage.src, a: Infinity }] : []), ...s.layers.filter(l => l.type === 'image' && !l.hidden && !['logo', 'mascot'].includes(l.role)).map(l => ({ src: l.src, a: l.w * l.h })).sort((x, y) => y.a - x.a)]).map(x => x.src).filter(x => /^\/api\/brands\//.test(x)))].slice(0, 4);
+        const note = m => { const n = box.querySelector('#pc-err'); if (n) { n.hidden = !m; n.textContent = m || ''; } };
+        note('');
+        if (!texts.length && !images.length) return note('Bu tasarımda okunacak yazı ya da görsel yok. Bir yazı ya da kütüphaneden görsel ekleyip yeniden dene.');
         if ((data.caption || '').trim() && !confirm('Mevcut açıklamanın yerine yenisi yazılsın mı?')) return;
         try {
-          const r = await busyTimer(gen, () => api.postCaption(brand.id, { texts, topic: data.topic || view._fillTopic || post.title, kind: post.kind, modelRef: (box.querySelector('#pc-model') || {}).value || null }));
+          const r = await busyTimer(gen, () => api.postCaption(brand.id, { texts, images, topic: data.topic || view._fillTopic || post.title, kind: post.kind, modelRef: (box.querySelector('#pc-model') || {}).value || null }));
           data.caption = r.caption; data.hashtags = r.hashtags; markDirty(); drawPanelBody();
           toast('Açıklama yazıldı; okuyup düzenleyebilirsin. Kaydet\'e basmayı unutma.', 'success', 5000);
-        } catch (err) { toast(err.message, 'error', 6000); }
+        } catch (err) { note(`Açıklama yazılamadı: ${err.message}`); toast(err.message, 'error', 6000); }
       });
       if (gen && !(data.caption || '').trim() && view._capAuto !== post.id && data.slides.some(s => s.layers.some(l => l.type === 'text' && String(l.text || '').trim().length > 2))) { view._capAuto = post.id; gen.click(); }
       box.querySelector('#pc-copy').addEventListener('click', async () => {
