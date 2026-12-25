@@ -322,7 +322,8 @@ function cleanLayer(l) {
     fx('radius', 0, 2000); if (l.circle) out.circle = true; if (l.flipX) out.flipX = true;
     // Akıllı kırpma: kapattıysa ortadan kırpılır; elle verilen odak noktası (0–1) kutunun ortasına gelir
     if (l.smartCrop === false) out.smartCrop = false;
-    for (const k of ['focusX', 'focusY']) if (l[k] != null && Number.isFinite(Number(l[k]))) out[k] = Math.round(Math.min(1, Math.max(0, Number(l[k]))) * 1000) / 1000;
+    for (const k of ['focusX', 'focusY']) if (l[k] != null && Number.isFinite(Number(l[k]))) out[k] = Math.round(Math.min(1, Math.max(0, Number(l[k]))) * 1e5) / 1e5;
+    const cz = Number(l.cropZ); if (out.focusX != null && cz > 1) out.cropZ = Math.round(Math.min(8, cz) * 1e5) / 1e5; // elle kırpmada yakınlık
     fx('brightness', 0, 200); fx('contrast', 0, 200); fx('saturate', 0, 200); fx('grayscale', 0, 100); fx('blur', 0, 30);
     fx('shadow', 0, 80); col('shadowColor');
   } else if (l.type === 'vector') {
@@ -633,7 +634,7 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
         if (l.fixed) return l; // sabit alan: yapay zekâ değiştirmez
         if (l.type === 'image' && l.role === 'mascot' && mascots.length) {
           const m = pickPose(mascots, t.pose) || mascots[i % mascots.length];
-          return Object.assign({}, l, { src: m.url, assetId: m.id });
+          { const { focusX, focusY, cropZ, ...rest } = l; return Object.assign(rest, { src: m.url, assetId: m.id }); } // yeni pozda eski kırpma geçersiz
         }
         if (l.type !== 'text') return l;
         const f = t.fields || {};

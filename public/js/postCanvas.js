@@ -164,6 +164,19 @@ export function layerBox(ctx, l) {
   return { x: l.x, y: l.y, w: l.w, h: l.h };
 }
 
+const cropZ = l => (l.cropZ > 1 ? l.cropZ : 1);
+// Görselin sayfada kapladığı dikdörtgen (kutunun dışına taşan, görünmeyen kısmı dahil); kırpma ekranı kullanır
+export function imageRect(l) {
+  const p = imageCache.get(l.src); const img = p && p.resolved;
+  if (!img || !img.naturalWidth) return null;
+  const cover = isCover(l);
+  const k = (cover ? Math.max : Math.min)(l.w / img.naturalWidth, l.h / img.naturalHeight) * (cover ? cropZ(l) : 1);
+  const w = img.naturalWidth * k; const h = img.naturalHeight * k;
+  const cp = cover ? coverPos(l, w, h) : null;
+  const x = cover ? cp.ix : l.align === 'left' ? l.x : l.align === 'right' ? l.x + l.w - w : l.x + (l.w - w) / 2;
+  return { img, x: l.flipX ? 2 * l.x + l.w - x - w : x, y: cover ? cp.iy : l.y + (l.h - h) / 2, w, h };
+}
+
 // Seçili tek katmanın tutamaçları (köşeler; yazıda sağ/sol kenar da): editörde boyutlandırma için
 export function handlesOf(ctx, l) {
   const b = layerBox(ctx, l);
@@ -174,6 +187,9 @@ export function handlesOf(ctx, l) {
     if (b.w >= 110) { pts.n = [b.x + b.w / 2, b.y - P]; pts.s = [b.x + b.w / 2, b.y + b.h + P]; }
     if (b.h >= 110) { pts.w = [b.x - P, b.y + b.h / 2]; pts.e = [b.x + b.w + P, b.y + b.h / 2]; }
   }
+  // Döndürme tutamacı: öğenin altında; altta yer yoksa üstünde
+  const cv = ctx.canvas; const m = ctx.getTransform(); const bottom = (cv.height - m.f) / (m.d || 1);
+  pts.rot = [b.x + b.w / 2, b.y + b.h + 74 > bottom ? b.y - 64 : b.y + b.h + 64];
   return pts;
 }
 
@@ -209,7 +225,7 @@ export function drawThumb(canvas, slide, format) {
   thumbObserver.observe(canvas);
 }
 
-export function drawSlide(canvas, slide, format, { selectedId = null, handles = false, guides = [], showHidden = false, maxSide = 0, tile = null, tileLines = false } = {}) {
+export function drawSlide(canvas, slide, format, { selectedId = null, handles = false, guides = [], showHidden = false, maxSide = 0, tile = null, tileLines = false, skipId = null } = {}) {
   const selSet = new Set([].concat(selectedId || [])); // tek katman ya da Ctrl+A ile çoklu seçim
   const outW = tile ? tile.w : format.w;
   const outH = tile ? tile.h : format.h;
@@ -239,7 +255,7 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
     if (slide.bgImage.dim) { ctx.fillStyle = `rgba(0,0,0,${slide.bgImage.dim / 100})`; ctx.fillRect(0, 0, format.w, format.h); }
   }
   for (const l0 of slide.layers) {
-    if ((l0.hidden && !showHidden) || l0._editing) continue; // gizli ya da tuval üstünde düzenlenen katman çizilmez
+    if ((l0.hidden && !showHidden) || l0._editing || (skipId && l0.id === skipId)) continue; // gizli ya da tuval üstünde düzenlenen katman çizilmez
     const l = fitText(ctx, l0);
     ctx.save();
     // Döndürme: katman kendi kutusunun merkezi etrafında döner
@@ -282,7 +298,7 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
       if (img) {
         // Doldur (cover): kutu tamamen kaplanır, taşan kırpılır; yoksa oran korunarak sığdırılır
         const cover = l.fit === 'cover' || l.circle || l.radius > 0;
-        const k = (cover ? Math.max : Math.min)(l.w / img.naturalWidth, l.h / img.naturalHeight);
+        const k = (cover ? Math.max : Math.min)(l.w / img.naturalWidth, l.h / img.naturalHeight) * (cover ? cropZ(l) : 1);
         const w = img.naturalWidth * k;
         const h = img.naturalHeight * k;
         const cp = cover ? coverPos(l, w, h) : null;
@@ -334,7 +350,7 @@ export function drawSlide(canvas, slide, format, { selectedId = null, handles = 
       if (handles && selSet.size === 1) {
         ctx.setLineDash([]);
         const s = Math.max(16, Math.round(outW / 60));
-        for (const [hx, hy] of Object.values(handlesOf(ctx, l))) { ctx.fillStyle = '#ffffff'; ctx.lineWidth = 3; ctx.fillRect(hx - s / 2, hy - s / 2, s, s); ctx.strokeRect(hx - s / 2, hy - s / 2, s, s); }
+        for (const [k, [hx, hy]] of Object.entries(handlesOf(ctx, l))) { ctx.fillStyle = '#ffffff'; ctx.lineWidth = 3; if (k === 'rot') { ctx.beginPath(); ctx.arc(hx, hy, s * 0.7, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(hx, hy, s * 0.32, -2.4, 2); ctx.stroke(); continue; } ctx.fillRect(hx - s / 2, hy - s / 2, s, s); ctx.strokeRect(hx - s / 2, hy - s / 2, s, s); }
       }
       ctx.restore();
     }

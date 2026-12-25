@@ -154,9 +154,9 @@ test('T.29 kalan: asistan fikir kaydedince ana sayfa yenilenir; telefonda kendil
   const { browser, page, problems } = await open(srv);
   try {
     await page.goto(`${srv.base}/#/m/${b.id}`);
-    await page.locator('.ai-widget.is-open #chat-input').waitFor();
-    await page.locator('#chat-input').fill('Bir fikir kaydet');
-    await page.locator('#composer [type=submit]').click();
+    await page.locator('#home-ask').waitFor();
+    await page.locator('#home-ask').fill('Bir fikir kaydet');
+    await page.locator('#home-ask-form [type=submit]').click();
     await page.locator('#idea-list', { hasText: 'Asistandan gelen fikir' }).waitFor();
     // Örnek marka rehberi kapanınca yeniden gösterilmez
     await page.locator('[data-guide-close]').click();

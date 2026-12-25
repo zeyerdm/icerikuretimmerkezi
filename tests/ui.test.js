@@ -87,10 +87,10 @@ test('ilk açılış: yönetim merkezi → marka oluştur → kimlik → kütüp
 
     // Marka ana sayfası: asistan fikirleri kaydeder
     await page.getByRole('link', { name: 'Markam', exact: true }).click();
-    await page.locator('.hero h1').waitFor();
-    assert.match(await page.locator('.hero h1').textContent(), /Kahve Durağı/);
-    await page.locator('#chat-input').fill('Bu hafta için fikir üret');
-    await page.locator('#chat-input').press('Enter');
+    await page.locator('.bh-head h1').waitFor();
+    assert.match(await page.locator('.bh-head h1').textContent(), /Kahve Durağı/);
+    await page.locator('#home-ask').fill('Bu hafta için fikir üret');
+    await page.locator('#home-ask').press('Enter');
     await page.getByText('İki fikir kaydettim.').waitFor();
     await page.getByText('✓ 2 fikir fikir havuzuna kaydedildi').waitFor();
     assert.ok(provider.calls[0].prompt.includes('Üniversite öğrencileri'), 'marka hafızası gönderilmedi');
@@ -123,7 +123,7 @@ test('iki tasarım katmanı: yönetim merkezi sabit renkte, marka alanı kendi r
 
     await page.locator('#brand-switch').selectOption({ label: 'Koyu Marka' });
     await page.waitForFunction(() => location.hash.startsWith('#/m/'));
-    await page.locator('.hero').waitFor();
+    await page.locator('.bh-head').waitFor();
     assert.equal(await cssVar('--brand'), '#1e3a8a');
     assert.equal(await cssVar('--on-brand'), '#ffffff');
     assert.ok((await page.locator('.crumbs').textContent()).includes('Koyu Marka'), 'konum çubuğunda marka yok');
@@ -707,7 +707,7 @@ test('telefon genişliği: yönetim merkezi, takvim ve marka alanında yatay ta�
   const { browser, page, problems } = await open(srv, { width: 390, height: 844 });
   try {
     const id = (await srv.request('GET', '/api/settings')).data.activeBrandId;
-    for (const [hash, sel] of [['#/', '.kpi'], ['#/takvim', '.cal-month'], ['#/gorevler', '.task-row'], ['#/analizler', '.metric'], [`#/m/${id}`, '.bhome .hero'], [`#/m/${id}/arsiv`, '.table']]) {
+    for (const [hash, sel] of [['#/', '.kpi'], ['#/takvim', '.cal-month'], ['#/gorevler', '.task-row'], ['#/analizler', '.metric'], [`#/m/${id}`, '.bhome .bh-head'], [`#/m/${id}/arsiv`, '.table']]) {
       await page.goto(srv.base + '/' + hash);
       await page.locator(sel).first().waitFor();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

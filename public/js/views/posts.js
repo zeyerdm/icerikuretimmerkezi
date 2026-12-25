@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo, fontPickerHtml } from '../ui.js';
 import { state, go, route, noMascot, simpleMenu } from '../app.js';
 import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
-import { drawSlide, resolveImages, pendingFocus, slideBlob, hitTest, layerBox, handlesOf, fitText, textMetrics, THUMB, drawThumb } from '../postCanvas.js';
+import { drawSlide, resolveImages, pendingFocus, slideBlob, hitTest, layerBox, handlesOf, imageRect, fitText, textMetrics, THUMB, drawThumb } from '../postCanvas.js';
 import { downloadBlob, safeName, drawTitle, ensureTitleFonts } from '../titlePng.js';
 import { reviewBox } from './review.js';
 import { canvasesToPdf } from '../pdf.js';
@@ -15,6 +15,7 @@ import { checkDesign, applyFix } from '../designCheck.js';
 import { svgUrl } from '../stockPacks.js';
 import { TEMPLATE_BACKGROUNDS } from '../templateBackgrounds.js';
 import { notifyDone } from '../notify.js';
+import { applyCrop, clearCrop, visiblePart, cropHandles, dragFrame, panImage, zoomOf, zoomImage, ratioFrame, drawCrop, MAX_CROP_ZOOM } from '../crop.js';
 import { loadRegistry, itemsFor, allItems, search as searchEls, usage as elUsage, markUsed, toggleFav, byIds, ratioOf, previewSvg, loadCustom } from '../elements.js';
 
 // Şablon alanları: post üretilirken bu rollerdeki kutular yeni metinle dolar, gerisi aynen kalır
@@ -58,6 +59,8 @@ const base = brand => `#/m/${encodeURIComponent(brand.id)}/post`;
 const uid = () => Math.random().toString(36).slice(2, 10);
 // Kopyalanan katman(lar): düzenleyiciden çıkıp başka bir tasarıma girince de durur (marka değişince boşalır)
 let clip = null;
+let clipMarked = false; // kopya sistem panosuna da yazıldı mı
+const CLIP_TAG = 'zanvas-katman:';
 let clipBrand = null;
 // Stok araması: son arama ve sonuçlar panel kapanıp açılınca (ve tasarım değişince) durur
 const stockState = { tab: 'photo', status: null, photo: { q: '', items: [], page: 1, more: false, busy: false, err: '', done: false }, icon: { q: '', items: [], page: 1, more: false, busy: false, err: '', done: false } };
@@ -1279,6 +1282,7 @@ async function renderEditor(view, brand, id, models) {
             <div class="ed-canvas-wrap"><canvas id="stage" tabindex="0" aria-label="Slayt; öğe seçmek için tıkla, taşımak için sürükle, ince ayar için ok tuşları"></canvas></div>
           </main>
           <aside class="ed-props" id="layer-panel" ${selected ? '' : 'hidden'}></aside>
+          <aside class="ed-props ed-props-hint" aria-label="İpuçları"><h3>Bir öğe seç</h3><p class="small muted">Ayarları burada açılır.</p><ul class="small"><li><b>Çift tıkla</b>: yazıyı düzenle, görseli kırp</li><li><b>Boş yerden sürükle</b>: birden çok öğe seç</li><li><b>Shift + sürükle</b>: düz çizgide taşı</li><li><b>Alt + sürükle</b>: mıknatıssız taşı</li><li><b>Ctrl+C / Ctrl+V</b>: kopyala, yapıştır</li><li><b>Ctrl+Z</b>: geri al</li></ul></aside>
         </div>
         <footer class="ed-bottom">
           <div class="ed-pages" id="slide-list"></div>
@@ -1462,7 +1466,8 @@ async function renderEditor(view, brand, id, models) {
     await resolveImages(s);
     const c = $('#stage');
     if (!c) return;
-    drawSlide(c, s, format(), { selectedId: multi || selected, handles: true, showHidden: true, guides, tile: t });
+    drawSlide(c, s, format(), { selectedId: crop ? null : multi || selected, skipId: crop && crop.id, handles: true, showHidden: true, guides, tile: t });
+    drawCropView(c);
     fit();
     drawList();
     // Panelden çıkarken (change) panel yeniden çizilmez: aynı anda basılan düğmenin tıklaması kaybolmasın
@@ -1473,11 +1478,11 @@ async function renderEditor(view, brand, id, models) {
   const quick = () => {
     drawCtxBar();
     const c = $('#stage'); if (!c) return;
-    const s = slide(); const t = tileInfo(); const opts = () => ({ selectedId: multi || selected, handles: true, showHidden: true, guides, tile: t });
-    drawSlide(c, s, format(), opts());
-    if (s.layers.some(l => l.type === 'vector')) resolveImages(s).then(() => { const c2 = $('#stage'); if (c2 && slide() === s) drawSlide(c2, s, format(), opts()); });
+    const s = slide(); const t = tileInfo(); const opts = () => ({ selectedId: crop ? null : multi || selected, skipId: crop && crop.id, handles: true, showHidden: true, guides, tile: t });
+    drawSlide(c, s, format(), opts()); drawCropView(c);
+    if (s.layers.some(l => l.type === 'vector')) resolveImages(s).then(() => { const c2 = $('#stage'); if (c2 && slide() === s) { drawSlide(c2, s, format(), opts()); drawCropView(c2); } });
     // Kutu oranı değişen görselin akıllı odağı, sürükleme bitince bir kez hesaplanır
-    else if (pendingFocus(s)) { clearTimeout(view._focusT); view._focusT = setTimeout(() => resolveImages(s).then(() => { const c2 = $('#stage'); if (c2 && slide() === s) drawSlide(c2, s, format(), opts()); }), 180); }
+    else if (pendingFocus(s)) { clearTimeout(view._focusT); view._focusT = setTimeout(() => resolveImages(s).then(() => { const c2 = $('#stage'); if (c2 && slide() === s) { drawSlide(c2, s, format(), opts()); drawCropView(c2); } }), 180); }
   };
 
   function drawList() {
@@ -1516,8 +1521,41 @@ async function renderEditor(view, brand, id, models) {
     if (JSON.stringify(l) === JSON.stringify(selSnap)) return false;
     return data.slides.some((sl, i) => i !== current && twinOf(sl, selSnap));
   };
+  // Elle kırpma: görsele çift tıkla ya da Kırp. st = { id, f: çerçeve, r: görselin yeri, img, flip, ratio }
+  let crop = null;
+  const cropHs = c => Math.max(16, Math.round(c.width / 50));
+  function drawCropView(c) {
+    if (!crop) return;
+    const ctx = c.getContext('2d'); const F = format();
+    drawCrop(ctx, crop, F.w, F.h, cropHs(c));
+  }
+  async function startCrop(l) {
+    if (!l || l.type !== 'image' || l.locked) return;
+    await resolveImages(slide());
+    const r = imageRect(l);
+    if (!r) return toast('Görsel henüz yüklenmedi; bir saniye sonra yeniden dene.', 'info');
+    if (selected !== l.id) setSelected(l.id);
+    crop = { id: l.id, page: slide(), f: visiblePart(l, r), r: { x: r.x, y: r.y, w: r.w, h: r.h }, img: r.img, flip: Boolean(l.flipX), ratio: 0 };
+    crop.c0 = { x: l.x + l.w / 2, y: l.y + l.h / 2 }; crop.first = JSON.stringify([crop.f, crop.r]);
+    const c = $('#stage'); if (c) c.focus();
+    quick();
+  }
+  function endCrop(save) {
+    if (!crop) return;
+    const st = crop; crop = null;
+    const l = st.page.layers.find(x => x.id === st.id);
+    if (save && l && JSON.stringify([st.f, st.r]) !== st.first) {
+      const f = { ...st.f };
+      applyCrop(l, f, st.r);
+      // Döndürülmüş görsel: çerçevenin ortası, dönüş açısına göre taşınır (görsel yerinden oynamaz)
+      if (l.rot) { const a = l.rot * Math.PI / 180; const dx = f.x + f.w / 2 - st.c0.x; const dy = f.y + f.h / 2 - st.c0.y; l.x = Math.round(st.c0.x + dx * Math.cos(a) - dy * Math.sin(a) - l.w / 2); l.y = Math.round(st.c0.y + dx * Math.sin(a) + dy * Math.cos(a) - l.h / 2); }
+      markDirty();
+    }
+    redraw();
+  }
   let pageSel = false; // boş tuvale tıklandı: araç çubuğunda sayfanın zemin rengi çıkar
   function setSelected(id) {
+    if (crop && crop.id !== id) endCrop(true);
     pageSel = false;
     if (!id) selSnap = null;
     else if (!selSnap || selSnap.id !== id) { const sl0 = slide().layers.find(x => x.id === id); selSnap = sl0 ? JSON.parse(JSON.stringify(sl0)) : null; }
@@ -1579,6 +1617,15 @@ async function renderEditor(view, brand, id, models) {
   function drawCtxBar0() {
     const bar = $('#ed-ctxbar'); if (!bar) return;
     const l = layer(); const many = multi && multi.length > 1;
+    if (crop) {
+      const z = Math.round(zoomOf(crop.r, crop.f) * 100); const cur = $('#crop-zoom');
+      if (cur) { if (document.activeElement !== cur) cur.value = z; $('#crop-zoom-val').textContent = `%${z}`; return; }
+      const rb = (v, label) => { const on = v === '0' ? !crop.ratio : Math.abs(crop.ratio - (v === 'o' ? crop.r.w / crop.r.h : Number(v))) < 0.001; return `<button type="button" class="cb-btn ${on ? 'is-on' : ''}" data-cb="crop-r${v}"><span>${label}</span></button>`; };
+      bar.hidden = false;
+      bar.innerHTML = `<span class="cb-label">Kırp</span>${rb('0', 'Serbest')}${rb('o', 'Asıl oran')}${rb('1', '1:1')}${rb('0.8', '4:5')}${rb('0.5625', '9:16')}<label class="cb-crop-zoom">Yakınlık <input type="range" id="crop-zoom" min="100" max="${MAX_CROP_ZOOM * 100}" step="1" value="${z}"><span id="crop-zoom-val">%${z}</span></label><button type="button" class="cb-btn" data-cb="crop-no"><span>Vazgeç</span></button><button type="button" class="cb-btn is-on" data-cb="crop-ok"><span>Tamam</span></button>`;
+      $('#crop-zoom').addEventListener('input', e => { e.stopPropagation(); if (!crop) return; crop.r = zoomImage(crop.r, crop.f, e.target.value / 100); quick(); });
+      return;
+    }
     if (!l && !many && !pageSel) { bar.hidden = true; bar.innerHTML = ''; return; }
     const b = (k, ic, label, extra = '') => `<button type="button" class="cb-btn" data-cb="${k}" ${extra}>${ic ? icon(ic) : ''}<span>${label}</span></button>`;
     if (!l && !many) {
@@ -1603,6 +1650,7 @@ async function renderEditor(view, brand, id, models) {
         l.type === 'text' ? `<button type="button" class="cb-btn ${l.strike ? 'is-on' : ''}" data-cb="strike" title="Üstü çizili"><s>S</s></button>` : '',
         l.type === 'text' ? `<button type="button" class="cb-btn ${l.upper ? 'is-on' : ''}" data-cb="upper" title="Büyük harf"><span>AA</span></button>` : '',
         l.type === 'text' ? b('align', '', alignLabel, 'title="Hizalama (Sol / Orta / Sağ)"') : '',
+        l.type === 'image' ? b('crop', 'grid', 'Kırp', 'title="Kırp (görsele çift tıkla)"') : '',
         ['image', 'vector'].includes(l.type) ? b('replace', 'refresh', 'Değiştir') : '',
         colorable ? `<button type="button" class="cb-btn cb-color" data-cp="color" title="Renk" aria-label="Renk"><span class="cp-ring"><span class="cp-trigger-sw" style="background:${l.gradient ? gradCss(l.gradient) : esc(l.color || '#000000')}"></span></span><span class="sr-only">${esc(String(l.color || '').toUpperCase())}</span></button>` : '',
         ['image', 'vector'].includes(l.type) ? b('flip', 'refresh', 'Çevir') : '',
@@ -1612,6 +1660,15 @@ async function renderEditor(view, brand, id, models) {
   }
   function ctxBarAction(k, btn) {
     const l = layer();
+    if (k === 'crop') return startCrop(l);
+    if (k === 'crop-ok') return endCrop(true);
+    if (k === 'crop-no') return endCrop(false);
+    if (k.startsWith('crop-r')) {
+      if (!crop) return;
+      const v = k.slice(6); crop.ratio = v === '0' ? 0 : v === 'o' ? crop.r.w / crop.r.h : Number(v);
+      if (crop.ratio) crop.f = ratioFrame(crop.f, crop.r, crop.ratio);
+      $('#ed-ctxbar').innerHTML = ''; return quick();
+    }
     if (k === 'ai') { aiScope = 'sel'; view._aiMore = true; if (panel !== 'ai') openPanel('ai'); else { const dm = $('#ai-more'); if (dm) dm.open = true; } return; }
     if (k === 'edit') {
       if (l && l.type === 'text' && !l.locked) return startInlineEdit(l);
@@ -1724,7 +1781,7 @@ async function renderEditor(view, brand, id, models) {
           <div class="stack-sm">${data.slides.length > 1 ? `<button type="button" class="btn btn-sm" data-mascot-all>${icon('grid')}Bu konumu bütün sayfalarda kullan</button>` : ''}
           <label class="chip-check"><input type="checkbox" data-flag="pin" ${l.pin ? 'checked' : ''}><span>Yeni sayfalarda aynı yerde tekrarla</span></label></div>` : ''}
         <div class="field"><label for="lp-irole">Şablonda bu görsel</label><select class="select" id="lp-irole" data-prop="role">${IMAGE_ROLES.map(([k, v]) => `<option value="${k}" ${(l.role || '') === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-        <div class="row"><button type="button" class="btn btn-sm" data-replace-image>Görseli değiştir</button><button type="button" class="btn btn-sm" data-remove-bg title="Düz renkli zemini (ör. logonun beyaz arka planı) siler">Arka planı kaldır</button></div>`
+        <div class="row"><button type="button" class="btn btn-sm" data-cb="crop">Kırp</button><button type="button" class="btn btn-sm" data-replace-image>Görseli değiştir</button><button type="button" class="btn btn-sm" data-remove-bg title="Düz renkli zemini (ör. logonun beyaz arka planı) siler">Arka planı kaldır</button></div>`
       : `<div class="form-grid"><div class="field"><label for="lp-sw">Genişlik</label><input class="input" id="lp-sw" type="number" min="1" max="4000" data-prop="w" value="${l.w}"></div>
           <div class="field"><label for="lp-sh">Yükseklik</label><input class="input" id="lp-sh" type="number" min="1" max="4000" data-prop="h" value="${l.h}"></div>
           ${l.shape && l.shape !== 'rect' ? '' : `<div class="field"><label for="lp-r">Köşe</label><input class="input" id="lp-r" type="number" min="0" max="1000" data-prop="radius" value="${l.radius || 0}"></div>`}</div>
@@ -2490,6 +2547,17 @@ async function renderEditor(view, brand, id, models) {
     c.addEventListener('pointerdown', e => {
       if (e.button === 2) return; // sağ tık sürükleme başlatmaz
       const p = point(e);
+      // Sürükleme ancak fare birkaç piksel oynayınca başlar; titreyen tıklama hiçbir şeyi yerinden oynatmaz. Fark ekran
+      // pikselinden hesaplanır: seçim sırasında tuvalin yeri değişse de öğe farenin altından kaçmaz.
+      const at = { cx: e.clientX, cy: e.clientY, slop: e.pointerType === 'touch' ? 9 : 4 };
+      if (crop) {
+        const q = p; const hs = Math.max(cropHs(c), 14 * c.width / c.getBoundingClientRect().width);
+        const h = Object.entries(cropHandles(crop.f)).filter(([k]) => !crop.ratio || k.length === 2).map(([k, [x, y]]) => [k, Math.max(Math.abs(q.x - x), Math.abs(q.y - y))]).filter(x => x[1] <= hs).sort((x, y) => x[1] - y[1])[0];
+        const r = crop.r;
+        if (!h && !(q.x >= r.x && q.x <= r.x + r.w && q.y >= r.y && q.y <= r.y + r.h)) return endCrop(true); // dışına tıklayınca uygulanır
+        drag = { ...at, crop: h ? h[0] : 'pan', f0: { ...crop.f }, r0: { ...r }, moved: false };
+        c.setPointerCapture(e.pointerId); c.focus(); return;
+      }
       // Seçili katmanın tutamacından tutulduysa boyutlandırma
       const sel = layer();
       if (sel && !multi && !sel.locked) {
@@ -2500,11 +2568,21 @@ async function renderEditor(view, brand, id, models) {
         const tol = Math.max(10, Math.min(Math.max(18, c.width / 45), Math.min(b.w, b.h) / 3 + 8));
         const hk = Object.entries(handlesOf(ctx, sel)).map(([k, [hx, hy]]) => [k, Math.max(Math.abs(q.x - hx), Math.abs(q.y - hy))]).filter(x => x[1] <= tol).sort((x, y) => x[1] - y[1])[0];
         if (hk) {
-          drag = { resize: hk[0], id: sel.id, start: q, rc, orig: JSON.parse(JSON.stringify(sel)), box: b, moved: false };
+          drag = { ...at, resize: hk[0], id: sel.id, start: q, rc, orig: JSON.parse(JSON.stringify(sel)), box: b, start0: p, moved: false };
+          if (sel.type === 'image' && sel.fit !== 'stretch' && hk[0].length === 1) {
+            const r = imageRect(sel); const v = r && visiblePart(sel, r);
+            if (r && v.w > 0 && v.h > 0) { drag.img = r; Object.assign(drag.orig, v); }
+          }
           c.setPointerCapture(e.pointerId); c.focus(); return;
         }
       }
-      const hit = hitTest(c, slide(), p.x, p.y);
+      let hit = hitTest(c, slide(), p.x, p.y);
+      // Seçili öğenin üstünden tutulursa o taşınır (üstünde başka öğe olsa da); yalnız tıklanırsa üstteki seçilir
+      let under = null;
+      if (sel && !multi && !sel.locked && !sel.group && hit && hit !== sel && !e.shiftKey) {
+        const b = layerBox(c.getContext('2d'), sel);
+        if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h && b.w < format().w * 0.9) { under = hit; hit = sel; }
+      }
       // Shift+tık: katmanı çoklu seçime ekler/çıkarır (birlikte taşı, kopyala, sil)
       if (e.shiftKey && hit) {
         const cur = multi || (selected ? [selected] : []);
@@ -2519,30 +2597,75 @@ async function renderEditor(view, brand, id, models) {
       }
       // Çoklu seçimdeki bir katmandan tutulursa hepsi birlikte taşınır
       if (multi && hit && multi.includes(hit.id)) {
-        drag = { group: slide().layers.filter(l => multi.includes(l.id)).map(l => ({ l, x: l.x, y: l.y })), sx: p.x, sy: p.y, moved: false };
+        drag = { ...at, group: slide().layers.filter(l => multi.includes(l.id)).map(l => ({ l, x: l.x, y: l.y })), sx: p.x, sy: p.y, moved: false };
         c.setPointerCapture(e.pointerId); c.focus(); return;
       }
       multi = null;
       setSelected(hit ? hit.id : null);
       pageSel = !hit;
-      if (hit) { drag = { id: hit.id, dx: p.x - hit.x, dy: p.y - hit.y, moved: false }; c.setPointerCapture(e.pointerId); }
+      if (hit) drag = { ...at, id: hit.id, x: hit.x, y: hit.y, under, moved: false };
+      else drag = { ...at, marquee: p, moved: false };
+      c.setPointerCapture(e.pointerId);
       c.focus();
       redraw();
     });
     c.addEventListener('pointermove', e => {
       if (!drag) return;
-      const p = point(e);
-      if (drag.group) { drag.group.forEach(g => { g.l.x = Math.round(g.x + p.x - drag.sx); g.l.y = Math.round(g.y + p.y - drag.sy); }); drag.moved = true; return quick(); }
+      if (!drag.moved) { if (Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < drag.slop) return; drag.moved = true; }
+      const rect = c.getBoundingClientRect(); const k = c.width / rect.width;
+      let dx = (e.clientX - drag.cx) * k; let dy = (e.clientY - drag.cy) * k;
+      if (drag.crop) {
+        if (!crop) return;
+        if (drag.crop === 'pan') crop.r = panImage(drag.r0, crop.f, dx, dy); else crop.f = dragFrame(drag.f0, crop.r, drag.crop, dx, dy, crop.ratio);
+        return quick();
+      }
+      if (drag.marquee) {
+        const p = point(e); const m = drag.marquee; drag.box = { x: Math.min(m.x, p.x), y: Math.min(m.y, p.y), w: Math.abs(p.x - m.x), h: Math.abs(p.y - m.y) };
+        quick();
+        const ctx = c.getContext('2d'); ctx.save(); ctx.fillStyle = 'rgba(91, 85, 230, .14)'; ctx.strokeStyle = '#5b55e6'; ctx.lineWidth = 2; ctx.fillRect(drag.box.x, drag.box.y, drag.box.w, drag.box.h); ctx.strokeRect(drag.box.x, drag.box.y, drag.box.w, drag.box.h); ctx.restore();
+        return;
+      }
+      // Shift: yalnız yatay ya da yalnız dikey taşı
+      if (e.shiftKey && !drag.resize) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+      if (drag.group) { drag.group.forEach(g => { g.l.x = Math.round(g.x + dx); g.l.y = Math.round(g.y + dy); }); return quick(); }
       const l = slide().layers.find(x => x.id === drag.id);
       if (!l) return;
-      if (drag.resize) { resizeLayer(l, drag, unrot(p, drag.rc), e.shiftKey); guides = e.altKey ? [] : snapResize(c, l, drag, e.shiftKey); drag.moved = true; return quick(); }
-      l.x = Math.round(p.x - drag.dx); l.y = Math.round(p.y - drag.dy);
+      if (drag.resize === 'rot') {
+        const b = drag.box; const cx = b.x + b.w / 2; const cy = b.y + b.h / 2; const p = point(e);
+        if (drag.a0 == null) { const q = drag.rc ? drag.start0 : drag.start; drag.a0 = Math.atan2(q.y - cy, q.x - cx); }
+        let deg = (drag.orig.rot || 0) + (Math.atan2(p.y - cy, p.x - cx) - drag.a0) * 180 / Math.PI;
+        if (e.shiftKey) deg = Math.round(deg / 15) * 15; else if (!e.altKey) { const n = Math.round(deg / 45) * 45; if (Math.abs(n - deg) < 4) deg = n; }
+        deg = Math.round(((deg + 180) % 360 + 360) % 360 - 180);
+        if (deg) l.rot = deg; else delete l.rot;
+        return quick();
+      }
+      if (drag.resize) {
+        const p1 = { x: drag.start0.x + dx, y: drag.start0.y + dy };
+        resizeLayer(l, drag, unrot(p1, drag.rc), e.shiftKey); guides = e.altKey ? [] : snapResize(c, l, drag, e.shiftKey);
+        // Görselin kenar tutamacı kırpar: görsel yerinde ve aynı boyda kalır, kutu açılıp kapanır
+        if (drag.img) applyCrop(l, { x: l.x, y: l.y, w: l.w, h: l.h }, drag.img);
+        return quick();
+      }
+      l.x = Math.round(drag.x + dx); l.y = Math.round(drag.y + dy);
       // Mıknatıs: sayfanın ortası/kenarları ve diğer katmanların kenar/ortaları (Alt basılıysa kapalı)
-      guides = e.altKey ? [] : snapLayer(c, l);
-      drag.moved = true;
+      guides = e.altKey ? [] : snapLayer(c, l).filter(g => !e.shiftKey || (g.x != null ? dx : dy));
+      if (e.shiftKey) { if (!dx) l.x = drag.x; if (!dy) l.y = drag.y; }
       quick();
     });
-    const end = () => { guides = []; if (drag && drag.moved) { markDirty(); redraw({ keepProps: false }); } else if (drag) quick(); drag = null; };
+    const end = () => { guides = [];
+      if (drag && drag.crop) { drag = null; return quick(); }
+      if (drag && drag.marquee) {
+        const m = drag.moved && drag.box; drag = null;
+        if (m) {
+          const ctx = c.getContext('2d');
+          const ids = slide().layers.filter(l => !l.hidden && !l.locked).filter(l => { const b = layerBox(ctx, l); return b.x < m.x + m.w && b.x + b.w > m.x && b.y < m.y + m.h && b.y + b.h > m.y; }).map(l => l.id);
+          if (ids.length === 1) setSelected(ids[0]); else if (ids.length) { setSelected(null); multi = ids; }
+          return redraw();
+        }
+        return quick();
+      }
+      if (drag && drag.under && !drag.moved) { const u = drag.under; drag = null; const g = u.group ? groupIds(u.group) : []; if (g.length > 1) { setSelected(null); multi = g; } else setSelected(u.id); return redraw(); }
+      if (drag && drag.moved) { markDirty(); redraw({ keepProps: false }); } else if (drag) quick(); drag = null; };
     c.addEventListener('pointerup', end);
     c.addEventListener('pointercancel', end);
     c.addEventListener('dblclick', e => {
@@ -2550,6 +2673,9 @@ async function renderEditor(view, brand, id, models) {
       const hit = hitTest(c, slide(), p.x, p.y);
       const target = (hit && hit.type === 'text') ? hit : layer();
       if (target && target.type === 'text' && !target.locked) { setSelected(target.id); return startInlineEdit(target); }
+      if (crop) return;
+      const pic = layer() && layer().type === 'image' ? layer() : hit;
+      if (pic && pic.type === 'image' && !pic.locked) { multi = null; return startCrop(pic); }
       if (hit && hit.type !== 'text' && !hit.locked) {
         multi = null; setSelected(hit.id); redraw();
         const many = data.slides.length > 1 || format().cols;
@@ -2568,6 +2694,7 @@ async function renderEditor(view, brand, id, models) {
       if (e.key === 'Escape') { setSelected(null); redraw(); }
     });
     c.addEventListener('keydown', e => { if (e.key === 'Escape' && pageSel) { pageSel = false; drawCtxBar(); } });
+    c.addEventListener('wheel', e => { if (!crop) return; e.preventDefault(); crop.r = zoomImage(crop.r, crop.f, zoomOf(crop.r, crop.f) * (e.deltaY < 0 ? 1.06 : 1 / 1.06)); quick(); }, { passive: false });
     // Pencere boyutu değişince tasarım alanı yeniden sığdırılır
     if (view._ro) view._ro.disconnect();
     view._ro = new ResizeObserver(() => fit());
@@ -2861,7 +2988,21 @@ async function renderEditor(view, brand, id, models) {
   if (clipBrand !== brand.id) { clip = null; clipBrand = brand.id; }
   // Sistem panosunda eski bir görsel kalmışsa Ctrl+V onu yapıştırırdı: kopyalayınca panoya kısa bir not yazılır,
   // böylece son kopyalanan şey (katman) yapışır. Sonradan dışarıdan görsel kopyalanırsa yine görsel yapışır.
-  const markClip = () => { try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText('Kopyalanan katman').catch(() => {}); } catch { /* pano izni yok */ } };
+  // Not, katmanın kendisini de taşır: başka sekmede ya da sayfa yenilendikten sonra da yapıştırılabilir.
+  const markClip = () => {
+    clipMarked = false;
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(CLIP_TAG + JSON.stringify({ b: brand.id, l: clip })).then(() => { clipMarked = true; }, () => {}); } catch { /* pano izni yok */ }
+  };
+  // Panodaki nottan katmanlar; görseller yalnız bu markanın dosyasıysa alınır
+  const readClip = text => {
+    try {
+      const { b, l } = JSON.parse(text.slice(CLIP_TAG.length));
+      const all = [].concat(l).filter(x => x && typeof x === 'object' && ['text', 'image', 'shape', 'vector', 'qr'].includes(x.type) && [x.x, x.y].every(Number.isFinite));
+      const ok = all.filter(x => x.type !== 'image' || b === brand.id || /^\/api\/elements\//.test(String(x.src)));
+      if (ok.length < all.length) toast('Başka markanın görselleri yapıştırılmadı; yazı ve şekiller alındı.', 'info', 4000);
+      return ok.length > 1 ? ok : ok[0] || null;
+    } catch { return null; }
+  };
   // Yalnızca yazı girilen alanlar "yazıyor" sayılır; renk, kaydırıcı, seçim, kutucuk ve sayı alanında kısayollar çalışır
   const typing = el => el && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && ['text', 'search', 'email', 'url', 'tel', 'password', ''].includes(el.type || '')));
   const alive = () => view.isConnected && $('#stage');
@@ -3033,6 +3174,15 @@ async function renderEditor(view, brand, id, models) {
     if (document.querySelector('.modal-backdrop') || typing(document.activeElement)) return;
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
+    if (crop) {
+      const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (e.key === 'Tab' || (document.activeElement && document.activeElement.id === 'crop-zoom' && mv)) return;
+      if (e.key === 'Enter' && document.activeElement && document.activeElement.matches('[data-cb]')) return;
+      if (e.key === 'Enter' || e.key === 'Escape' || (mod && k === 'z')) { e.preventDefault(); e.stopPropagation(); return endCrop(e.key === 'Enter'); }
+      if (mv) { e.preventDefault(); e.stopPropagation(); const st = e.shiftKey ? 10 : 1; crop.r = panImage(crop.r, crop.f, mv[0] * st, mv[1] * st); return quick(); }
+      if (['Delete', 'Backspace'].includes(e.key) || mod) { e.preventDefault(); e.stopPropagation(); }
+      return;
+    }
     if (mod && k === 'z' && !e.shiftKey) { e.preventDefault(); return undo(); }
     if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); return redo(); }
     // Ctrl+G grupla, Ctrl+Shift+G grubu çöz
@@ -3077,6 +3227,12 @@ async function renderEditor(view, brand, id, models) {
       else toast('Katman kopyalandı; başka bir sayfaya ya da tasarıma geçip Ctrl+V ile aynı yere yapıştır.', 'info', 2600);
       return;
     }
+    // Odak tuvalde değilken de (ör. panelden bir düğmeye basıldıysa) oklar seçili öğeyi taşır, Esc seçimi bırakır
+    const ae2 = document.activeElement;
+    if (!mod && layer() && ae2 !== $('#stage') && !(ae2 && ae2.matches('input, select, .menu-dd *, [role="menuitem"]'))) {
+      const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (mv && !layer().locked) { e.preventDefault(); const st = e.shiftKey ? 10 : 1; const l = layer(); l.x += mv[0] * st; l.y += mv[1] * st; markDirty(false, `${l.id}:move`); return redraw({ keepProps: true }); }
+    }
     if (mod && k === 'd' && layer()) { e.preventDefault(); return pasteLayer(layer()); }
     // Ctrl+V: asıl iş 'paste' olayında. Tarayıcı o olayı göndermezse (odak tuhaf bir yerdeyse) kopyalanan katman yine yapışır
     if (mod && k === 'v' && clip) { const t0 = Date.now(); setTimeout(() => { if (pasteSeen < t0 && alive() && !document.querySelector('.modal-backdrop')) pasteLayer(clip); }, 150); return; }
@@ -3089,7 +3245,15 @@ async function renderEditor(view, brand, id, models) {
     if (document.querySelector('.modal-backdrop') || typing(e.target) || typing(document.activeElement)) return;
     const file = [...(e.clipboardData ? e.clipboardData.files : [])].find(f => /^image\/(png|jpeg|webp|gif)$/.test(f.type));
     if (file) { e.preventDefault(); e.stopImmediatePropagation(); return pasteImage(file); }
-    if (clip) { e.preventDefault(); e.stopImmediatePropagation(); return pasteLayer(clip); }
+    const text = (e.clipboardData ? e.clipboardData.getData('text/plain') : '').trim();
+    if (text.startsWith(CLIP_TAG)) { const l = readClip(text); e.preventDefault(); e.stopImmediatePropagation(); return l && pasteLayer(l); }
+    // Panoya yazılamadıysa (izin yok) uygulama içindeki kopya geçerlidir; yazıldıysa ve pano değiştiyse son kopyalanan metindir
+    if (clip && !(clipMarked && text)) { e.preventDefault(); e.stopImmediatePropagation(); return pasteLayer(clip); }
+    if (text) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const F = format(); const size = Math.round(F.w / (F.cols || 1) / 22); const w = Math.round(F.w / (F.cols || 1) * 0.7);
+      return addLayer({ id: uid(), type: 'text', role: 'text', text: text.slice(0, 1000), x: Math.round((F.w - w) / 2), y: Math.round(F.h * 0.4), w, size, color: brand.colors.heading || '#1b1f3b', font: brand.fonts.body || 'Inter', weight: 500, align: 'left' });
+    }
   };
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('paste', onPaste, true);
@@ -3103,20 +3267,23 @@ async function renderEditor(view, brand, id, models) {
   };
   const placeMascot = a => {
     const cur = layer();
-    if (cur && cur.type === 'image' && cur.role === 'mascot') { cur.src = a.url; cur.assetId = a.id; markDirty(); drawProps(); return redraw(); }
+    if (cur && cur.type === 'image' && cur.role === 'mascot') { clearCrop(cur); cur.src = a.url; cur.assetId = a.id; markDirty(); drawProps(); return redraw(); }
     const sp = mascotSpot();
     addLayer(Object.assign({ id: uid(), type: 'image', role: 'mascot', src: a.url, assetId: a.id }, sp));
   };
-  const addAssetLayer = a => {
+  const addAssetLayer = async a => {
     const rep = replaceTarget ? slide().layers.find(x => x.id === replaceTarget) : null;
     replaceTarget = null;
-    if (rep && rep.type === 'image') { rep.src = a.url; rep.assetId = a.id; markDirty(); return redraw(); }
+    if (rep && rep.type === 'image') { clearCrop(rep); rep.src = a.url; rep.assetId = a.id; markDirty(); return redraw(); }
     const ph = phOf(rep || layer());
     if (ph) { const img = fillPh(slide(), ph, a); setSelected(img.id); markDirty(); drawList(); return redraw(); }
     if (a.category === 'mascot') return placeMascot(a);
     const F = format(); const small = a.category === 'logo' || a.category === 'sticker'; const s = small ? 240 : 480;
     if (a.category === 'logo' && data.slides.length > 1) toast('Logoyu yerine koyduktan sonra sağ tıkla → "Bütün sayfalara aynı yere ekle" ile öbür sayfalara da aynı konumda eklenir.', 'info', 6000);
-    addLayer({ id: uid(), type: 'image', src: a.url, assetId: a.id, ...(a.category === 'mascot' ? { role: 'mascot' } : a.category === 'logo' ? { role: 'logo' } : {}), x: Math.round(F.w / 2 - s / 2), y: Math.round(F.h / 2 - s / 2), w: s, h: s });
+    // Kutu görselin kendi oranında açılır (kare kutuda görünmeyen boş kenarlar hizalamayı ve tıklamayı bozuyordu)
+    const im = new Image(); im.src = a.url; await im.decode().catch(() => {});
+    const ar = (im.naturalWidth || 1) / (im.naturalHeight || 1); const w = Math.max(10, Math.round(ar >= 1 ? s : s * ar)); const h = Math.max(10, Math.round(ar >= 1 ? s / ar : s));
+    addLayer({ id: uid(), type: 'image', src: a.url, assetId: a.id, ...(a.category === 'mascot' ? { role: 'mascot' } : a.category === 'logo' ? { role: 'logo' } : {}), x: Math.round((F.w - w) / 2), y: Math.round((F.h - h) / 2), w, h });
   };
   // Bırakılan görsel: altında görsel alanı (yer tutucu) ya da görsel varsa onun yerine geçer ve kutunun biçimini alır
   // (daire, kemer, oran); boş yere bırakılırsa kendi oranıyla oraya eklenir
@@ -3127,7 +3294,7 @@ async function renderEditor(view, brand, id, models) {
     const sl = slide();
     const hit = [...sl.layers].reverse().find(l => !l.hidden && !l.locked && (l.type === 'image' || (l.type === 'shape' && (phOf(l) || l.shape === 'circle'))) && x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + (l.h || 0));
     if (hit && hit.type === 'shape') { const img = fillPh(sl, phOf(hit) || { shape: hit, label: null }, a); setSelected(img.id); markDirty(); drawList(); return redraw(); }
-    if (hit) { Object.assign(hit, { src: a.url, assetId: a.id }, hit.role === 'logo' || hit.role === 'mascot' ? {} : { fit: 'cover' }); setSelected(hit.id); markDirty(); drawList(); return redraw(); }
+    if (hit) { Object.assign(clearCrop(hit), { src: a.url, assetId: a.id }, hit.role === 'logo' || hit.role === 'mascot' ? {} : { fit: 'cover' }); setSelected(hit.id); markDirty(); drawList(); return redraw(); }
     const im = new Image(); im.src = a.url; await im.decode().catch(() => {});
     const bw = t ? t.w : F.w; const bh = t ? t.h : F.h; const nw = im.naturalWidth || bw * 0.5; const nh = im.naturalHeight || bh * 0.5;
     const k = Math.min(1, (bw * 0.5) / nw, (bh * 0.5) / nh); const w = Math.round(nw * k); const h = Math.round(nh * k);
@@ -3270,9 +3437,9 @@ async function renderEditor(view, brand, id, models) {
     if (t.matches('[data-flag]') && layer()) {
       const lf = layer(); const f = t.dataset.flag;
       if (f === 'bgBox') { if (t.checked) lf.bgColor = lf.bgColor || '#ffffff'; else delete lf.bgColor; }
-      else if (f === 'fit') { if (t.checked) lf.fit = 'cover'; else delete lf.fit; }
+      else if (f === 'fit') { if (t.checked) lf.fit = 'cover'; else { delete lf.fit; clearCrop(lf); } }
       else if (f === 'stretch') { if (t.checked) lf.fit = 'stretch'; else delete lf.fit; }
-      else if (f === 'smartCrop') { if (t.checked) delete lf.smartCrop; else lf.smartCrop = false; delete lf.focusX; delete lf.focusY; resolveImages(slide()).then(() => { markDirty(); quick(); }); drawProps(); return; }
+      else if (f === 'smartCrop') { if (t.checked) delete lf.smartCrop; else lf.smartCrop = false; clearCrop(lf); resolveImages(slide()).then(() => { markDirty(); quick(); }); drawProps(); return; }
       else if (t.checked) lf[f] = true; else delete lf[f];
       markDirty(); quick(); drawProps(); return;
     }
@@ -3473,7 +3640,7 @@ async function renderEditor(view, brand, id, models) {
         onGradient: g => { if (g) l.gradient = g; else delete l.gradient; markDirty(false, `${l.id}:grad`); quick(); label(); } });
     }
     const pose = t.closest('[data-pose]');
-    if (pose && layer()) { const a = (await assets()).find(x => x.id === pose.dataset.pose); if (a) { const l = layer(); l.src = a.url; l.assetId = a.id; markDirty(); fillPoses(); return redraw(); } }
+    if (pose && layer()) { const a = (await assets()).find(x => x.id === pose.dataset.pose); if (a) { const l = clearCrop(layer()); l.src = a.url; l.assetId = a.id; markDirty(); fillPoses(); return redraw(); } }
     if (t.closest('[data-mascot-all]') && layer()) {
       // Maskot olmayan sayfalara aynı konum ve boyutta eklenir, olanlarda yeri eşitlenir (poz korunur)
       const m = layer(); let n = 0;
@@ -3506,7 +3673,7 @@ async function renderEditor(view, brand, id, models) {
     if (rt) { for (const l of slide().layers.filter(x => selIds().includes(x.id))) { const v = Number(rt.dataset.rot); let r = v === 0 ? 0 : ((l.rot || 0) + v); r = ((r + 180) % 360 + 360) % 360 - 180; if (r) l.rot = r; else delete l.rot; } markDirty(); drawProps(); return redraw(); }
     if (t.closest('[data-fx-reset]') && layer()) { const lr = layer(); ['fit', 'radius', 'circle', 'flipX', 'brightness', 'contrast', 'saturate', 'grayscale', 'blur', 'shadow', 'shadowColor'].forEach(k => delete lr[k]); markDirty(); return redraw(); }
     if (t.closest('[data-remove-bg]') && layer()) return removeBg(t.closest('[data-remove-bg]'));
-    if (t.closest('[data-replace-image]') && layer()) return pickAsset(a => { const l = layer(); Object.assign(l, { prevSrc: l.prevSrc || l.src, prevAssetId: l.prevAssetId || l.assetId, src: a.url, assetId: a.id }); markDirty(); redraw(); });
+    if (t.closest('[data-replace-image]') && layer()) return pickAsset(a => { const l = clearCrop(layer()); Object.assign(l, { prevSrc: l.prevSrc || l.src, prevAssetId: l.prevAssetId || l.assetId, src: a.url, assetId: a.id }); markDirty(); redraw(); });
     if (t.closest('[data-apply-all]') && layer()) return applyAll();
     const own = t.closest('[data-bg-own]');
     if (own) {
