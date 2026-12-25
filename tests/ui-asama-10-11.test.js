@@ -407,13 +407,12 @@ test('Post stüdyosu hızlı üret: tek satır konu → kart düzeninde carousel
     await page.getByRole('button', { name: 'Bütün tasarımı düzenle' }).click(); // üretim sonrası önizleme penceresi
     await page.waitForURL(/\/post\/[A-Za-z0-9-]{8,}$/);
     await page.locator('#stage').waitFor();
-    await page.waitForTimeout(400);
     // Kapak başlığındaki vurgulu kelime (KAHVE) marka renginde çizildi mi: tuvalde marka rengi pikseli var
-    const hasAccent = await page.evaluate(() => {
+    const hasAccent = await page.waitForFunction(() => {
       const c = document.querySelector('#stage'); const d = c.getContext('2d').getImageData(0, 0, c.width, Math.round(c.height * 0.6)).data;
       for (let i = 0; i < d.length; i += 16) if (Math.abs(d[i] - 0xe1) < 18 && Math.abs(d[i + 1] - 0x1d) < 18 && Math.abs(d[i + 2] - 0x48) < 18) return true;
       return false;
-    });
+    }, null, { timeout: 10000 }).then(() => true, () => false); // yazı tipi yüklenince çizilir; sabit süre yoğun makinede yetmiyordu
     assert.ok(hasAccent, 'vurgu rengi çizildi');
     assert.match(provider.calls[0].prompt, /4 slaytlık/);
     assert.deepEqual(problems, []);

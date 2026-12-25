@@ -3,6 +3,7 @@
 import { api } from '../api.js';
 import { esc, icon, toast, pageHead, emptyState, busy, openModal, errorNotice, timeAgo, fontPickerHtml } from '../ui.js';
 import { state, go, route, noMascot, simpleMenu } from '../app.js';
+import { planBanner, claimPlan, scheduleDialog } from './planLink.js';
 import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
 import { drawSlide, resolveImages, pendingFocus, slideBlob, hitTest, layerBox, handlesOf, imageRect, fitText, textMetrics, THUMB, drawThumb } from '../postCanvas.js';
 import { downloadBlob, safeName, drawTitle, ensureTitleFonts } from '../titlePng.js';
@@ -579,6 +580,7 @@ export async function renderPosts(view, brand, sub) {
     }
   };
   // İçerik fikirlerinden "Post üret": havuzdan fikir penceresi o fikir seçili açılır
+  planBanner(view, brand, posts);
   const hand = state.ideaHandoff;
   if (hand && hand.to === 'post' && hand.brandId === brand.id) { state.ideaHandoff = null; fromIdeaFlow(brand, models, templates, posts, { idea: hand.idea }); }
 }
@@ -868,6 +870,7 @@ async function renderGrid(view, brand) {
 // Üretim sonrası önizleme ve kalite kontrol: bütün sayfalar kartlarda (kapak / iç sayfa / kapanış), her sayfanın
 // denetim sonuçları (taşma, okunurluk, eksik görsel, tutarlılık), sürükleyerek sıralama; istenen sayfa düzenleyicide açılır
 export async function previewPost(brand, post) {
+  await claimPlan(brand, post);
   const fmts = state.meta.posts.formats;
   let data = JSON.parse(JSON.stringify(post.data));
   let changed = false;
@@ -1190,7 +1193,10 @@ const RAIL = [
 async function renderEditor(view, brand, id, models) {
   const meta = state.meta.posts;
   let post;
-  try { post = (await api.post(brand.id, id)).post; } catch (err) { view.innerHTML = errorNotice(err); return; }
+  try {
+    post = (await api.post(brand.id, id)).post;
+    if (await claimPlan(brand, post)) post = (await api.post(brand.id, id)).post;
+  } catch (err) { view.innerHTML = errorNotice(err); return; }
   document.body.classList.add('editor-mode');
   const aiReady = models.ov.providers.some(p => p.configured);
   const driveReady = Boolean(state.settings && state.settings.drive && state.settings.drive.configured && brand.driveFolderId);
@@ -3758,11 +3764,7 @@ async function renderEditor(view, brand, id, models) {
         }
         if (a === 'split') { closeMenus(); return splitDialog(); }
         if (a === 'schedule') {
-          const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(12, 0, 0, 0);
-          await api.schedulePost(brand.id, post.id, d.toISOString());
-          post = (await api.post(brand.id, post.id)).post;
-          toast('Takvime yarın 12:00 için eklendi; takvimden tarihini değiştirebilirsin.', 'success', 5000);
-          return shell();
+          return await scheduleDialog(brand, post, async () => { post.content = (await api.post(brand.id, post.id)).post.content; shell(); });
         }
         if (a === 'delete') {
           if (!confirm(`"${post.title}" tasarımı silinsin mi?`)) return;

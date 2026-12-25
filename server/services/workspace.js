@@ -195,7 +195,7 @@ export function createWorkspaceService(db, ownerId, brands) {
       const ev = [];
       const add = (at, kind, title, note = '', link = null) => { if (at) ev.push({ at, kind, title, note, link }); };
       const base = `#/m/${row.brand_id}`;
-      const KIND = { olusturuldu: 'Takvime eklendi', durum: 'Durum', tarih: 'Tarih', yayin: 'Yayın bağlantısı', performans: 'Performans', metin: 'Düzenleme', marka: 'Marka' };
+      const KIND = { olusturuldu: 'Takvime eklendi', durum: 'Durum', tarih: 'Tarih', yayin: 'Yayın bağlantısı', performans: 'Performans', metin: 'Düzenleme', marka: 'Marka', tasarim: 'Tasarım' };
       for (const e of db.prepare('SELECT * FROM content_events WHERE content_id = ? ORDER BY at, rowid').all(row.id)) add(e.at, e.kind, KIND[e.kind] || e.kind, e.note);
       for (const r of db.prepare('SELECT * FROM content_reviews WHERE content_id = ? ORDER BY created_at, rowid').all(row.id)) add(r.created_at, 'onay', (REVIEW_ACTIONS[r.action] || {}).label || r.action, r.note);
       if (row.idea_id) { const i = db.prepare('SELECT title, created_at FROM ideas WHERE id = ?').get(row.idea_id); if (i) add(i.created_at, 'fikir', 'İlk fikir', i.title, `${base}/fikirler`); }

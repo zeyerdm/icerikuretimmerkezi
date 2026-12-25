@@ -3217,6 +3217,8 @@ html[data-theme="dark"] .of-scene { --wall: #2a2648; --floor: #352b33; --rug: #4
 @media (max-width: 900px) { .ops .welcome.w-mini .w-text { grid-template-columns: minmax(0, 1fr); } .ops .welcome.w-mini .w-actions { grid-column: 1; grid-row: auto; margin-top: var(--s-3); } }
 @media (max-width: 760px) { .of-scene, .dk-toggle { display: none; } .dk-row { flex-wrap: wrap; } .dk-main { flex-basis: calc(100% - 70px); } .dk-acts { width: 100%; justify-content: flex-end; } .dk-note { flex-basis: 100%; text-align: left; } }
 
+/* Plan ve tasarım bağı */
+.pl-list { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; }
 /* ============ Ajanda: hafta, ay ve liste; sağda Çalışma alanım ============ */
 .top-title { font-size: var(--t-2xl); }
 .side-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
