@@ -130,7 +130,7 @@ async function wireExport(box, content) {
     if (!design || !box.isConnected) return;
     box.innerHTML = `<p class="small muted mb-4" role="status">${esc(exportText(design))}</p>${design.changedAfterApproval ? '<div class="notice mb-4"><div>Tasarım onaydan sonra değişti. Onay duruyor; yeni hâlini gözden geçir.</div><button type="button" class="btn btn-sm" data-approve-ver>Yeni hâlini onayla</button></div>' : ''}`;
     const btn = box.querySelector('[data-approve-ver]');
-    if (btn) btn.onclick = async () => { try { await busy(btn, () => api.reviewContent(content.id, { action: 'surum' })); toast('Tasarımın yeni hâli onaylandı.', 'success'); await draw(); } catch (err) { toast(err.message, 'error'); } };
+    if (btn) btn.onclick = async () => { try { await busy(btn, () => api.reviewContent(content.id, { action: 'surum' })); await draw().catch(() => {}); toast('Tasarımın yeni hâli onaylandı.', 'success'); } catch (err) { toast(err.message, 'error'); } };
   };
   try { await draw(); } catch { /* durum okunamazsa pencere yine çalışır */ }
 }

@@ -120,6 +120,8 @@ test('11.26 ekran: indirme kaydedilmemiş tasarımı kaydeder, durum menüde ve 
     const box = page.locator('#c-export');
     await box.locator('[data-approve-ver]').waitFor();
     if (process.env.EKRAN) await page.screenshot({ path: `${process.env.EKRAN}/e2.png` });
+    // Durum yavaş gelse de bildirim, uyarı ekrandan kalktıktan sonra çıkar
+    await page.route('**/design-state', async r => { await new Promise(ok => setTimeout(ok, 400)); await r.continue(); });
     await box.locator('[data-approve-ver]').click();
     await page.locator('.toast', { hasText: 'yeni hâli onaylandı' }).waitFor();
     assert.equal(await box.locator('[data-approve-ver]').count(), 0);
