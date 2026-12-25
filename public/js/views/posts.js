@@ -9,6 +9,7 @@ import { drawSlide, resolveImages, pendingFocus, slideBlob, hitTest, layerBox, h
 import { downloadBlob, safeName, drawTitle, ensureTitleFonts } from '../titlePng.js';
 import { reviewBox } from './review.js';
 import { canvasesToPdf } from '../pdf.js';
+import { exportText } from '../exportState.js';
 import { vibrantPalette } from '../colors.js';
 import { filesToZip } from '../zip.js';
 import { openColorPicker, gradCss } from '../colorPicker.js';
@@ -1256,7 +1257,7 @@ async function renderEditor(view, brand, id, models) {
           ${post.kind === 'seri' ? `<button type="button" class="ed-top-btn ed-save" data-act="split">Böl ve paylaş</button>` : ''}
           <div class="ed-menu"><button type="button" class="ed-share" data-menu="paylas" aria-haspopup="true">Paylaş</button>
             <div class="ed-drop right" data-drop="paylas" hidden>
-              <div class="ed-drop-head"><b>Tasarımı paylaş</b></div>
+              <div class="ed-drop-head"><b>Tasarımı paylaş</b><span class="xsmall" id="ed-export-state" role="status"></span></div>
               <div class="ed-share-grid">
                 ${post.kind === 'youtube' ? `<button type="button" data-act="yt-preview">${icon('eye')}<span>YouTube önizlemesi</span></button>` : ''}
                 <button type="button" data-png="one">${icon('download')}<span>Bu slaytı PNG indir</span></button>
@@ -1397,11 +1398,14 @@ async function renderEditor(view, brand, id, models) {
     // Kaydırmalı karelerde bütün sayfalar iner: 01-1, 01-2 …
     const blobs = async () => { const out = []; for (let i = 0; i < r.posts.length; i++) { const ss = r.posts[i].data.slides; for (let j = 0; j < ss.length; j++) out.push({ bl: await slideBlob(ss[j], cell), name: `${String(i + 1).padStart(2, '0')}${ss.length > 1 ? '-' + (j + 1) : ''}-${safeName(post.title)}.png` }); } return out; };
     r.posts.forEach((p, i) => { const c = m.form.querySelector(`[data-sr-c="${i}"]`); resolveImages(p.data.slides[0]).then(() => { if (c && c.isConnected) drawSlide(c, p.data.slides[0], cell); }); });
-    m.form.querySelector('[data-sr-png]').onclick = e => busy(e.currentTarget, async () => { (await blobs()).forEach(x => downloadBlob(x.bl, x.name)); }).catch(err => toast(err.message, 'error'));
+    // Her kare ayrı bir tasarımdır; kaydı da ayrı tutulur
+    const logAll = kind => Promise.all(r.posts.map(p => api.recordExport(brand.id, p.id, { kind }))).catch(() => toast('Dosyalar hazır, ancak dışa aktarma kaydı yazılamadı.', 'info'));
+    m.form.querySelector('[data-sr-png]').onclick = e => busy(e.currentTarget, async () => { (await blobs()).forEach(x => downloadBlob(x.bl, x.name)); await logAll('png'); }).catch(err => toast(err.message, 'error'));
     m.form.querySelector('[data-sr-zip]').onclick = e => busy(e.currentTarget, async () => {
       const files = []; const bl = await blobs();
       for (const x of bl) files.push({ name: x.name, bytes: new Uint8Array(await x.bl.arrayBuffer()) });
       downloadBlob(filesToZip(files), `${safeName(post.title)}.zip`);
+      await logAll('zip');
     }).catch(err => toast(err.message, 'error'));
   }
 
@@ -2724,18 +2728,43 @@ async function renderEditor(view, brand, id, models) {
     }).catch(err => toast(err.message, 'error'));
   }
 
+  // Dışa aktarmadan önce tasarım kaydedilir; çıkan dosya ile kayıtlı sürüm aynı olsun. Bağlantı yoksa indirme yine çalışır, kaydı tutulmaz
+  async function beginExport() {
+    if (post.editingTemplate) return { data: JSON.parse(JSON.stringify(data)), done: async () => {} };
+    let keys = null; let snap;
+    try {
+      let sent = JSON.stringify(data);
+      if (dirty) {
+        post = (await api.savePost(brand.id, post.id, { data: JSON.parse(sent) })).post;
+        if (JSON.stringify(data) === sent) { dirty = false; const b = $('.ed-save'); if (b) b.textContent = 'Kaydet'; }
+      }
+      const r = await api.postExports(brand.id, post.id);
+      keys = r.state.keys; snap = JSON.parse(sent);
+    } catch { snap = JSON.parse(JSON.stringify(data)); toast('Tasarım kaydedilemedi; dosya hazırlanıyor ama dışa aktarma kaydı tutulmayacak.', 'info'); }
+    return { data: snap, done: async (kind, pages = null) => {
+      if (!keys) return;
+      try { showExport((await api.recordExport(brand.id, post.id, { kind, pages: pages ? pages.map(i => keys[i]) : keys })).state); } catch { toast('Dosya hazır, ancak dışa aktarma kaydı yazılamadı.', 'info'); }
+    } };
+  }
+  function showExport(s) { const el = $('#ed-export-state'); if (el) el.textContent = exportText(s); }
+  async function loadExport() { if (post.editingTemplate) return; try { showExport((await api.postExports(brand.id, post.id)).state); } catch { /* durum okunamazsa menü yine çalışır */ } }
+
   async function exportSlides(which, to) {
-    const list = which === 'all' ? data.slides.map((s, i) => [s, i]) : [[slide(), current]];
+    const at = current;
+    const ex = await beginExport();
+    const all = ex.data.slides;
+    const list = which === 'all' ? all.map((s, i) => [s, i]) : [[all[at], at]];
     for (let idx = 0; idx < list.length; idx++) {
       const [s, i] = list[idx];
       const blob = await slideBlob(s, format());
-      const name = `${post.title} ${list.length > 1 || data.slides.length > 1 ? `slayt ${i + 1}` : ''}`.trim();
+      const name = `${post.title} ${list.length > 1 || all.length > 1 ? `slayt ${i + 1}` : ''}`.trim();
       if (to === 'drive') await api.driveUpload(brand.id, blob, name, 'image/png');
       else {
         downloadBlob(blob, `${safeName(name)}.png`);
         if (idx < list.length - 1) await new Promise(r => setTimeout(r, 250));
       }
     }
+    await ex.done(to === 'drive' ? 'drive' : 'png', list.map(x => x[1]));
     if (to !== 'drive') toast(`${list.length} slayt İndirilenler klasörüne indirildi.`, 'success');
     offerIdeaDelete();
   }
@@ -3501,7 +3530,7 @@ async function renderEditor(view, brand, id, models) {
   view.onclick = async e => {
     const t = e.target;
     const menu = t.closest('[data-menu]');
-    if (menu) { const d = view.querySelector(`[data-drop="${menu.dataset.menu}"]`); const was = d.hidden; closeMenus(); d.hidden = !was; return; }
+    if (menu) { const d = view.querySelector(`[data-drop="${menu.dataset.menu}"]`); const was = d.hidden; closeMenus(); d.hidden = !was; if (was && menu.dataset.menu === 'paylas') loadExport(); return; }
     if (!t.closest('.ed-drop')) closeMenus();
     const rail = t.closest('[data-rail]');
     if (rail) return openPanel(rail.dataset.rail);
@@ -3805,9 +3834,11 @@ async function renderEditor(view, brand, id, models) {
       closeMenus();
       if (!exportGate()) return;
       return busy(pdfBtn, async () => {
+        const ex = await beginExport();
         const canvases = [];
-        for (const s of data.slides) { await resolveImages(s); canvases.push(drawSlide(document.createElement('canvas'), s, format())); }
+        for (const s of ex.data.slides) { await resolveImages(s); canvases.push(drawSlide(document.createElement('canvas'), s, format())); }
         downloadBlob(await canvasesToPdf(canvases, { title: post.title }), `${safeName(post.title)}.pdf`);
+        await ex.done('pdf');
         offerIdeaDelete();
       }).catch(err => toast(err.message, 'error'));
     }
@@ -3816,12 +3847,14 @@ async function renderEditor(view, brand, id, models) {
       closeMenus();
       if (!exportGate()) return;
       return busy(zipBtn, async () => {
+        const ex = await beginExport();
         const files = [];
-        for (let i = 0; i < data.slides.length; i++) {
-          const blob = await slideBlob(data.slides[i], format());
+        for (let i = 0; i < ex.data.slides.length; i++) {
+          const blob = await slideBlob(ex.data.slides[i], format());
           files.push({ name: `${String(i + 1).padStart(2, '0')}-${safeName(post.title)}.png`, bytes: new Uint8Array(await blob.arrayBuffer()) });
         }
         downloadBlob(filesToZip(files), `${safeName(post.title)}.zip`);
+        await ex.done('zip');
         toast(`${files.length} slayt ZIP olarak indirildi.`, 'success');
         offerIdeaDelete();
       }).catch(err => toast(err.message, 'error'));
