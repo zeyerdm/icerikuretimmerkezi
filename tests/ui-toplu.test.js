@@ -482,7 +482,7 @@ test('T.24 sol menü ve Yönetim Merkezi: kaydırınca menü yerinde ve tam boy,
     await page.goto(srv.base + '/#/');
     await page.locator('.w-side .wc.c1').waitFor();
     assert.equal(await page.locator('.w-side .wc.c1 b').innerText(), '12', 'bu hafta 12 içerik üretildi');
-    assert.equal(await page.locator('.w-bars .wb').count(), 7, 'haftalık şeritte 7 gün');
+    assert.equal(await page.locator('.ops .tone-sky .col-group').count(), 7, 'haftalık grafikte 7 gün');
 
     // Eski adresler yeni çalışma alanına yönlenir
     await page.goto(srv.base + `/#/marka/${a.id}`);

@@ -568,7 +568,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
       lookup,
       contents: workspace.listContents({ brandId, limit: null }).map(c => {
         if (!lookup.brands[c.brandId]) lookup.brands[c.brandId] = { name: c.brandName, color: c.brandColor };
-        return { id: c.id, title: c.title, brandId: c.brandId, type: c.type, status: c.status, done: c.done, scheduledAt: c.scheduledAt, createdAt: c.createdAt, completedAt: c.completedAt };
+        const row = { id: c.id, title: c.title, brandId: c.brandId, type: c.type, status: c.status, done: c.done, scheduledAt: c.scheduledAt, createdAt: c.createdAt, completedAt: c.completedAt };
+        if (c.postId && !c.done) row.postId = c.postId; // Onay masasındaki küçük resim için
+        return row;
       }),
       ideas: ideaRows.map(r => ({ brandId: r.brand_id, category: r.category, createdAt: r.created_at })),
       tasks: workspace.listTasks({ brandId }),

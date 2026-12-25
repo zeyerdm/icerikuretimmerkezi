@@ -411,6 +411,9 @@ Amaç: Prompt'un model ne olursa olsun aynı kalan sabit bir **kemiği** olsun. 
 - ✅ **11.18 Düzenleyicinin temel hareketleri:** Tıklama öğeyi kaydırmaz (sürükleme birkaç pikselden sonra başlar, tuval seçimde yer değiştirmez). Görsel elle kırpılır: çift tık ya da Kırp; asıl görsel bozulmaz. Kenar tutamacı kırpar, alttaki tutamaç döndürür, boş yerden sürükleme toplu seçer, Shift düz çizgide taşır. Kopyalanan öğe başka sekmeye ve yenilenen sayfaya da yapışır; dışarıdan kopyalanan metin yazı olur.
 - ✅ **11.19 Marka ana sayfası:** Üstte tek AI girişi ve "İçerik oluştur"; altında küçük resimlerle son tasarımlar, ilgilenilecekler (geciken, onay bekleyen, bugün yayınlanacak) ile yaklaşanlar, aylık hedef. Sağdaki asistan paneli kapatılabilir ve tercih hatırlanır. Menü açık renkli; marka rengi yalnız seçili satırda.
 
+- ✅ **11.20 Onay masası (Yönetim Merkezi):** Bütün markaların geciken, onay bekleyen ve gelecek haftası boş kalan işleri tek listede; küçük resmiyle görülür, markaya girmeden onaylanır, notla düzeltmeye gönderilir, yeni tarih verilir, geri alınır. Üstte gerçek kayıtlardan çizilen ofis sahnesi (gizlenebilir, telefonda yok). Yapay zekâ kullanmaz. Karşılama kartı kısaldı; hafta özeti performans kartına taşındı.
+- ⬜ **11.21 Gece hazırlığı:** Boş günler için fikir, metin ve taslak. Kapalı gelir, marka marka açılır, günlük harcama sınırı olur; sahnedeki ekip yalnız gerçekten yaptığı işleri gösterir.
+
 ## Aşama 6 — İleride
 
 - ❌ 6.1 Telefondan erişim (sunucuya taşıma + giriş şifresi) ve 6.2 Instagram'a doğrudan yayınlama: kullanıcının isteğiyle listeden çıkarıldı.

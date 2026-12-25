@@ -6,6 +6,7 @@ import { state } from '../app.js';
 import { badges } from '../badges.js';
 import { askAssistant, openAssistant, dockAssistant } from '../assistantWidget.js';
 import { drawThumb } from '../postCanvas.js';
+import { attention, dayLabel } from '../stats.js';
 
 // Hızlı işlemler asistana hazır bir istek gönderir (marka hafızasıyla çalışır)
 const QUICK = [
@@ -118,20 +119,6 @@ export async function renderHome(view, brand) {
   recentDesigns(view.querySelector('#bh-designs'), brand);
 }
 
-const dayLabel = v => new Date(v).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
-// Bugün ilgilenilecekler: önce tarihi geçenler, sonra onay bekleyenler, sonra bugün yayınlanacaklar (her içerik bir kez)
-export function attention(contents, now) {
-  const day = d => new Date(d).toDateString();
-  const rank = c => {
-    if (c.done) return null;
-    const t = c.scheduledAt ? new Date(c.scheduledAt) : null;
-    if (t && t < now) return { o: 0, tone: 'late', why: day(t) === day(now) ? 'Saati geçti' : `${dayLabel(t)} · gecikti` };
-    if (c.status === 'onay') return { o: 1, tone: 'wait', why: 'Onay bekliyor' };
-    if (t && day(t) === day(now)) return { o: 2, tone: 'today', why: `Bugün ${t.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` };
-    return null;
-  };
-  return contents.map(c => ({ c, ...rank(c) })).filter(x => x.tone).sort((a, b) => a.o - b.o || Date.parse(a.c.scheduledAt || 0) - Date.parse(b.c.scheduledAt || 0));
-}
 function flowList(items, brand) {
   const href = `#/m/${esc(brand.id)}/takvim`;
   return `<div class="bh-flow">${items.slice(0, 4).map(({ c, why, tone }) => `<a class="bh-item" href="${href}"><span class="bh-why ${tone}">${esc(why)}</span><span class="bh-title">${esc(c.title)}</span><span class="tag">${esc(c.typeLabel)}</span></a>`).join('')}

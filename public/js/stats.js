@@ -113,6 +113,31 @@ export function performance(d, now = new Date()) {
   };
 }
 
+export const dayLabel = v => new Date(v).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+// Bugün ilgilenilecekler: önce tarihi geçenler, sonra onay bekleyenler, sonra bugün yayınlanacaklar (her içerik bir kez)
+export function attention(contents, now) {
+  const day = d => new Date(d).toDateString();
+  const rank = c => {
+    if (c.done) return null;
+    const t = c.scheduledAt ? new Date(c.scheduledAt) : null;
+    if (t && t < now) return { o: 0, tone: 'late', why: day(t) === day(now) ? 'Saati geçti' : `${dayLabel(t)} · gecikti` };
+    if (c.status === 'onay') return { o: 1, tone: 'wait', why: 'Onay bekliyor' };
+    if (t && day(t) === day(now)) return { o: 2, tone: 'today', why: `Bugün ${t.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` };
+    return null;
+  };
+  return contents.map(c => ({ c, ...rank(c) })).filter(x => x.tone).sort((a, b) => a.o - b.o || Date.parse(a.c.scheduledAt || 0) - Date.parse(b.c.scheduledAt || 0));
+}
+// Onay masası: bütün markaların geciken ve onay bekleyen içerikleri; en sonda gelecek haftası boş markalar
+export function deskItems(d, now = new Date()) {
+  const items = attention(d.contents, now).filter(x => x.tone !== 'today')
+    .map(({ c, why, tone }) => ({ kind: tone, c, why: tone === 'wait' && c.scheduledAt ? `${why} · ${dayLabel(c.scheduledAt)}` : why, brandId: c.brandId, brandName: c.brandName, brandColor: c.brandColor }));
+  const from = addDays(startOfWeek(now), 7);
+  const to = addDays(from, 7);
+  const gaps = d.brands.filter(b => !d.contents.some(c => c.brandId === b.id && inRange(c.scheduledAt, from, to)))
+    .map(b => ({ kind: 'gap', c: null, why: `${dayLabel(from)} haftasında planlı içerik yok`, brandId: b.id, brandName: b.name, brandColor: (b.colors && b.colors.primary) || null }));
+  return [...items, ...gaps];
+}
+
 // Önümüzdeki N gün planlı içerikler (bugün dahil, saat sırasıyla)
 export function upcoming(d, days = 7, now = new Date()) {
   const from = startOfDay(now);
