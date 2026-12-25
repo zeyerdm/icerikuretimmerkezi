@@ -50,7 +50,8 @@ test('ilk açılış: yönetim merkezi → marka oluştur → kimlik → kütüp
     await page.waitForURL(/#\/m\/[^/]+\/kur$/);
     await page.locator('#ob-send').waitFor();
     assert.ok(await page.getByRole('link', { name: 'Yönetim Merkezine dön' }).isVisible());
-    await page.getByRole('link', { name: 'Marka kimliği' }).first().click();
+    await page.getByRole('link', { name: 'Markam', exact: true }).click(); // sade menü: kimliğe marka sayfasındaki karttan gidilir
+    await page.getByRole('link', { name: 'Kimliği tamamla' }).click();
     await page.locator('#ds-kitle').getByRole('link', { name: 'Düzenle' }).click();
     await page.waitForURL(/#\/m\/[^/]+\/kimlik\/profil$/);
     await page.getByLabel('Hedef kitle').fill('Üniversite öğrencileri');
@@ -72,7 +73,12 @@ test('ilk açılış: yönetim merkezi → marka oluştur → kimlik → kütüp
     await page.waitForFunction(n => [...document.querySelectorAll('.toast')].filter(t => t.textContent === 'Marka kimliği kaydedildi.').length > n, before);
 
     // Kütüphane (alt menüden)
-    await page.getByRole('link', { name: 'Kütüphane' }).click();
+    // Sade menüde Kütüphane ve fikirler kapalı gelir; menüden açılır
+    await page.locator('.nav-more').click();
+    for (const t of ['Kütüphane ve arşiv', 'İçerik fikirleri']) await page.locator('[data-modules] .chip-check', { hasText: t }).click();
+    await page.getByRole('button', { name: 'Kaydet', exact: true }).click();
+    await page.waitForURL(/\/kimlik$/);
+    await page.getByRole('link', { name: 'Kütüphane', exact: true }).click();
     const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ium-ui-')), 'logo.png');
     fs.writeFileSync(tmp, PNG_1PX);
     await page.locator('#asset-file').setInputFiles(tmp);
@@ -80,7 +86,7 @@ test('ilk açılış: yönetim merkezi → marka oluştur → kimlik → kütüp
     await page.locator('.asset').first().waitFor();
 
     // Marka ana sayfası: asistan fikirleri kaydeder
-    await page.getByRole('link', { name: 'Marka ana sayfası' }).click();
+    await page.getByRole('link', { name: 'Markam', exact: true }).click();
     await page.locator('.hero h1').waitFor();
     assert.match(await page.locator('.hero h1').textContent(), /Kahve Durağı/);
     await page.locator('#chat-input').fill('Bu hafta için fikir üret');
@@ -279,7 +285,7 @@ test('örnek markayla keşfet: rehber, takvim içerikleri, görevler, asistan', 
     await page.getByRole('link', { name: 'Kütüphane', exact: true }).first().click();
     await page.locator('[data-group="maskot"]').click();
     await page.locator('.asset').nth(2).waitFor();
-    await page.getByRole('link', { name: 'Marka ana sayfası' }).click();
+    await page.getByRole('link', { name: 'Markam', exact: true }).click();
     await page.getByRole('button', { name: 'Dene' }).click();
     await page.getByText('Üç fikir kaydettim.').waitFor();
 

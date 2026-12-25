@@ -127,9 +127,13 @@ export const CENTER_NAV = [
 // Marka çalışma alanı alt menüsü. "Yakında" olanlar tıklanamaz; bitmiş gibi gösterilmez.
 // Kurulumda seçilmeyen kanal/içerik türünün bölümü menüde gizlenir (adresi çalışır; Kanallar ve içerikler'den açılır).
 // Kanal ve tür seçilmemişse (kurulum yapılmamış) her şey görünür.
+// Sade menü (scope.modules bir liste ise): dört temel bölüm + yalnız seçilen ek bölümler. Eski markalarda liste yoktur, menü değişmez.
+const MODULE_PAGES = { fikirler: ['fikirler'], linkedin: ['linkedin'], prompt: ['prompt'], haftalik: ['haftalik'], youtube: ['youtube'], kampanya: ['kampanya'], kutuphane: ['kutuphane', 'arsiv'], arastirma: ['rakipler', 'analiz', 'rapor'] };
+export const simpleMenu = brand => Array.isArray(((brand && brand.scope) || {}).modules);
 const VISUAL_KINDS = ['post', 'carousel', 'story', 'reels', 'video'];
 export function inScope(page, brand) {
   const sc = (brand && brand.scope) || { channels: [], contentKinds: [] };
+  if (simpleMenu(brand)) return ['home', 'kimlik', 'post', 'takvim'].includes(page) || sc.modules.some(m => (MODULE_PAGES[m] || []).includes(page));
   const ch = sc.channels || []; const ck = sc.contentKinds || [];
   if (!ch.length && !ck.length) return true;
   if (page === 'youtube') return ch.includes('youtube') || ck.includes('video');
@@ -241,12 +245,18 @@ export function renderChrome() {
     // Hazır modüller üstte; sıradaki aşamalarda gelecekler altta "Yakında" başlığıyla, tıklanamaz
     const closed = closedGroups();
     const activeGroup = (BRAND_NAV.find(n => n.page === r.page) || {}).group;
-    nav.innerHTML = BRAND_GROUPS.map(([g, label]) => {
+    if (simpleMenu(brand)) {
+      const own = r.page === 'home' || r.page === 'kimlik' || r.page === 'kur';
+      const extra = BRAND_NAV.filter(n => !n.hidden && !['home', 'kimlik', 'post', 'takvim'].includes(n.page) && (inScope(n.page, brand) || r.page === n.page));
+      nav.onclick = null;
+      nav.innerHTML = `<div class="nav-sec open"><div class="nav-sec-body">${navLink(base, 'Markam', 'home', own)}${navLink(base + '/post/yeni', 'Tasarla', 'plus', r.page === 'post' && r.sub === 'yeni')}${navLink(base + '/post', 'Tasarımlarım', 'palette', r.page === 'post' && r.sub !== 'yeni')}${navLink(base + '/takvim', 'Takvim', 'calendar', r.page === 'takvim')}</div></div>
+        <div class="nav-sec nav-extra open"><div class="nav-sec-body">${extra.map(n => navLink(base + n.path, n.label, n.icon, r.page === n.page)).join('')}<a class="nav-more" href="${base}/kimlik/duzenle/yapi">+ Bölüm ekle ya da kaldır</a></div></div>`;
+    } else nav.innerHTML = BRAND_GROUPS.map(([g, label]) => {
       const open = g === activeGroup || !closed.includes(g);
       return `<div class="nav-sec ${open ? 'open' : ''}"><button type="button" class="nav-sec-head" data-nav-group="${g}" aria-expanded="${open}">${esc(label)}${icon('chevronDown')}</button>
         <div class="nav-sec-body">${BRAND_NAV.filter(n => n.group === g && !n.hidden && (inScope(n.page, brand) || r.page === n.page)).map(n => navLink(base + n.path, n.label, n.icon, r.page === n.page)).join('')}${g === 'uretim' && BRAND_NAV.some(n => !n.hidden && !inScope(n.page, brand)) ? `<a class="nav-more" href="${base}/kimlik/duzenle/yapi" title="Kurulumda seçilmeyen kanal ve içerik türlerinin bölümleri gizli">+ Kanal ya da içerik türü ekle</a>` : ''}</div></div>`;
     }).join('');
-    nav.onclick = e => {
+    if (!simpleMenu(brand)) nav.onclick = e => {
       const h = e.target.closest('[data-nav-group]');
       if (!h) return;
       const sec = h.parentElement;
@@ -278,7 +288,7 @@ export function renderChrome() {
       ? `<a class="pill pill-warn" href="#/ai/harcama" title="Bu ay ${b.spent.toFixed(2)} $ / ${b.monthlyUsd} $"><span class="dot"></span>${b.blocked ? 'AI sınırı doldu' : 'AI harcaması %' + b.percent}</a>`
       : `<a class="pill pill-ok" href="#/ai/modeller" title="${esc(ai.providerLabel)} · ${esc(ai.model)}"><span class="dot"></span>AI bağlı</a>`)
     : `<a class="pill pill-warn" href="#/ai/modeller"><span class="dot"></span>AI bağlı değil</a>`;
-  const pageLabel = brand ? ((BRAND_NAV.find(n => n.page === r.page) || {}).label || '') : (CENTER_TITLES[r.page] || '');
+  const pageLabel = simpleMenu(brand) && r.page === 'post' ? (r.sub === 'yeni' ? 'Tasarla' : 'Tasarımlarım') : r.page === 'kur' ? 'Kurulum' : brand ? ((BRAND_NAV.find(n => n.page === r.page) || {}).label || '') : (CENTER_TITLES[r.page] || '');
   const crumbs = brand
     ? `<a href="#/">Yönetim Merkezi</a><span>›</span><a href="#/m/${esc(brand.id)}">${esc(brand.name)}</a>${r.page !== 'home' ? `<span>›</span><b>${esc(pageLabel)}</b>` : ''}`
     : `<a href="#/">Yönetim Merkezi</a>${{ ai: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', errors: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', elementsAdmin: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', licenses: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', tasks: '<span>›</span><a href="#/masa">Çalışma masası</a>', notes: '<span>›</span><a href="#/masa">Çalışma masası</a>' }[r.page] || ''}${r.page !== 'center' && pageLabel ? `<span>›</span><b>${esc(pageLabel)}</b>` : ''}`;

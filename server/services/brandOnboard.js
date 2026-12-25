@@ -8,7 +8,7 @@
 // - finish: AI bağlıysa fikir havuzu benzerleriyle çoğaltılır, tasarım referansından örnek şablon çıkarılır.
 // Bütün cevaplar var olan kaynaklara yazılır (profil, hafıza, prompt kimliği, karakter kitabı, kurulum durumu).
 import { badRequest, notFound, parseJson, HEX } from '../lib/http.js';
-import { CHOICES } from './choices.js';
+import { CHOICES, MODULES } from './choices.js';
 import { IDEA_FORMATS, IDEA_CATEGORIES } from './ideas.js';
 import { FACT_CATEGORIES } from './memory.js';
 import { polish } from './reels/rules.js';
@@ -54,6 +54,8 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
     // Var olan hesaplar ve önceki paylaşımlar: dil ve konular bunlardan öğrenilir (blog adresi web sitesidir, ayrıca sorulmaz)
     const accFields = s.channels.filter(k => k !== 'blog').map(k => ({ key: k, label: setup.channels[k] }));
     add('accounts', accFields.length && !Object.keys(s.accounts || {}).length, { type: 'accounts', label: 'Bu kanallardaki hesap adreslerin neler?', fields: accFields, optional: true });
+    // Sade menü: ek bölümler burada seçilir (kanala uyanlar işaretli gelir); geçilirse yalnız temel bölümler görünür
+    add('modules', Array.isArray(s.modules) && !s.modules.length, { type: 'many', optional: true, label: 'Menüde Markam, Tasarla, Tasarımlarım ve Takvim hazır. Başka hangi bölümler açılsın? (sonradan da açabilirsin)', options: Object.values(MODULES), values: Object.keys(MODULES), checked: ['linkedin', 'youtube'].filter(k => s.channels.includes(k)) });
     add('samples', !st.samples, { type: 'text', long: true, optional: true, label: 'Daha önce paylaştığın birkaç gönderinin metnini ya da bağlantısını yapıştır (paylaşımlar arasına boş satır bırak). Dilini ve konularını bunlardan öğrenirim.' });
     add('logo', !counts.logo, { type: 'upload', label: 'Logon var mı? Varsa buraya at.', category: 'logo' });
     add('colors', !b.colors.primary, { type: 'color', label: 'Markanın ana rengi ne?' });
@@ -90,7 +92,7 @@ export function createBrandOnboardService({ db, ai, brands, assets, memory, iden
       setup.save(b.id, 'yapi', { channels: s.channels, contentKinds: s.contentKinds, hasMascot: yes, hasPlace: s.hasPlace });
     } else if (key === 'hasPlace') {
       setup.save(b.id, 'yapi', { channels: s.channels, contentKinds: s.contentKinds, hasMascot: s.hasMascot, hasPlace: value === true || value === 'true' });
-    } else if (key === 'channels' || key === 'contentKinds') {
+    } else if (key === 'channels' || key === 'contentKinds' || key === 'modules') {
       setup.save(b.id, 'yapi', Object.assign({ channels: s.channels, contentKinds: s.contentKinds, hasMascot: s.hasMascot, hasPlace: s.hasPlace }, { [key]: list(value) }));
     } else if (key === 'mascotName') {
       const name = String(value || '').trim().slice(0, 60);

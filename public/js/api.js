@@ -162,7 +162,8 @@ export const api = {
 
   brands: () => request('GET', '/api/brands'),
   brand: id => request('GET', b(id)),
-  createBrand: body => request('POST', '/api/brands', body),
+  // Arayüzden açılan marka sade menüyle başlar; ek bölümler kurulumda seçilir
+  createBrand: body => request('POST', '/api/brands', { modules: [], ...body }),
   createDemoBrand: () => request('POST', '/api/brands/demo'),
   updateBrand: (id, body) => request('PATCH', b(id), body),
   deleteBrand: id => request('DELETE', b(id)),
