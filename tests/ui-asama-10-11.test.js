@@ -531,12 +531,12 @@ test('Durdur: yapay zekâ işi (benzer fikir) ve asistan sohbeti yarıda durduru
     await page.keyboard.press('Escape');
     // Asistan
     await page.goto(`${srv.base}/#/m/${b.id}`);
-    await page.locator('.ai-widget.is-open #chat-input').waitFor();
-    await page.locator('#chat-input').fill('Fikir ver');
-    await page.locator('#composer [type=submit]').click();
+    await page.locator('#home-ask').waitFor();
+    await page.locator('#home-ask').fill('Fikir ver');
+    await page.locator('#home-ask-form [type=submit]').click();
     await page.locator('#chat-stop').click();
     await page.locator('.msg', { hasText: 'Durduruldu' }).waitFor();
-    assert.equal(await page.locator('#chat-input').inputValue(), 'Fikir ver');
+    assert.equal(await page.locator('#home-ask').inputValue(), 'Fikir ver');
     for (let i = 0; i < 50 && aborted < 2; i++) await page.waitForTimeout(20);
     assert.equal(aborted, 2);
     assert.equal((await srv.request('GET', `/api/brands/${b.id}/chat`)).data.messages.length, 0);

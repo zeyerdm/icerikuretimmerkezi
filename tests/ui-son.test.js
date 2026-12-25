@@ -199,6 +199,7 @@ test('T.36 aylık hedef: marka ana sayfasında hedef koy, ilerleme ve rozetler',
     assert.equal(await page.locator('.goal-bar').getAttribute('aria-valuenow'), '3');
     assert.equal((await srv.request('GET', '/api/brands')).data.brands.find(b => b.id === brand.id).monthlyGoal, 4);
     // Hedefe ulaşınca tamam görünümü
+    await page.locator('#goal-card').getByText('Hedefi değiştir').click();
     await page.locator('#goal-card').getByLabel('Aylık içerik hedefi').fill('3');
     await page.locator('#goal-card').getByRole('button', { name: 'Güncelle' }).click();
     await page.locator('.goal-bar.full').waitFor();

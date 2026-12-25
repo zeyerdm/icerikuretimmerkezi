@@ -408,6 +408,8 @@ Amaç: Prompt'un model ne olursa olsun aynı kalan sabit bir **kemiği** olsun. 
 - ✅ **11.15 Yıl sonu post şablonları:** Kullanıcının tasarımlarından 8 slaytlık tek kaydırmalı şablon (4:5; noktalı harita ve il haritası seçeneğiyle) (Ortak şablon kütüphanesi → Yıl sonu). Yazılar, altın çizgi ve logo ayrı katman; 9 yazısız zemin düzenleyicide Zemin → Hazır zemin görselleri'nden her tasarımda kullanılır.
 - ✅ **11.16 Sade menü:** Yeni markada yalnız Markam, Tasarla, Tasarımlarım ve Takvim görünür; öbür bölümler kurulumda ya da Marka kimliği → Kanallar ve içerikler'den seçilir. Eski markaların menüsü değişmez, istenirse sade menüye geçilir.
 - ✅ **11.17 Markanın arka planları:** Düzenleyicide Zemin panelinden görsel ya da ZIP olarak toplu yüklenir, tek tıkla seçilir; yalnız o markada görünür.
+- ✅ **11.18 Düzenleyicinin temel hareketleri:** Tıklama öğeyi kaydırmaz (sürükleme birkaç pikselden sonra başlar, tuval seçimde yer değiştirmez). Görsel elle kırpılır: çift tık ya da Kırp; asıl görsel bozulmaz. Kenar tutamacı kırpar, alttaki tutamaç döndürür, boş yerden sürükleme toplu seçer, Shift düz çizgide taşır. Kopyalanan öğe başka sekmeye ve yenilenen sayfaya da yapışır; dışarıdan kopyalanan metin yazı olur.
+- ✅ **11.19 Marka ana sayfası:** Üstte tek AI girişi ve "İçerik oluştur"; altında küçük resimlerle son tasarımlar, ilgilenilecekler (geciken, onay bekleyen, bugün yayınlanacak) ile yaklaşanlar, aylık hedef. Sağdaki asistan paneli kapatılabilir ve tercih hatırlanır. Menü açık renkli; marka rengi yalnız seçili satırda.
 
 ## Aşama 6 — İleride
 

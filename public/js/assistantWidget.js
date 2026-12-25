@@ -18,7 +18,13 @@ function isOpenPref() { try { return localStorage.getItem(OPEN_KEY) === '1'; } c
 let host = null;
 let brand = null;
 let loadedFor = null;
+let loading = Promise.resolve(); // süren ya da biten geçmiş yüklemesi
 let sending = false;
+const HOME_KEY = 'ium.assistant.home'; // marka ana sayfasındaki panel kapatıldıysa '0'
+const homeClosed = () => { try { return localStorage.getItem(HOME_KEY) === '0'; } catch { return false; } };
+const homeDock = () => document.getElementById('ai-dock');
+// Aynı anda tek yazma alanı: ana sayfada panel yandayken ortadaki kutu, öbür durumlarda panelin kendi kutusu
+function inputEl() { const own = host.querySelector('#chat-input'); return own.offsetParent ? own : document.getElementById('home-ask') || own; }
 
 function isOpen() { return host && !host.querySelector('.ai-panel').hidden; }
 function setOpen(open, remember = true) {
@@ -55,10 +61,11 @@ function draw() {
         <button class="btn btn-sm btn-ghost icon-btn" data-ai-full aria-label="Tam ekran" title="Tam ekran (Esc ile çık)">${icon('expand')}</button>
         <button class="btn btn-sm btn-ghost icon-btn" data-ai-close aria-label="Asistanı kapat">${icon('x')}</button>
       </div>
-      <div class="chat-body" id="chat-body"><div class="msg msg-assistant msg-typing">Yükleniyor…</div></div>
+      <div class="chat-body" id="chat-body" tabindex="0" role="region" aria-label="Sohbet"><div class="msg msg-assistant msg-typing">Yükleniyor…</div></div>
       <div class="chat-foot">
         ${aiReady ? `<div class="chips">${CHIPS.map(c => `<button type="button" class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
           : '<div class="notice"><div><strong>Asistan kapalı:</strong> çalışması için bir yapay zekâ sağlayıcısı bağla.</div><a class="btn btn-sm" href="#/ai/modeller">Sağlayıcı bağla</a></div>'}
+        <button type="button" class="btn btn-sm ai-reply" data-ai-reply>${icon('edit')}Yanıt yaz</button>
         <form class="composer" id="composer">
           <textarea class="textarea" id="chat-input" rows="1" placeholder="${aiReady ? 'Örn: Bu marka için haftaya 5 fikir üret' : 'Önce AI bağlantısını kur'}" ${aiReady ? '' : 'disabled'} maxlength="4000"></textarea>
           <button class="btn btn-primary" type="submit" ${aiReady ? '' : 'disabled'} aria-label="Gönder">${icon('send')}</button>
@@ -71,24 +78,30 @@ function draw() {
   loadedFor = null;
 }
 
-async function load() {
-  if (!brand || loadedFor === brand.id) return;
-  const id = brand.id;
-  loadedFor = id;
+// Yükleme sürerken yeniden çağrılırsa aynı istek beklenir
+function load() {
+  if (!brand) return Promise.resolve();
+  if (loadedFor !== brand.id) { loadedFor = brand.id; loading = fetchChat(brand.id); }
+  return loading;
+}
+async function fetchChat(id) {
   try {
     const chat = await api.chat(id);
     if (!brand || brand.id !== id) return;
     renderMessages(host.querySelector('#chat-body'), chat.messages, brand);
-  } catch (err) { host.querySelector('#chat-body').innerHTML = `<div class="msg msg-assistant">${errorNotice(err)}</div>`; loadedFor = null; }
+  } catch (err) { if (!brand || brand.id !== id) return; host.querySelector('#chat-body').innerHTML = `<div class="msg msg-assistant">${errorNotice(err)}</div>`; loadedFor = null; }
 }
 
 export async function askAssistant(text) {
   if (!host || !brand) return;
-  setOpen(true);
+  show();
   await load();
   return send(text);
 }
-export function openAssistant() { setOpen(true); }
+// Ana sayfada panel yerine yerleşerek açılır, başka sayfada sağ altta
+function show() { if (homeDock() && !host.classList.contains('docked')) { setHome(true); dockAssistant(homeDock()); } else if (!host.classList.contains('docked')) setOpen(true); }
+const setHome = on => { try { localStorage.setItem(HOME_KEY, on ? '1' : '0'); } catch { /* tercih kaydedilemezse sorun değil */ } };
+export function openAssistant() { show(); }
 
 // Tam ekran: pencere sayfanın üzerinde büyür (gömülüyken de); tekrar basınca, arka plana tıklayınca ya da Esc ile eski yerine döner
 function toggleFull(force) {
@@ -104,9 +117,16 @@ function toggleFull(force) {
   const i = host.querySelector('#chat-input'); if (i && !i.disabled) i.focus();
 }
 
-// Marka ana sayfasında pencere sağ kolona gömülür (her zaman açık, düğme gizli); başka sayfada yeniden sağ alta döner
+// Marka ana sayfasında pencere sağ kolona gömülür. Kullanıcı kapattıysa kolon kalkar, sağ alttaki düğme görünür
 export function dockAssistant(el) {
-  if (!host || !el) return;
+  if (!host || !el || !el.isConnected) return; // geç biten ana sayfa çizimi: kullanıcı başka sayfaya geçmiş
+  const page = el.closest('.bgrid');
+  if (homeClosed()) {
+    if (host.classList.contains('docked')) { host.classList.remove('docked'); document.body.appendChild(host); }
+    if (page) page.classList.add('ai-closed');
+    return setOpen(false, false);
+  }
+  if (page) page.classList.remove('ai-closed');
   el.appendChild(host);
   host.classList.add('docked');
   host.querySelector('.ai-panel').hidden = false;
@@ -118,14 +138,17 @@ async function send(text) {
   const message = String(text || '').trim();
   if (!message || sending || !brand) return;
   const body = host.querySelector('#chat-body');
-  const input = host.querySelector('#chat-input');
-  const btn = host.querySelector('#composer button');
+  const input = inputEl();
+  const btn = input.closest('form').querySelector('[type=submit]');
   const b = brand;
-  sending = true; btn.disabled = true; input.value = '';
+  sending = true; btn.disabled = true; input.value = ''; input.style.height = '';
+  await load(); // geç gelen geçmiş, yeni mesajın üstüne yazmasın
   if (body.querySelector('.msg-assistant:only-child')) body.innerHTML = '';
   body.insertAdjacentHTML('beforeend', messageHtml({ role: 'user', content: message }, b));
   body.insertAdjacentHTML('beforeend', '<div class="msg msg-assistant msg-typing" id="typing">Düşünüyorum… <button type="button" class="btn btn-sm btn-ghost" id="chat-stop" title="Asistanı durdur">Durdur</button></div>');
   body.scrollTop = body.scrollHeight;
+  // Tek kolonlu ekranda panel aşağıda kalır: yanıt görünsün
+  if (host.classList.contains('docked') && !host.classList.contains('ai-full') && matchMedia('(max-width: 1180px)').matches) host.scrollIntoView({ block: 'end' });
   const ac = new AbortController();
   body.querySelector('#chat-stop').addEventListener('click', () => ac.abort());
   try {
@@ -156,9 +179,14 @@ export function mountAssistant(current, { page } = {}) {
     host.className = 'ai-widget';
     document.body.appendChild(host);
     host.addEventListener('click', async e => {
-      if (e.target.closest('.ai-fab')) return setOpen(!isOpen());
+      if (e.target.closest('.ai-fab')) return homeDock() && !isOpen() ? show() : setOpen(!isOpen());
+      if (e.target.closest('[data-ai-reply]')) { const i = inputEl(); i.scrollIntoView({ block: 'center' }); return i.focus(); }
       if (e.target.closest('[data-ai-full]') || e.target.classList.contains('ai-backdrop')) return toggleFull();
-      if (e.target.closest('[data-ai-close]')) { if (host.classList.contains('docked')) return; return setOpen(false); }
+      if (e.target.closest('[data-ai-close]')) {
+        if (!host.classList.contains('docked')) return setOpen(false);
+        if (host.classList.contains('ai-full')) return toggleFull(false);
+        setHome(false); dockAssistant(homeDock()); return host.querySelector('.ai-fab').focus();
+      }
       const chip = e.target.closest('[data-chip]');
       if (chip) return send(chip.dataset.chip);
       const nc = e.target.closest('[data-action="new-chat"]');
@@ -171,7 +199,7 @@ export function mountAssistant(current, { page } = {}) {
     host.addEventListener('keydown', e => {
       if (e.target.id === 'chat-input' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e.target.value); }
       if (e.key === 'Escape' && host.classList.contains('ai-full')) return toggleFull(false);
-      if (e.key === 'Escape' && isOpen()) setOpen(false);
+      if (e.key === 'Escape' && isOpen() && !host.classList.contains('docked')) setOpen(false);
     });
     host.addEventListener('input', e => { if (e.target.id === 'chat-input') { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px'; } });
   }

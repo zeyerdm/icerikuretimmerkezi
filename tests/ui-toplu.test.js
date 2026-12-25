@@ -197,7 +197,7 @@ test('T.2 asistan arayüzü: işlem kartları ve bağlantıları, başarısız i
   const { browser, page, problems } = await open(srv);
   try {
     await page.goto(srv.base + `/#/m/${a.id}`);
-    const input = page.locator('#chat-input');
+    const input = page.locator('#home-ask');
     await input.waitFor();
     await input.fill('Görev ekle, takvime koy ve fikri güncelle');
     await input.press('Enter');
