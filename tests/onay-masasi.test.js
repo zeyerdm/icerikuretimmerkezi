@@ -109,3 +109,21 @@ test('arayüz: onay masasında bütün markalar; onayla, geri al, düzelt, tarih
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await s.stop(); }
 });
+
+test('arayüz: bekleyen iş yokken masa temiz görünür; simge küçük kalır, sayfa yana taşmaz', { skip: !chromium && 'Playwright yok' }, async () => {
+  const s = await startServer();
+  const browser = await chromium.launch();
+  try {
+    const { data: { brand } } = await s.request('POST', '/api/brands', { name: 'Temiz' });
+    for (let i = 1; i < 15; i++) await s.request('POST', '/api/contents', { brandId: brand.id, title: `Plan ${i}`, type: 'post', status: 'hazirlaniyor', scheduledAt: iso(i * DAY) });
+    for (const [width, height] of [[390, 844], [1920, 1080]]) {
+      const page = await browser.newPage({ viewport: { width, height } });
+      await page.goto(`${s.base}/#/`);
+      await page.locator('.dk-empty', { hasText: 'Masan temiz' }).waitFor({ timeout: 8000 });
+      assert.match(await page.locator('#w-head').innerText(), /Masan temiz/);
+      assert.ok((await page.locator('.dk-empty svg').boundingBox()).width <= 24, `${width}: simge küçük`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}: yatay taşma yok`);
+      await page.close();
+    }
+  } finally { await browser.close(); await s.stop(); }
+});
