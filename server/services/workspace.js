@@ -3,6 +3,7 @@
 // Bütün sorgular sahibe göre süzülür; başka kullanıcının ya da markanın kaydı görünmez.
 import { badRequest, notFound, newId, now, text, oneOf, parseJson, HttpError } from '../lib/http.js';
 import { markIdeaUsed } from './ideas.js';
+import { designVersion, EXPORT_KINDS } from './designExports.js';
 import { PURPOSES, PLATFORMS, platformOf } from './strategy.js';
 
 export const CONTENT_TYPES = {
@@ -72,7 +73,9 @@ export const REVIEW_ACTIONS = {
   gonder: { label: 'Onaya gönderildi', to: 'onay' },
   yorum: { label: 'Yorum', to: null, needsNote: true },
   onayla: { label: 'Onaylandı', from: 'onay', to: 'tamamlandi' },
-  duzelt: { label: 'Düzeltme istendi', from: 'onay', to: 'hazirlaniyor', needsNote: true }
+  duzelt: { label: 'Düzeltme istendi', from: 'onay', to: 'hazirlaniyor', needsNote: true },
+  // Onaydan sonra değişen tasarımın yeni hâli onaylanır; durum aynı kalır
+  surum: { label: 'Tasarımın yeni sürümü onaylandı', to: null }
 };
 
 export const TASK_PRIORITIES = { dusuk: 'Düşük', orta: 'Orta', yuksek: 'Yüksek' };
@@ -108,6 +111,11 @@ export function createWorkspaceService(db, ownerId, brands) {
   // O2 · İçeriğin zaman çizelgesi: kendi olayları (content_events) + onay kayıtları + bağlı fikir, prompt, post, senaryo
   const logEvent = (contentId, kind, note = '', ref = null) =>
     db.prepare('INSERT INTO content_events (id, content_id, at, kind, note, ref) VALUES (?, ?, ?, ?, ?, ?)').run(newId(), contentId, now(), kind, String(note).slice(0, 300), ref);
+  // Tasarımın onaylandığı sürüm: bitmiş duruma ilk geçişte yazılır, geri alınınca silinir. Tasarım sonradan değişirse onay düşmez, yalnız belli olur
+  const stampVersion = (id, isDone) => {
+    const r = db.prepare('SELECT post_id FROM contents WHERE id = ?').get(id);
+    db.prepare('UPDATE contents SET approved_version = ? WHERE id = ?').run(isDone ? designVersion(db, r.post_id) : '', id);
+  };
   const cleanUrl = v => {
     const u = text(v, { field: 'Yayın bağlantısı', max: 500 });
     if (u && !/^https?:\/\/[^\s]+$/i.test(u)) throw badRequest('Yayın bağlantısı http(s):// ile başlamalı.');
@@ -207,6 +215,7 @@ export function createWorkspaceService(db, ownerId, brands) {
         }
       }
       if (row.post_id) { const p = db.prepare('SELECT title, created_at, updated_at FROM posts WHERE id = ?').get(row.post_id); if (p) { add(p.created_at, 'tasarim', 'Tasarım oluşturuldu', p.title, `${base}/post/${row.post_id}`); if (p.updated_at !== p.created_at) add(p.updated_at, 'tasarim', 'Tasarım son düzenleme'); } }
+      if (row.post_id) for (const x of db.prepare('SELECT kind, pages, at FROM design_exports WHERE post_id = ? ORDER BY at, rowid').all(row.post_id)) add(x.at, 'aktarma', EXPORT_KINDS[x.kind] || x.kind, `${parseJson(x.pages, []).length} sayfa`);
       if (row.reels_id) {
         const r = db.prepare('SELECT title, created_at FROM reels WHERE id = ?').get(row.reels_id);
         if (r) {
@@ -243,6 +252,7 @@ export function createWorkspaceService(db, ownerId, brands) {
       const n = text(note, { field: 'Not', max: 1000 }) || '';
       if (a.needsNote && !n) throw badRequest(action === 'duzelt' ? 'Neyin düzeltilmesi gerektiğini yaz.' : 'Yorumu yaz.');
       if (a.from && row.status !== a.from) throw badRequest('Bu işlem yalnız "Onay bekliyor" durumundaki içerikte yapılır.');
+      if (action === 'surum' && !(DONE_STATUSES.includes(row.status) && row.post_id)) throw badRequest('Bu işlem yalnız tasarımı olan tamamlanmış içerikte yapılır.');
       if (action === 'gonder' && row.status === 'onay') throw badRequest('İçerik zaten onay bekliyor.');
       if (checklist !== undefined) db.prepare('UPDATE contents SET checklist = ? WHERE id = ?').run(cleanChecklist(checklist), row.id);
       if (action === 'onayla' && !force) {
@@ -254,7 +264,9 @@ export function createWorkspaceService(db, ownerId, brands) {
       if (a.to) {
         const isDone = DONE_STATUSES.includes(a.to);
         db.prepare('UPDATE contents SET status = ?, completed_at = ?, updated_at = ? WHERE id = ?').run(a.to, isDone ? (row.completed_at || t) : null, t, row.id);
+        if (isDone !== DONE_STATUSES.includes(row.status)) stampVersion(row.id, isDone);
       }
+      if (action === 'surum') stampVersion(row.id, true);
       db.prepare('INSERT INTO content_reviews (id, content_id, action, note, created_at) VALUES (?, ?, ?, ?, ?)').run(newId(), row.id, action, n, t);
       if (action !== 'yorum') brands.logActivity(row.brand_id, 'content.review', `${a.label}: ${row.title}`);
       return { content: toContent(getContentRow(row.id)), reviews: this.reviews(row.id) };
@@ -329,6 +341,7 @@ export function createWorkspaceService(db, ownerId, brands) {
         caption = ?, hashtags = ?, first_comment = ?, checklist = ?, published_url = ?, updated_at = ? WHERE id = ?`)
         .run(next.brand_id, next.idea_id, next.title, next.type, next.status, next.scheduled_at, next.notes, next.completed_at, next.metrics, next.hook, next.theme,
           next.caption, next.hashtags, next.first_comment, next.checklist, next.published_url, now(), row.id);
+      if (isDone !== wasDone) stampVersion(row.id, isDone);
       // Zaman çizelgesi: yalnız gerçekten değişenler
       if (next.status !== row.status) logEvent(row.id, 'durum', `${CONTENT_STATUSES[row.status] || row.status} → ${CONTENT_STATUSES[next.status] || next.status}`);
       if (next.scheduled_at !== row.scheduled_at) logEvent(row.id, 'tarih', next.scheduled_at ? `Yayın tarihi: ${next.scheduled_at}` : 'Tarih kaldırıldı');
@@ -338,7 +351,7 @@ export function createWorkspaceService(db, ownerId, brands) {
       if (next.brand_id !== row.brand_id) logEvent(row.id, 'marka', 'Marka değiştirildi');
       if (next.metrics && next.metrics !== row.metrics) brands.logActivity(next.brand_id, 'content.metrics', `Paylaşım sonucu girildi: ${next.title}`);
       // Marka değişince başka markanın senaryosuna/postuna bağlantı kalmaz
-      if (next.brand_id !== row.brand_id) db.prepare('UPDATE contents SET reels_id = NULL, prompt_id = NULL, post_id = NULL, pillar_id = NULL WHERE id = ?').run(row.id);
+      if (next.brand_id !== row.brand_id) db.prepare("UPDATE contents SET reels_id = NULL, prompt_id = NULL, post_id = NULL, pillar_id = NULL, approved_version = '' WHERE id = ?").run(row.id);
       if (st) {
         db.prepare('UPDATE contents SET pillar_id = ?, purpose = ?, audience = ?, platform = ? WHERE id = ?').run(st.pillar_id, st.purpose, st.audience, st.platform, row.id);
       }

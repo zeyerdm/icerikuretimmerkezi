@@ -1065,6 +1065,20 @@ const MIGRATIONS = [
     UNIQUE (brand_id, title_key)
   );
   CREATE INDEX idx_source_titles ON source_titles(brand_id, created_at);
+  `,
+  // Dışa aktarma kaydı ve onaylanan tasarımın sürüm izi (eski onaylarda boş: bilinmiyor)
+  `
+  CREATE TABLE design_exports (
+    id TEXT PRIMARY KEY,
+    post_id TEXT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    pages TEXT NOT NULL DEFAULT '[]',
+    at TEXT NOT NULL
+  );
+  CREATE INDEX idx_design_exports ON design_exports(post_id, at);
+  CREATE INDEX idx_design_exports_brand ON design_exports(brand_id, at);
+  ALTER TABLE contents ADD COLUMN approved_version TEXT NOT NULL DEFAULT '';
   `
 ];
 

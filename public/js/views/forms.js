@@ -1,5 +1,6 @@
 // Ortak pencereler: içerik planlama, görev ve not. Takvim, yönetim merkezi, fikir havuzu ve arşiv aynı pencereleri kullanır.
 import { api } from '../api.js';
+import { exportText } from '../exportState.js';
 import { esc, openModal, dateKey, timeStr, toast, busy } from '../ui.js';
 import { aiModels, modelSelect, busyTimer, aiNote } from '../aiPicker.js';
 
@@ -28,6 +29,7 @@ export function contentModal({ content, date, brandId, lockBrand, title, ideaId,
       ${c.reelsId ? `<div class="notice notice-info mb-4"><div>Bu içerik bir Reels senaryosundan oluşturuldu.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/reels/${esc(c.reelsId)}" data-close>Senaryoyu aç</a></div>` : ''}
       ${c.promptId ? `<div class="notice notice-info mb-4"><div>Bu içerik Prompt stüdyosundaki bir Reels senaryosundan oluşturuldu.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/prompt/${esc(c.promptId)}" data-close>Senaryoyu aç</a></div>` : ''}
       ${c.postId ? `<div class="notice notice-info mb-4"><div>Bu içerik Post stüdyosundaki bir tasarıma bağlı.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/post/${esc(c.postId)}" data-close>Tasarımı aç</a>${c.done ? '' : '<button type="button" class="btn btn-sm btn-ghost" data-unlink>Bağı kaldır</button>'}</div>` : ''}
+      ${c.postId ? '<div id="c-export"></div>' : ''}
       ${content ? '<div id="c-design"></div>' : ''}
       <div class="form-grid">
         <div class="field full"><label for="c-title">Başlık *</label><input class="input" id="c-title" name="title" required maxlength="200" value="${esc(c.title || title || '')}" placeholder="Ör. Vize haftası kampanya postu"></div>
@@ -106,6 +108,7 @@ export function contentModal({ content, date, brandId, lockBrand, title, ideaId,
   });
   wirePillars(modal.form, selectedBrand, c.pillarId);
   if (content) wireHistory(modal.form, content);
+  if (content && content.postId) wireExport(modal.form.querySelector('#c-export'), content);
   if (content && !c.done) {
     const refresh = () => onSaved && onSaved();
     wireDesignLink(modal.form.querySelector('#c-design'), content, { close: modal.close, refresh });
@@ -119,7 +122,19 @@ export function contentModal({ content, date, brandId, lockBrand, title, ideaId,
 }
 
 // O2 · İçeriğin geçmişi: zaman çizelgesi, yapay zekâ maliyeti, süre ve revizyon sayısı (açılınca bir kez yüklenir)
-const EV_ICON = { fikir: '💡', prompt: '✍️', senaryo: '🎬', tasarim: '🎨', olusturuldu: '📅', durum: '🔁', tarih: '🗓️', onay: '✅', metin: '📝', yayin: '🔗', performans: '📈', marka: '🏷️' };
+const EV_ICON = { fikir: '💡', prompt: '✍️', senaryo: '🎬', tasarim: '🎨', olusturuldu: '📅', durum: '🔁', tarih: '🗓️', onay: '✅', metin: '📝', yayin: '🔗', performans: '📈', marka: '🏷️', aktarma: '⬇️' };
+// Bağlı tasarımın son hâli indirildi mi, onaydan sonra değişti mi
+async function wireExport(box, content) {
+  const draw = async () => {
+    const { design } = await api.designState(content.id);
+    if (!design || !box.isConnected) return;
+    box.innerHTML = `<p class="small muted mb-4" role="status">${esc(exportText(design))}</p>${design.changedAfterApproval ? '<div class="notice mb-4"><div>Tasarım onaydan sonra değişti. Onay duruyor; yeni hâlini gözden geçir.</div><button type="button" class="btn btn-sm" data-approve-ver>Yeni hâlini onayla</button></div>' : ''}`;
+    const btn = box.querySelector('[data-approve-ver]');
+    if (btn) btn.onclick = async () => { try { await busy(btn, () => api.reviewContent(content.id, { action: 'surum' })); toast('Tasarımın yeni hâli onaylandı.', 'success'); await draw(); } catch (err) { toast(err.message, 'error'); } };
+  };
+  try { await draw(); } catch { /* durum okunamazsa pencere yine çalışır */ }
+}
+
 function wireHistory(form, content) {
   const box = form.querySelector('#c-history');
   const body = form.querySelector('#c-history-body');
