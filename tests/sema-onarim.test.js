@@ -16,7 +16,7 @@ test('Şema onarımı: eksik tablo, sütun ve dizin eklenir; mevcut veri korunur
   db.exec("INSERT INTO users (id, name, created_at) SELECT 'u1', 'Test', '2026-01-01' WHERE NOT EXISTS (SELECT 1 FROM users)");
   // Eksik şema: tablo, sütun ve dizin yok ama sürüm numarası son göçte
   db.exec('PRAGMA foreign_keys = OFF');
-  db.exec('DROP TABLE brand_pillars; DROP TABLE content_events; ALTER TABLE contents DROP COLUMN purpose; DROP INDEX idx_ai_usage_ref;');
+  db.exec('DROP TABLE brand_pillars; DROP TABLE content_events; ALTER TABLE contents DROP COLUMN purpose; DROP INDEX idx_ai_usage_ref; DROP TRIGGER trg_posts_design;');
   db.close();
   db = openDb(file);
   try {
@@ -24,6 +24,7 @@ test('Şema onarımı: eksik tablo, sütun ve dizin eklenir; mevcut veri korunur
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'brand_pillars'").get());
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'content_events'").get());
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'idx_ai_usage_ref'").get());
+    assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'trg_posts_design' AND type = 'trigger'").get());
     assert.ok(db.prepare('PRAGMA table_info(contents)').all().some(c => c.name === 'purpose' && c.dflt_value === "''"));
     assert.ok(db.prepare("SELECT COUNT(*) AS n FROM users").get().n >= 1, 'veri korunur');
   } finally { db.close(); }

@@ -3,6 +3,7 @@
 import { api } from './api.js';
 import { esc, openModal, timeStr, fmtDate, icon, toast } from './ui.js';
 import { notify } from './fx.js';
+import { isLate, isTaskLate } from './rules.js';
 
 const PREF = 'ium.reminders';
 const SHOWN = 'ium.summary.shown';
@@ -19,10 +20,9 @@ export function setReminderPrefs(p) { store.set(PREF, Object.assign(reminderPref
 export async function todaySummary(now = new Date()) {
   const start = new Date(now); start.setHours(0, 0, 0, 0);
   const end = new Date(start); end.setDate(end.getDate() + 1);
-  const DONE = ['tamamlandi', 'yayinlandi'];
   const [today, past, tasks, sd, ins] = await Promise.all([
     api.contents({ from: start.toISOString(), to: end.toISOString() }),
-    api.contents({ from: new Date(start.getTime() - 60 * 86400000).toISOString(), to: start.toISOString() }),
+    api.contents({ open: 1, to: now.toISOString() }),
     api.tasks({}),
     api.specialDays(iso(start), iso(new Date(start.getTime() + 3 * 86400000))).catch(() => ({ days: [] })),
     api.insights().catch(() => ({ insights: [] }))
@@ -30,10 +30,10 @@ export async function todaySummary(now = new Date()) {
   const todayKey = iso(start);
   const open = tasks.tasks.filter(t => !t.done && t.dueDate);
   return {
-    today: today.contents.sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt)),
-    overdueContents: past.contents.filter(c => !DONE.includes(c.status)),
+    today: today.contents.filter(c => !isLate(c, now)).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt)),
+    overdueContents: past.contents.filter(c => isLate(c, now)),
     tasksToday: open.filter(t => t.dueDate === todayKey),
-    overdueTasks: open.filter(t => t.dueDate < todayKey),
+    overdueTasks: open.filter(t => isTaskLate(t, todayKey)),
     special: sd.days.filter(d => !d.end || d.date >= todayKey),
     // Kural tabanlı uyarılar (plan boşluğu, onay bekleyen, üretim düşüşü…); geciken içerik/görev zaten yukarıda listelenir
     insights: (ins.insights || []).filter(i => !['geciken_icerik', 'geciken_gorev'].includes(i.kind)),
@@ -41,10 +41,10 @@ export async function todaySummary(now = new Date()) {
     mode: ins.mode === 'komut' ? 'komut' : 'proaktif'
   };
 }
-export const pendingCount = s => s.today.filter(c => !['tamamlandi', 'yayinlandi'].includes(c.status)).length + s.overdueContents.length + s.tasksToday.length + s.overdueTasks.length;
+export const pendingCount = s => s.today.filter(c => !c.done).length + s.overdueContents.length + s.tasksToday.length + s.overdueTasks.length;
 // Zil rozeti: özet açılıp görülen bekleyen işler bir daha sayılmaz; yalnızca yeni bekleyen iş çıkınca rozet döner
 const SEEN = 'ium.bell.seen';
-const pendingIds = s => [...(s.mode === 'komut' ? [] : (s.insights || [])).filter(i => i.priority === 'yuksek').map(i => `i:${i.key}`), ...s.today.filter(c => !['tamamlandi', 'yayinlandi'].includes(c.status)).map(c => `c:${c.id}`), ...s.overdueContents.map(c => `o:${c.id}`), ...s.tasksToday.map(t => `t:${t.id}`), ...s.overdueTasks.map(t => `d:${t.id}`)];
+const pendingIds = s => [...(s.mode === 'komut' ? [] : (s.insights || [])).filter(i => i.priority === 'yuksek').map(i => `i:${i.key}`), ...s.today.filter(c => !c.done).map(c => `c:${c.id}`), ...s.overdueContents.map(c => `o:${c.id}`), ...s.tasksToday.map(t => `t:${t.id}`), ...s.overdueTasks.map(t => `d:${t.id}`)];
 export const unseenCount = s => { const seen = new Set(store.get(SEEN, [])); return pendingIds(s).filter(id => !seen.has(id)).length; };
 export function markSummarySeen(s) {
   store.set(SEEN, pendingIds(s).slice(0, 500));
@@ -95,7 +95,7 @@ export async function showDailyOnce() {
   if (store.get(SHOWN, '') === key) return;
   try {
     const s = await todaySummary();
-    const live = s.today.filter(c => !['tamamlandi', 'yayinlandi'].includes(c.status)).length;
+    const live = s.today.length;
     const parts = [
       live ? `bugün <b>${live}</b> içerik yayında` : '',
       s.overdueContents.length ? `<a class="daily-warn" href="#/takvim">${icon('alert')}<b>${s.overdueContents.length}</b> içeriğin tarihi geçti</a>` : '',
@@ -128,7 +128,7 @@ export function startNotifier() {
       if (desktop) {
         const soon = new Date(now.getTime() + 30 * 60000);
         const { contents } = await api.contents({ from: now.toISOString(), to: soon.toISOString() });
-        for (const c of contents.filter(x => !['tamamlandi', 'yayinlandi'].includes(x.status) && !done.includes(x.id))) {
+        for (const c of contents.filter(x => !x.done && !done.includes(x.id))) {
           notify(`${timeStr(c.scheduledAt)} · ${c.title}`, `${c.brandName} · ${c.typeLabel} · ${c.statusLabel}`, c.id);
           done.push(c.id);
         }
@@ -140,7 +140,7 @@ export function startNotifier() {
         for (const t of tasks.filter(x => !x.done && x.dueDate && x.dueDate <= day)) {
           const key = `t:${t.id}:${day}`;
           if (done.includes(key)) continue;
-          const late = t.dueDate < day;
+          const late = isTaskLate(t, day);
           notify(late ? `⏰ Geciken görev: ${t.title}` : `⏰ Bugün son gün: ${t.title}`, t.brandName || 'Görev', key);
           toast(late ? `⏰ Geciken görev: ${t.title}` : `⏰ Bugün son gün: ${t.title}`, 'info', 7000);
           done.push(key);

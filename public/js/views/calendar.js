@@ -6,6 +6,7 @@ import { state } from '../app.js';
 import { contentModal } from './forms.js';
 import { drawThumb } from '../postCanvas.js';
 import { platformIcon } from '../platformIcon.js';
+import { isLate } from '../rules.js';
 
 const PREF = 'ium.calendar.mode';
 const DAY_CAP = 3; // Ajanda haftasında günde ilk gösterilen içerik; kalanı "+n içerik" ile açılır
@@ -158,10 +159,9 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
 
   // ---- Ajanda (embedded): sade hafta, ay ve liste; altta marka dağılımı ----
   const color = c => esc(c.brandColor || '#7d6bf0');
-  const isLate = c => !c.done && new Date(c.scheduledAt) < new Date();
   // Durum kartta küçük işaretle, adı ekran okuyucuda ve üstüne gelince okunur
   const mark = c => {
-    const k = isLate(c) ? 'late' : c.done ? 'done' : c.status === 'onay' ? 'wait' : '';
+    const k = isLate(c) ? 'late' : c.done ? 'done' : c.status === 'onay' || c.stage ? 'wait' : '';
     return k ? `<span class="aj-mark ${k}">${icon(k === 'late' ? 'alert' : k === 'done' ? 'check' : 'clock')}</span>` : '';
   };
   const stateText = c => c.statusLabel + (isLate(c) ? ', tarihi geçti' : '');

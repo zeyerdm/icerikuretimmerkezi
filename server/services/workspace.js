@@ -3,7 +3,8 @@
 // Bütün sorgular sahibe göre süzülür; başka kullanıcının ya da markanın kaydı görünmez.
 import { badRequest, notFound, newId, now, text, oneOf, parseJson, HttpError } from '../lib/http.js';
 import { markIdeaUsed } from './ideas.js';
-import { designVersion, EXPORT_KINDS } from './designExports.js';
+import { designVersion, exportState, versionFrom, EXPORT_KINDS } from './designExports.js';
+import { APPROVED, STAGES, isApproved, isDone, stageOf } from '../../public/js/rules.js';
 import { PURPOSES, PLATFORMS, platformOf } from './strategy.js';
 
 export const CONTENT_TYPES = {
@@ -67,7 +68,11 @@ export const CONTENT_STATUSES = {
   tamamlandi: 'Tamamlandı',
   yayinlandi: 'Yayınlandı'
 };
-export const DONE_STATUSES = ['tamamlandi', 'yayinlandi'];
+export const DONE_STATUSES = APPROVED;
+// Üretimi bitmiş içerik: kural public/js/rules.js'teki isDone ile aynıdır (sorgularda kullanılır; takma ad verilebilir)
+export const doneSql = (t = '') => `(${t}status = 'yayinlandi' OR (${t}status = 'tamamlandi' AND ${t}completed_at IS NOT NULL))`;
+const rowStage = r => stageOf({ status: r.status, completedAt: r.completed_at, hasDesign: Boolean(r.post_id), reopened: r.done_by === 'degisti' });
+export const statusText = r => STAGES[rowStage(r)] || CONTENT_STATUSES[r.status] || r.status;
 // 8.11 Onay akışı: işlem → (gerekli durum, yeni durum). Yorum durumu değiştirmez.
 export const REVIEW_ACTIONS = {
   gonder: { label: 'Onaya gönderildi', to: 'onay' },
@@ -97,8 +102,8 @@ export function createWorkspaceService(db, ownerId, brands) {
 
   const toContent = r => Object.assign({
     id: r.id, title: r.title, type: r.type, typeLabel: CONTENT_TYPES[r.type] || r.type,
-    status: r.status, statusLabel: CONTENT_STATUSES[r.status] || r.status, done: DONE_STATUSES.includes(r.status),
-    scheduledAt: r.scheduled_at, notes: r.notes, ideaId: r.idea_id, reelsId: r.reels_id || null, promptId: r.prompt_id || null, postId: r.post_id || null, completedAt: r.completed_at,
+    status: r.status, statusLabel: statusText(r), done: isDone(r.status, r.completed_at), approved: isApproved(r.status), stage: rowStage(r),
+    scheduledAt: r.scheduled_at, notes: r.notes, ideaId: r.idea_id, reelsId: r.reels_id || null, promptId: r.prompt_id || null, postId: r.post_id || null, completedAt: isDone(r.status, r.completed_at) ? r.completed_at : null,
     caption: r.caption || '', hashtags: r.hashtags ? r.hashtags.split(' ').filter(Boolean) : [], firstComment: r.first_comment || '',
     checklist: r.checklist ? parseJson(r.checklist, []) : defaultChecklist(r.type),
     pillarId: r.pillar_id || null, pillarName: r.pillar_name || null, purpose: r.purpose || '', purposeLabel: PURPOSES[r.purpose] || '', audience: r.audience || '',
@@ -111,10 +116,28 @@ export function createWorkspaceService(db, ownerId, brands) {
   // O2 · İçeriğin zaman çizelgesi: kendi olayları (content_events) + onay kayıtları + bağlı fikir, prompt, post, senaryo
   const logEvent = (contentId, kind, note = '', ref = null) =>
     db.prepare('INSERT INTO content_events (id, content_id, at, kind, note, ref) VALUES (?, ?, ?, ?, ?, ?)').run(newId(), contentId, now(), kind, String(note).slice(0, 300), ref);
-  // Tasarımın onaylandığı sürüm: bitmiş duruma ilk geçişte yazılır, geri alınınca silinir. Tasarım sonradan değişirse onay düşmez, yalnız belli olur
-  const stampVersion = (id, isDone) => {
+  // Tasarımın onaylandığı sürüm: onaylı duruma ilk geçişte yazılır, geri alınınca silinir. Tasarım sonradan değişirse onay düşmez, yalnız belli olur
+  const stampVersion = (id, approved) => {
     const r = db.prepare('SELECT post_id FROM contents WHERE id = ?').get(id);
-    db.prepare('UPDATE contents SET approved_version = ? WHERE id = ?').run(isDone ? designVersion(db, r.post_id) : '', id);
+    db.prepare('UPDATE contents SET approved_version = ? WHERE id = ?').run(approved ? designVersion(db, r.post_id) : '', id);
+    db.prepare('UPDATE contents SET design_changed = 0 WHERE id = ?').run(id);
+  };
+  // Üretimin bitişi. Tasarımlı içerikte güncel sürümün indirilmesi, tasarımsızda "Üretim tamam" (produced) belirler; yayınlandı bilgisi her zaman yeter.
+  const completion = (row, status, produced) => {
+    if (!isApproved(status)) return { at: null, by: '' };
+    const was = isDone(row.status, row.completed_at);
+    const keep = { at: row.completed_at, by: row.done_by };
+    if (status === 'yayinlandi') return was ? keep : { at: now(), by: 'yayin' };
+    const post = row.post_id && db.prepare('SELECT * FROM posts WHERE id = ?').get(row.post_id);
+    if (post) {
+      if (was && row.done_by !== 'yayin') return keep;
+      if (exportState(db, post).status === 'guncel') return { at: row.completed_at || now(), by: 'aktarma' };
+      if (produced === true) throw badRequest('Tasarımın güncel hâli henüz indirilmedi. Bütün sayfalar indirilince içerik kendiliğinden tamamlanır.');
+      return { at: null, by: row.done_by === 'degisti' ? 'degisti' : '' };
+    }
+    if (produced === false) return { at: null, by: '' };
+    if (was || (produced === undefined && row.status === 'tamamlandi')) return keep;
+    return { at: now(), by: 'elle' };
   };
   const cleanUrl = v => {
     const u = text(v, { field: 'Yayın bağlantısı', max: 500 });
@@ -139,6 +162,7 @@ export function createWorkspaceService(db, ownerId, brands) {
   const NOTE_SELECT = `SELECT n.*, b.name AS brand_name, b.colors AS brand_colors FROM notes n LEFT JOIN brands b ON b.id = n.brand_id WHERE n.owner_id = ?`;
 
   const getContentRow = id => {
+    settle();
     const row = db.prepare(CONTENT_SELECT + ' AND c.id = ?').get(ownerId, String(id));
     if (!row) throw notFound('İçerik bulunamadı.');
     return row;
@@ -172,15 +196,35 @@ export function createWorkspaceService(db, ownerId, brands) {
 
   const optionalBrand = value => (value == null || value === '' ? null : ownBrand(value).id);
 
+  // Tasarımı değişen ya da indirilen onaylı içeriklerin durumunu bir kez yeniler (işaret yoksa bedeli yok denecek kadar azdır).
+  // Onay düşmez; indirildikten sonra değişen tasarımda yalnız üretim yeniden açılır.
+  function settle() {
+    for (const r of db.prepare('SELECT * FROM contents WHERE recheck = 1').all()) {
+      const post = r.status === 'tamamlandi' && r.post_id && db.prepare('SELECT * FROM posts WHERE id = ?').get(r.post_id);
+      if (!post) { db.prepare('UPDATE contents SET recheck = 0, design_changed = 0 WHERE id = ?').run(r.id); continue; }
+      const s = exportState(db, post);
+      let at = r.completed_at; let by = r.done_by;
+      if (s.status === 'guncel' && !at) { at = now(); by = 'aktarma'; }
+      else if (s.status !== 'guncel' && at && by === 'aktarma') { at = null; by = 'degisti'; }
+      const changed = r.approved_version && r.approved_version !== versionFrom(s.keys) ? 1 : 0;
+      db.prepare('UPDATE contents SET recheck = 0, design_changed = ?, completed_at = ?, done_by = ? WHERE id = ?').run(changed, at, by, r.id);
+      if (at && !r.completed_at) { logEvent(r.id, 'durum', 'Üretim tamamlandı: tasarımın güncel hâli indirildi'); brands.logActivity(r.brand_id, 'content.completed', `Üretim tamamlandı: ${r.title}`); }
+      else if (!at && r.completed_at) logEvent(r.id, 'durum', 'Tasarım indirildikten sonra değişti; güncel hâli henüz indirilmedi');
+    }
+  }
+
   const service = {
+    settle,
     // --- İçerik planı ---
-    listContents({ brandId, from, to, status, type, unscheduled, purpose, pillarId, audience, platform, limit = 2000 } = {}) {
+    listContents({ brandId, from, to, status, type, unscheduled, open, purpose, pillarId, audience, platform, limit = 2000 } = {}) {
+      settle();
       let sql = CONTENT_SELECT;
       const args = [ownerId];
       if (brandId) { sql += ' AND c.brand_id = ?'; args.push(ownBrand(brandId).id); }
       if (from) { sql += ' AND c.scheduled_at >= ?'; args.push(String(from)); }
       if (to) { sql += ' AND c.scheduled_at < ?'; args.push(String(to)); }
       if (unscheduled) sql += ' AND c.scheduled_at IS NULL';
+      if (open) sql += ` AND NOT ${doneSql('c.')}`;
       if (status) { sql += ' AND c.status = ?'; args.push(oneOf(status, Object.keys(CONTENT_STATUSES), 'Durum')); }
       if (type) { sql += ' AND c.type = ?'; args.push(oneOf(type, Object.keys(CONTENT_TYPES), 'İçerik türü')); }
       if (purpose) { sql += ' AND c.purpose = ?'; args.push(oneOf(purpose, Object.keys(PURPOSES), 'Amaç')); }
@@ -262,9 +306,11 @@ export function createWorkspaceService(db, ownerId, brands) {
       }
       const t = now();
       if (a.to) {
-        const isDone = DONE_STATUSES.includes(a.to);
-        db.prepare('UPDATE contents SET status = ?, completed_at = ?, updated_at = ? WHERE id = ?').run(a.to, isDone ? (row.completed_at || t) : null, t, row.id);
-        if (isDone !== DONE_STATUSES.includes(row.status)) stampVersion(row.id, isDone);
+        const ok = isApproved(a.to);
+        const end = completion(row, a.to, ok ? false : undefined); // onay üretimi bitirmez; tasarım zaten indirildiyse biter
+        db.prepare('UPDATE contents SET status = ?, completed_at = ?, done_by = ?, updated_at = ? WHERE id = ?').run(a.to, end.at, end.by, t, row.id);
+        if (ok !== isApproved(row.status)) stampVersion(row.id, ok);
+        if (end.at && !isDone(row.status, row.completed_at)) brands.logActivity(row.brand_id, 'content.completed', `Üretim tamamlandı: ${row.title}`);
       }
       if (action === 'surum') stampVersion(row.id, true);
       db.prepare('INSERT INTO content_reviews (id, content_id, action, note, created_at) VALUES (?, ?, ?, ?, ?)').run(newId(), row.id, action, n, t);
@@ -289,11 +335,11 @@ export function createWorkspaceService(db, ownerId, brands) {
         type: oneOf(body.type, Object.keys(CONTENT_TYPES), 'İçerik türü'),
         status, scheduled_at: dateOrNull(body.scheduledAt, 'Yayın tarihi', DATETIME),
         notes: text(body.notes, { field: 'Not', max: 2000 }),
-        completed_at: DONE_STATUSES.includes(status) ? t : null, created_at: t, updated_at: t
+        completed_at: isApproved(status) ? t : null, done_by: status === 'yayinlandi' ? 'yayin' : isApproved(status) ? 'elle' : '', created_at: t, updated_at: t
       };
-      db.prepare(`INSERT INTO contents (id, brand_id, idea_id, title, type, status, scheduled_at, notes, completed_at, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(row.id, row.brand_id, row.idea_id, row.title, row.type, row.status, row.scheduled_at, row.notes, row.completed_at, row.created_at, row.updated_at);
+      db.prepare(`INSERT INTO contents (id, brand_id, idea_id, title, type, status, scheduled_at, notes, completed_at, done_by, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(row.id, row.brand_id, row.idea_id, row.title, row.type, row.status, row.scheduled_at, row.notes, row.completed_at, row.done_by, row.created_at, row.updated_at);
       db.prepare('UPDATE contents SET pillar_id = ?, purpose = ?, audience = ?, platform = ? WHERE id = ?').run(st.pillar_id, st.purpose, st.audience, st.platform, row.id);
       if (body.caption || body.hashtags) {
         db.prepare('UPDATE contents SET caption = ?, hashtags = ? WHERE id = ?').run(text(body.caption, { field: 'Açıklama', max: 2200 }), cleanTags(body.hashtags), row.id);
@@ -328,22 +374,27 @@ export function createWorkspaceService(db, ownerId, brands) {
         const a = parseJson(row.metrics, {}); const b2 = parseJson(next.metrics, {});
         if (Object.keys(METRIC_FIELDS).every(k => a[k] === b2[k])) next.metrics = row.metrics;
       }
-      // Tamamlanma zamanı: tamamlanan duruma ilk geçişte yazılır, geri alınınca silinir
-      const wasDone = DONE_STATUSES.includes(row.status);
-      const isDone = DONE_STATUSES.includes(next.status);
-      next.completed_at = isDone ? (wasDone ? row.completed_at : now()) : null;
+      // Tamamlanma zamanı: üretim bitince yazılır, geri alınınca silinir. produced: "Üretim tamam" (tasarımsız içerik)
+      const produced = 'produced' in body ? Boolean(body.produced) : undefined;
+      if (produced === true && !isApproved(next.status)) throw badRequest('Önce içeriği onayla; üretimi ondan sonra tamamlanır.');
+      const wasDone = isDone(row.status, row.completed_at);
+      const end = completion(row, next.status, produced);
+      next.completed_at = end.at;
+      const nowDone = isDone(next.status, end.at);
+      const wasApproved = isApproved(row.status); const approved = isApproved(next.status);
       if (next.brand_id !== row.brand_id) next.idea_id = null; else next.idea_id = row.idea_id;
       // Strateji alanları önce doğrulanır (hatalıysa hiçbir şey yazılmaz). Sütun markaya aittir: marka değiştiyse yalnız
       // yeni markanın sütunu atanabilir
       const st = ['pillarId', 'purpose', 'audience', 'platform'].some(k => k in body)
         ? strategyFields(next.brand_id, body, next.brand_id !== row.brand_id ? Object.assign({}, row, { pillar_id: null }) : row) : null;
       db.prepare(`UPDATE contents SET brand_id = ?, idea_id = ?, title = ?, type = ?, status = ?, scheduled_at = ?, notes = ?, completed_at = ?, metrics = ?, hook = ?, theme = ?,
-        caption = ?, hashtags = ?, first_comment = ?, checklist = ?, published_url = ?, updated_at = ? WHERE id = ?`)
+        caption = ?, hashtags = ?, first_comment = ?, checklist = ?, published_url = ?, done_by = ?, updated_at = ? WHERE id = ?`)
         .run(next.brand_id, next.idea_id, next.title, next.type, next.status, next.scheduled_at, next.notes, next.completed_at, next.metrics, next.hook, next.theme,
-          next.caption, next.hashtags, next.first_comment, next.checklist, next.published_url, now(), row.id);
-      if (isDone !== wasDone) stampVersion(row.id, isDone);
+          next.caption, next.hashtags, next.first_comment, next.checklist, next.published_url, end.by, now(), row.id);
+      if (approved !== wasApproved) stampVersion(row.id, approved);
       // Zaman çizelgesi: yalnız gerçekten değişenler
       if (next.status !== row.status) logEvent(row.id, 'durum', `${CONTENT_STATUSES[row.status] || row.status} → ${CONTENT_STATUSES[next.status] || next.status}`);
+      else if (nowDone !== wasDone) logEvent(row.id, 'durum', nowDone ? 'Üretim tamamlandı' : 'Üretim yeniden açıldı');
       if (next.scheduled_at !== row.scheduled_at) logEvent(row.id, 'tarih', next.scheduled_at ? `Yayın tarihi: ${next.scheduled_at}` : 'Tarih kaldırıldı');
       if (next.published_url !== (row.published_url || '')) logEvent(row.id, 'yayin', next.published_url || 'Yayın bağlantısı kaldırıldı');
       if (next.metrics && next.metrics !== row.metrics) logEvent(row.id, 'performans', 'Paylaşım sonucu girildi');
@@ -355,7 +406,7 @@ export function createWorkspaceService(db, ownerId, brands) {
       if (st) {
         db.prepare('UPDATE contents SET pillar_id = ?, purpose = ?, audience = ?, platform = ? WHERE id = ?').run(st.pillar_id, st.purpose, st.audience, st.platform, row.id);
       }
-      if (!wasDone && isDone) brands.logActivity(next.brand_id, 'content.completed', `${CONTENT_STATUSES[next.status]}: ${next.title}`);
+      if (!wasDone && nowDone) brands.logActivity(next.brand_id, 'content.completed', `${CONTENT_STATUSES[next.status]}: ${next.title}`);
       return toContent(getContentRow(row.id));
     },
 

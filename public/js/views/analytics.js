@@ -18,10 +18,11 @@ export async function renderAnalytics(view, { brand } = {}) {
     ${pageHead({ title: brand ? 'Marka analizleri' : 'Analizler', desc: `${brand ? esc(brand.name) + ' markasının üretim verileri.' : 'Bütün markaların içerik üretim verileri.'} Grafikler gerçek kayıtlardan hesaplanır.` })}
 
     <section class="card metrics">
-      ${metric('%' + perf.completionRate, 'Tamamlanma oranı', `${d.contents.filter(c => c.done).length} / ${k.contents} içerik`)}
+      ${metric('%' + perf.completionRate, 'Üretimi tamamlanan', `${d.contents.filter(c => c.done).length} / ${k.contents} içerik`)}
+      ${metric(k.published, 'Yayını doğrulanan', 'yayınlandı olarak işaretlenen, isteğe bağlı')}
       ${metric(perf.onTimeRate == null ? '—' : '%' + perf.onTimeRate, 'Zamanında tamamlanan', 'yayın tarihine kadar biten')}
       ${metric(perf.weeklyAverage, 'Haftalık ortalama', 'son 8 haftada eklenen içerik')}
-      ${metric(perf.overdue, 'Geciken içerik', 'tarihi geçmiş, bitmemiş')}
+      ${metric(perf.overdue, 'Geciken içerik', 'tarihi geçmiş, üretimi bitmemiş')}
       ${metric(k.ideas, 'Fikir havuzu', 'kaydedilen fikir')}
     </section>
 

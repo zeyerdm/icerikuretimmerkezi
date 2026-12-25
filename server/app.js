@@ -13,7 +13,7 @@ import { createAssetService, ASSET_CATEGORIES, MAX_ASSET_BYTES, MAX_PACK_BYTES }
 import { readZip, ZipError } from './lib/zip.js';
 import { createIdeaService, IDEA_CATEGORIES, IDEA_FORMATS, USE_PLACES } from './services/ideas.js';
 import { createAssistantService } from './services/assistant.js';
-import { createWorkspaceService, CONTENT_TYPES, CONTENT_STATUSES, DONE_STATUSES, TASK_PRIORITIES, TASK_STATUSES, METRIC_FIELDS } from './services/workspace.js';
+import { createWorkspaceService, doneSql, CONTENT_TYPES, CONTENT_STATUSES, DONE_STATUSES, TASK_PRIORITIES, TASK_STATUSES, METRIC_FIELDS } from './services/workspace.js';
 import { transaction } from './db.js';
 import { createBackupService } from './services/backup.js';
 import { createDriveService } from './services/drive.js';
@@ -239,6 +239,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   app.use(express.json({ limit: '200kb' }));
 
   const api = express.Router();
+
+  // Tasarımı değişen onaylı içeriklerin tamamlanma durumu okunmadan önce yenilenir (değişen yoksa tek küçük sorgu)
+  api.use((req, res, next) => { workspace.settle(); next(); });
 
   // Ücretli işlem onayı: istemci onay verdiyse (confirmCost) bu istekteki işlemler sorulmadan çalışır
   api.use((req, res, next) => {
@@ -515,7 +518,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const brandSummary = b => {
     const logo = assets.list(b.id, 'logo')[0];
     const counts = brands.assetCounts(b.id);
-    const c = db.prepare(`SELECT COUNT(*) AS total, SUM(status IN ('tamamlandi','yayinlandi')) AS done FROM contents WHERE brand_id = ?`).get(b.id);
+    const c = db.prepare(`SELECT COUNT(*) AS total, SUM(${doneSql()}) AS done FROM contents WHERE brand_id = ?`).get(b.id);
     return {
       id: b.id, name: b.name, sector: b.sector, description: b.description, isDemo: b.isDemo, colors: b.colors,
       logoUrl: logo ? logo.url : null, completeness: identityCompleteness(b, counts),
@@ -584,6 +587,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
         if (!lookup.brands[c.brandId]) lookup.brands[c.brandId] = { name: c.brandName, color: c.brandColor };
         const row = { id: c.id, title: c.title, brandId: c.brandId, type: c.type, status: c.status, done: c.done, scheduledAt: c.scheduledAt, createdAt: c.createdAt, completedAt: c.completedAt };
         if (c.postId && !c.done) row.postId = c.postId; // Onay masasındaki küçük resim için
+        if (c.stage) row.stage = c.stage; // onaylı ama üretimi bitmemiş: indir | guncelle | uretim
         return row;
       }),
       ideas: ideaRows.map(r => ({ brandId: r.brand_id, category: r.category, createdAt: r.created_at })),
@@ -600,7 +604,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     const limit = Math.min(10000, Math.max(1, Number(q.limit) || 2000));
     const contents = workspace.listContents({
       brandId: q.brandId ? String(q.brandId) : null, from: q.from ? String(q.from) : null, to: q.to ? String(q.to) : null,
-      status: q.status ? String(q.status) : null, type: q.type ? String(q.type) : null, unscheduled: q.unscheduled === '1',
+      status: q.status ? String(q.status) : null, type: q.type ? String(q.type) : null, unscheduled: q.unscheduled === '1', open: q.open === '1',
       purpose: q.purpose ? String(q.purpose) : null, pillarId: q.pillarId ? String(q.pillarId) : null, audience: q.audience ? String(q.audience) : null, platform: q.platform ? String(q.platform) : null, limit
     });
     res.json({ contents, truncated: contents.length === limit });

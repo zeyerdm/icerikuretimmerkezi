@@ -29,7 +29,10 @@ test('8.11 onay akışı: durum geçişleri, zorunlu not, kontrol listesi, geçm
     const items = (await s.request('GET', `/api/contents/${c.id}`)).data.content.checklist.map(i => Object.assign({}, i, { done: true }));
     const ok = (await rv({ action: 'onayla', checklist: items })).data;
     assert.equal(ok.content.status, 'tamamlandi');
-    assert.ok(ok.content.completedAt);
+    // Ortak kural: onay üretimi bitirmez; tasarımsız içerikte "Üretim tamam" denir
+    assert.equal(ok.content.done, false); assert.equal(ok.content.completedAt, null); assert.equal(ok.content.stage, 'uretim');
+    const made = (await s.request('PATCH', `/api/contents/${c.id}`, { produced: true })).data.content;
+    assert.equal(made.done, true); assert.ok(made.completedAt); assert.equal(made.statusLabel, 'Tamamlandı');
     assert.deepEqual(ok.reviews.map(r => r.action), ['gonder', 'duzelt', 'yorum', 'gonder', 'onayla']);
     assert.deepEqual(ok.reviews.map(r => r.label), ['Onaya gönderildi', 'Düzeltme istendi', 'Yorum', 'Onaya gönderildi', 'Onaylandı']);
     assert.equal(ok.reviews[1].note, 'Fiyat yanlış');

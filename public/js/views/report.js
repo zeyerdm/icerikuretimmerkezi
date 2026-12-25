@@ -3,6 +3,7 @@
 import { api } from '../api.js';
 import { esc, icon, emptyState, TR_MONTHS, toast, busy } from '../ui.js';
 import { aiModels, modelSelect } from '../aiPicker.js';
+import { isLate } from '../rules.js';
 
 export async function renderReport(view, brand) {
   view.onclick = null;
@@ -98,7 +99,7 @@ export async function renderReport(view, brand) {
     const rated = planned.filter(c => c.rate != null).sort((a, b) => b.rate - a.rate);
     const avg = rated.length ? Math.round(rated.reduce((n, c) => n + c.rate, 0) / rated.length * 10) / 10 : null;
     const byType = Object.values(planned.reduce((m, c) => { (m[c.type] = m[c.type] || { label: c.typeLabel, n: 0, done: 0 }).n++; if (c.done) m[c.type].done++; return m; }, {})).sort((a, b) => b.n - a.n);
-    const late = planned.filter(c => !c.done && new Date(c.scheduledAt) < now);
+    const late = planned.filter(c => isLate(c, now));
     const highlights = [
       published.length ? `${published.length} içerik yayınlandı.` : 'Bu ay yayınlanan içerik yok.',
       rated[0] ? `En yüksek etkileşim: "${rated[0].title}" (%${rated[0].rate}).` : null,

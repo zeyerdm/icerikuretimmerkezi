@@ -7,6 +7,7 @@ import { enhanceMics } from '../dictation.js';
 import { esc, icon, toast, timeAgo, fmtDate, timeStr, columnChart, ring, sameDay, addDays, startOfDay, emptyState, busy } from '../ui.js';
 import { state, refreshBrands, go, openDemoBrand } from '../app.js';
 import * as S from '../stats.js';
+import { isTaskLate, localDay } from '../rules.js';
 import { contentModal, taskModal, noteModal } from './forms.js';
 import { mountDesk } from './approvalDesk.js';
 
@@ -16,7 +17,7 @@ export async function renderCenter(view) {
   const k = S.counts(d);
   const week = S.thisWeek(d);
   const perf = S.performance(d);
-  const soon = S.upcoming(d, 7);
+  const soon = S.upcoming(d);
   const openTasks = d.tasks.filter(t => !t.done);
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Günaydın' : hour < 18 ? 'İyi günler' : 'İyi akşamlar';
@@ -32,11 +33,11 @@ export async function renderCenter(view) {
     ].filter(Boolean).join(' · ');
   };
 
-  const today = new Date().toISOString().slice(0, 10);
-  const lateTasks = openTasks.filter(t => t.dueDate && t.dueDate < today);
+  const today = localDay();
+  const lateTasks = openTasks.filter(t => isTaskLate(t, today));
   const todayTasks = openTasks.filter(t => t.dueDate === today);
   const restTasks = openTasks.filter(t => !t.dueDate || t.dueDate > today);
-  const lateContents = d.contents.filter(c => !c.done && c.scheduledAt && new Date(c.scheduledAt) < new Date()).length;
+  const lateContents = perf.overdue;
   const notesP = api.notes({}).catch(() => ({ notes: [] }));
 
   view.innerHTML = `
@@ -103,7 +104,7 @@ export async function renderCenter(view) {
     onChange: () => {
       view.querySelector('#w-head').innerHTML = headline();
       view.querySelector('#w-summary').innerHTML = summary();
-      const next = S.upcoming(d, 7);
+      const next = S.upcoming(d);
       if (next.length) view.querySelector('#w-soon').innerHTML = agenda(next);
     }
   });
@@ -213,7 +214,7 @@ function emptyCta(ic, title, text, cta, act) {
 }
 
 function taskRow(t) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay();
   const due = t.dueDate ? (t.dueDate < today ? `<span class="due late">Gecikti · ${esc(fmtDate(t.dueDate + 'T12:00', { day: 'numeric', month: 'short' }))}</span>` : t.dueDate === today ? '<span class="due today">Bugün</span>' : `<span class="due">${esc(fmtDate(t.dueDate + 'T12:00', { day: 'numeric', month: 'short' }))}</span>`) : '';
   return `<li class="${t.dueDate && t.dueDate < today ? 'is-late' : t.dueDate === today ? 'is-today' : ''}"><button class="check-btn" data-task-done="${esc(t.id)}" aria-label="Tamamlandı olarak işaretle: ${esc(t.title)}"></button>
     <button class="task-title" data-task="${esc(t.id)}"><span>${esc(t.title)}</span><span class="task-meta">${due}<span class="prio prio-${esc(t.priority)}">${esc(t.priorityLabel)}</span>${t.brandName ? `<span class="brand-dot"><i style="background:${esc(t.brandColor || '#999')}"></i>${esc(t.brandName)}</span>` : ''}</span></button></li>`;
