@@ -62,6 +62,7 @@ import { specialDays, DAY_CATEGORIES } from './services/specialDays.js';
 import { createIdentityService } from './services/identity.js';
 import { createSiteReader } from './services/siteReader.js';
 import { createSourceService } from './services/sources.js';
+import { createIdeaScreen } from './services/ideaScreen.js';
 import { createLinkedinService } from './services/linkedin.js';
 import { createLinkedinStudioService } from './services/linkedinStudio.js';
 import { createLinkedinIntelService } from './services/linkedinIntel.js';
@@ -152,7 +153,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const competitors = createCompetitorService({ db, ai, brands });
   const reels = createReelsService({ db, ai, brands, workspace, patterns });
   const siteReader = createSiteReader(Object.assign({ allowPrivate: Boolean(siteAllowPrivate) }, siteFetch ? { fetchImpl: siteFetch } : {}));
-  const sources = createSourceService({ db, brands, siteReader });
+  const ideaScreen = createIdeaScreen({ db, brands });
+  const sources = createSourceService({ db, brands, siteReader, screen: ideaScreen });
   if (queueAutostart) sources.startWeeklySync();
   const posts = createPostService({ db, ai, brands, assets, workspace, sources, settings });
   const planLinks = createPlanLinks({ db, brands, workspace, trash });
@@ -1361,9 +1363,14 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.get('/brands/:brandId/ideas', (req, res) => {
     const category = req.query.category ? oneOf(String(req.query.category), Object.keys(IDEA_CATEGORIES), 'Kategori') : null;
     const format = req.query.format ? oneOf(String(req.query.format), Object.keys(IDEA_FORMATS), 'Fikir türü') : null;
-    const status = ['aktif', 'kullanilmamis', 'kullanildi', 'arsiv', 'hepsi'].includes(String(req.query.status)) ? String(req.query.status) : 'aktif';
+    const status = ['aktif', 'yeni', 'kullanilmamis', 'kullanildi', 'arsiv', 'hepsi'].includes(String(req.query.status)) ? String(req.query.status) : 'aktif';
     res.json({ ideas: ideas.list(req.brand.id, { category, format, status, favorite: req.query.favorite === '1' }) });
   });
+  // Kaynaktan gelen başlıkları ayıklama (yapay zekâ kullanmaz) ve Fikirci'nin günlük dökümü
+  api.get('/scout', (req, res) => res.json(ideaScreen.report(req.query.since, sources.scanning)));
+  api.get('/brands/:brandId/idea-screen', (req, res) => res.json(ideaScreen.get(req.brand.id)));
+  api.put('/brands/:brandId/idea-screen', (req, res) => res.json(ideaScreen.save(req.brand.id, req.body || {})));
+  api.post('/brands/:brandId/idea-screen/:id/restore', (req, res) => res.status(201).json(ideaScreen.restore(req.brand.id, req.params.id)));
   // 10.5–10.8 içerik havuzu işlemleri
   api.post('/brands/:brandId/ideas/random', (req, res) => {
     const b = req.body || {};

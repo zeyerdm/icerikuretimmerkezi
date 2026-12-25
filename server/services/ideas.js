@@ -49,7 +49,7 @@ const toIdea = r => ({
   categoryLabel: IDEA_CATEGORIES[r.category] || r.category, favorite: Boolean(r.favorite),
   format: r.format || 'genel', formatLabel: IDEA_FORMATS[r.format] || IDEA_FORMATS.genel,
   used: Boolean(r.used_at), usedAt: r.used_at || null, usedIn: places(r), usedInLabels: places(r).map(p => USE_PLACES[p] || p),
-  archived: Boolean(r.archived), source: r.source, createdAt: r.created_at
+  archived: Boolean(r.archived), pending: r.review === 'bekliyor', source: r.source, createdAt: r.created_at
 });
 
 // Fikri bir yerde kullanıldı olarak işaretler (başka servisler de çağırır: takvim, stüdyolar).
@@ -61,7 +61,7 @@ export function markIdeaUsed(db, brandId, ideaId, place) {
   const before = places(r);
   const warning = before.length && !before.includes(p) ? `Bu fikir daha önce ${before.map(x => USE_PLACES[x] || x).join(', ')} için kullanıldı; tekrar olmamasına dikkat et.` : null;
   const next = [...new Set([...before, p])].join(',');
-  db.prepare('UPDATE ideas SET used_at = COALESCE(used_at, ?), used_in = ? WHERE id = ?').run(now(), next, r.id);
+  db.prepare("UPDATE ideas SET used_at = COALESCE(used_at, ?), used_in = ?, review = '' WHERE id = ?").run(now(), next, r.id);
   return { idea: toIdea(Object.assign(r, { used_at: r.used_at || now(), used_in: next })), warning };
 }
 
@@ -83,7 +83,7 @@ export function createIdeaService(db, { ai = null, brands = null } = {}) {
   };
 
   const service = {
-    // status: aktif (arşivde olmayanlar, varsayılan) | kullanilmamis | kullanildi | arsiv | hepsi
+    // status: aktif (arşivde olmayanlar, varsayılan) | yeni (kaynaktan gelip karar bekleyen) | kullanilmamis | kullanildi | arsiv | hepsi
     list(brandId, { category, favorite, format, status = 'aktif', limit = 500 } = {}) {
       let sql = 'SELECT * FROM ideas WHERE brand_id = ?';
       const args = [brandId];
@@ -93,6 +93,7 @@ export function createIdeaService(db, { ai = null, brands = null } = {}) {
       if (status === 'aktif') sql += ' AND archived = 0';
       if (status === 'kullanilmamis') sql += ' AND archived = 0 AND used_at IS NULL';
       if (status === 'kullanildi') sql += ' AND archived = 0 AND used_at IS NOT NULL';
+      if (status === 'yeni') sql += " AND archived = 0 AND review = 'bekliyor'";
       if (status === 'arsiv') sql += ' AND archived = 1';
       sql += ' ORDER BY created_at DESC, rowid DESC LIMIT ?';
       args.push(limit);
@@ -134,6 +135,8 @@ export function createIdeaService(db, { ai = null, brands = null } = {}) {
       };
       db.prepare('UPDATE ideas SET title = ?, description = ?, category = ?, format = ?, favorite = ?, archived = ? WHERE id = ? AND brand_id = ?')
         .run(next.title, next.description, next.category, next.format, next.favorite, next.archived, row.id, brandId);
+      // Kaynaktan gelen fikir: tut, düzenle, favori ya da arşiv kararı verilince "yeni" olmaktan çıkar
+      if (body.keep || ['title', 'description', 'favorite', 'archived'].some(k => k in body)) db.prepare("UPDATE ideas SET review = '' WHERE id = ?").run(row.id);
       // "Kullanıldı" elle açılıp kapatılabilir
       if ('used' in body) {
         if (body.used) markIdeaUsed(db, brandId, row.id, 'elle');

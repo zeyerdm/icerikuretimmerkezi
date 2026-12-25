@@ -416,6 +416,7 @@ Amaç: Prompt'un model ne olursa olsun aynı kalan sabit bir **kemiği** olsun. 
 - ⬜ **11.21 Gece hazırlığı:** Boş günler için fikir, metin ve taslak. Kapalı gelir, marka marka açılır, günlük harcama sınırı olur; sahnedeki ekip yalnız gerçekten yaptığı işleri gösterir.
 - ✅ **11.23 Plan ve tasarım tek kayıtta:** Planlanan içerikten "Tasarla" denince yeni tasarım o plana bağlanır; var olan tasarım da bağlanabilir. Düzenleyicideki "Takvime ekle" önce bekleyen planları gösterir (aynı fikirden gelen seçili gelir). Çift kayıtlar kendiliğinden silinmez, "Birleştir" önerilir; öbür kayıt çöp kutusuna gider.
 - ✅ **11.24 Renk paleti:** Koyu mürdüm menü (siyah değil, mor alt tonlu füme), lavanta grisi zemin, açık kartlar; karşılama alanı ve ofis sahnesi lavanta. Marka alanında düğmeler yine markanın renginde; koyu tema aynı tona uyarlandı.
+- ✅ **11.25 Tokensiz fikir ayıklama ve Fikirci'nin gerçek durumu:** Kaynaklardan gelen başlıklar yapay zekâ olmadan elenir: konu kelimeleri, istenmeyen kelimeler, havuzdakine benzerlik. Yeni fikirlerde Tut, Düzenle, Sil; yanlış elenen "Elenenler" listesinden geri alınır. Silinen ya da adı değişen kaynak fikri yeniden eklenmez, kısaltılan başlık silinmez. Ofis yeni çizimlerle: işi olan masasında, olmayanın masası boş; Fikirci taramanın gerçek kaydını gösterir.
 
 ## Aşama 6 — İleride
 

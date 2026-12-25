@@ -248,10 +248,10 @@ async function renderConnections(view, brand) {
 
       <section class="card" style="grid-column: 1 / -1;">
         <div class="card-head">
-          <h3>Güncel sektör kaynakları (haftalık otomatik)</h3>
+          <h3>Güncel sektör kaynakları (her gün otomatik)</h3>
           ${sources.length ? `<button type="button" class="btn btn-sm" data-src-fetch-all>${icon('refresh')}Tümünü şimdi çek</button>` : ''}
         </div>
-        <p class="small muted mt-1">Sektörünle ilgili güncel blog, haber veya dokümantasyon sitelerini ekle. Sistem her hafta bu kaynaklardan güncel başlık ve özetleri çeker, post üretiminde gerçek bilgi kaynağı olarak kullanır.</p>
+        <p class="small muted mt-1">Sektörünle ilgili güncel blog, haber veya dokümantasyon sitelerini ekle. Zanvas açıkken bu kaynaklardan her gün güncel başlık ve özetleri çeker (yapay zekâ kullanmaz), uygun olanı fikir havuzuna ekler ve post üretiminde gerçek bilgi kaynağı olarak kullanır.</p>
         <div class="form-grid mt-3">
           <div class="field"><label for="src-url">Site veya RSS adresi *</label><input class="input" id="src-url" type="url" maxlength="400" placeholder="https://orneksektor.com/blog"></div>
           <div class="field"><label for="src-label">Kısa ad (isteğe bağlı)</label><input class="input" id="src-label" type="text" maxlength="80" placeholder="Ör. Sektör Blogu"></div>

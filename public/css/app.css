@@ -3185,28 +3185,20 @@ html[data-theme="dark"] .bh-head h1 b { color: color-mix(in srgb, var(--brand) 4
 .dk-ic svg, .dk-empty svg { flex: none; width: 20px; height: 20px; } .dk-kinds .chip span { margin-left: 5px; opacity: .75; }
 html[data-theme="dark"] .ops .welcome.w-mini .w-text { background: none; }
 .dk-h { display: inline-flex; align-items: center; gap: 8px; font-size: var(--t-xl); }
-.of-scene { --wall: #ddd5ec; --floor: #eee9f6; --rug: #d2c6e7; --paper: #fff; --edge: #b9afe8; --txt: #2b2560;
-  display: block; width: 100%; height: auto; max-height: 320px; border-radius: var(--r-md); font-family: inherit; background: linear-gradient(var(--wall) 64%, var(--floor) 64%); }
-html[data-theme="dark"] .of-scene { --wall: #2c2643; --floor: #241f35; --rug: #3e3459; --paper: #3a3660; --edge: #5b539a; --txt: #ece9ff; }
-.of-scene text { font-size: 15px; font-weight: 600; fill: var(--txt); }
-.of-wall { fill: var(--wall); } .of-floor { fill: var(--floor); } .of-rug { fill: var(--rug); }
-.of-window > rect { fill: #bfe3ff; } .of-window.night > rect { fill: #2b2766; } .of-frame { fill: none; stroke: var(--paper); stroke-width: 5; }
-.of-moon, .of-sun { fill: #ffd36b; } .of-star, .of-cloud { fill: #fff; }
-.of-board > rect:first-child { fill: var(--paper); stroke: var(--edge); stroke-width: 2; } .of-scene .of-day { font-size: 13px; } .of-empty { fill: none; stroke: var(--edge); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.of-shelf > rect:first-child, .of-top { fill: #c98a4b; } .of-leg { fill: #96602c; } .of-shelf .s1 { fill: #ff9f7a; } .of-shelf .s2 { fill: #7d6bf0; } .of-shelf .s3 { fill: #3dbf9f; }
-.of-pot { fill: #e2795a; } .of-leaf { fill: #46a878; } .of-mug { fill: var(--paper); stroke: var(--edge); stroke-width: 2; }
-.of-sign rect { fill: #5b4fd6; } .of-scene .of-sign text { fill: #fff; font-size: 17px; }
-.of-skin { fill: #f4c6a5; } .p2 .of-skin { fill: #d99f76; } .p3 .of-skin { fill: #f8d5bd; } .p4 .of-skin { fill: #eeb996; }
-.of-hair { fill: #4b2c20; } .p2 .of-hair { fill: #221c2b; } .p3 .of-hair { fill: #b5602f; } .p4 .of-hair { fill: #7a2f45; }
-.of-body, .of-arm { fill: #ff8f6b; } .p2 .of-body, .p2 .of-arm { fill: #7d6bf0; } .p3 .of-body, .p3 .of-arm { fill: #2fae90; } .p4 .of-body { fill: #e0568a; }
-.of-eye { fill: #2b1f1a; } .of-line { fill: none; stroke: #6b3522; stroke-width: 2; stroke-linecap: round; }
-.of-bubble rect { fill: var(--paper); stroke: var(--edge); } .of-bubble.rest text { font-weight: 500; } .of-bubble.hot rect { fill: #5b4fd6; stroke: none; } .of-scene .of-bubble.hot text { fill: #fff; }
-.of-paper { fill: #fff; stroke: #a59bd8; } .of-pen { stroke: #e2795a; stroke-width: 4; stroke-linecap: round; }
-.of-area { fill: transparent; } .of-hit { cursor: pointer; outline: none; } .of-hit:hover .of-area { fill: rgba(125, 107, 240, .10); } .of-hit:focus-visible .of-area { fill: rgba(125, 107, 240, .12); stroke: #5b4fd6; stroke-width: 3; }
-.of-asleep { animation: of-breathe 4s ease-in-out infinite; } .of-awake { animation: of-breathe 3s ease-in-out infinite; } .of-z text { animation: of-z 4s ease-in-out infinite; } .of-z text + text { font-size: 19px; animation-delay: .5s; }
-@keyframes of-breathe { 50% { transform: translateY(-2px); } }
-@keyframes of-z { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
-@media (prefers-reduced-motion: reduce) { .of-asleep, .of-awake, .of-z text { animation: none; } }
+.of-scene { padding: var(--s-3) var(--s-3) 0; border-radius: var(--r-md); background: linear-gradient(#e9e2f4 72%, #d9cfe9 72%); }
+.of-board { display: flex; align-items: center; gap: var(--s-3); font-size: var(--t-xs); color: var(--ink-2); }
+.of-board ul { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.of-board li { display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 38px; height: 34px; padding: 3px 4px; border-radius: 8px; background: var(--surface); } .of-board li.empty { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.of-dots { display: flex; gap: 3px; } .of-dots i { width: 8px; height: 8px; border-radius: 3px; }
+.of-seats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); align-items: end; }
+.of-seat { display: grid; justify-items: center; gap: 6px; padding: 6px 6px 10px; border: 0; border-radius: var(--r-md); background: none; font: inherit; color: inherit; cursor: pointer; }
+.of-seat:hover { background: rgba(125, 107, 240, .10); } .of-seat:focus-visible { outline: 3px solid #5b4fd6; outline-offset: -3px; }
+.of-seat img { display: block; width: 100%; max-width: 250px; height: auto; }
+.of-tag { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 8px; font-size: var(--t-sm); }
+.of-say { padding: 2px 10px; border-radius: 99px; background: var(--surface); color: var(--ink-2); font-size: var(--t-xs); font-weight: 600; } .of-seat.on .of-say { color: #4a3fb8; } .of-seat .of-say.hot { background: #5b4fd6; color: #fff; }
+html[data-theme="dark"] .of-scene { background: linear-gradient(#3a3352 72%, #2e2843 72%); } html[data-theme="dark"] .of-seat.on .of-say:not(.hot) { color: #cfc6ff; }
+.idea-screen { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; margin-bottom: var(--s-4); } .idea-screen[hidden] { display: none; } .idea-screen p { margin: 0; }
+.ic-decide { display: flex; gap: var(--s-2); flex-wrap: wrap; } .sc-list { list-style: none; margin: 0; padding: 0; max-height: 50vh; overflow-y: auto; } .sc-list li { display: flex; align-items: center; gap: var(--s-3); padding: 10px 0; border-bottom: 1px solid var(--line); } .sc-list .grow { display: grid; flex: 1; min-width: 0; }
 
 .dk-brands { display: flex; gap: 10px; overflow-x: auto; margin-top: var(--s-3); padding: 3px; scrollbar-width: thin; }
 .dk-brand { --c: var(--c-violet); flex: 1 0 150px; max-width: 260px; display: grid; gap: 2px; padding: 9px 12px; text-align: left; color: var(--ink); background: color-mix(in srgb, var(--c) 9%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 30%, var(--line)); border-left: 5px solid var(--c); border-radius: var(--r-xs); cursor: pointer; }
