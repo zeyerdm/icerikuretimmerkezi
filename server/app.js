@@ -53,6 +53,7 @@ import { createPromptIdentityService } from './services/promptIdentity.js';
 import { createCharacterBookService } from './services/characterBook.js';
 import { createImageTemplateService } from './services/imageTemplates.js';
 import { createTrashService, TRASH_DAYS } from './services/trash.js';
+import { createPlanLinks } from './services/planLinks.js';
 import { createSearchService } from './services/search.js';
 import { createCampaignService, CAMPAIGN_KINDS } from './services/campaigns.js';
 import { createRecipeService } from './services/recipes.js';
@@ -154,6 +155,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const sources = createSourceService({ db, brands, siteReader });
   if (queueAutostart) sources.startWeeklySync();
   const posts = createPostService({ db, ai, brands, assets, workspace, sources, settings });
+  const planLinks = createPlanLinks({ db, brands, workspace, trash });
   let promptsRef = null; // Prompt stüdyosu aşağıda kurulur; toplu Reels işleri ona buradan ulaşır
   const queue = createGenQueue({ db, brands, posts, ideas, getPrompts: () => promptsRef, autostart: queueAutostart });
   const elements = createElementService(db, path.join(dataDir, 'uploads', 'elements'));
@@ -594,6 +596,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.get('/contents/:id', (req, res) => res.json({ content: workspace.getContent(req.params.id) }));
   // 8.11 Onay akışı
   api.get('/operations', (req, res) => res.json(workspace.operations({ month: req.query.month ? String(req.query.month) : null, brandId: req.query.brandId ? String(req.query.brandId) : null })));
+  api.get('/contents/:id/design-links', (req, res) => res.json(planLinks.forContent(req.params.id)));
   api.get('/contents/:id/timeline', (req, res) => res.json(workspace.timeline(req.params.id)));
   api.get('/contents/:id/reviews', (req, res) => res.json({ reviews: workspace.reviews(req.params.id) }));
   api.post('/contents/:id/review', (req, res) => res.status(201).json(workspace.review(req.params.id, req.body || {})));
@@ -1014,6 +1017,10 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.post('/brands/:brandId/posts/:id/split', (req, res) => res.status(201).json(posts.split(req.brand.id, req.params.id)));
   api.post('/brands/:brandId/posts/caption', route(async (req, res) => { const b = req.body || {}; res.json(await posts.captionFor(req.brand.id, { texts: b.texts, images: b.images, topic: b.topic, kind: b.kind, modelRef: b.modelRef || null })); }));
   api.post('/brands/:brandId/posts/:id/split-captions', route(async (req, res) => { const b = req.body || {}; res.json(await posts.captionSeries(req.brand.id, req.params.id, { modelRef: b.modelRef || null, force: Boolean(b.force) })); }));
+  // Planlanan içerikle tasarımı aynı kayıtta buluşturur
+  api.get('/brands/:brandId/posts/:id/plans', (req, res) => res.json({ plans: planLinks.plansFor(req.brand.id, req.params.id) }));
+  api.put('/brands/:brandId/posts/:id/plan', (req, res) => { const r = planLinks.link(req.brand.id, req.params.id, (req.body || {}).contentId, { merge: Boolean((req.body || {}).merge) }); if (r.trashId) res.set('X-Trash-Id', r.trashId); res.json({ content: r.content }); });
+  api.delete('/brands/:brandId/posts/:id/plan/:contentId', (req, res) => res.json(planLinks.unlink(req.brand.id, req.params.id, req.params.contentId)));
   api.post('/brands/:brandId/posts/:id/schedule', (req, res) => res.status(201).json({ content: posts.schedule(req.brand.id, req.params.id, { scheduledAt: (req.body && req.body.scheduledAt) || null }) }));
 
   // --- AI içerik denetçisi ---

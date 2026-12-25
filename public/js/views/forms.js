@@ -5,6 +5,7 @@ import { aiModels, modelSelect, busyTimer, aiNote } from '../aiPicker.js';
 
 const checkRow = (i, k) => `<li class="check-item"><label class="check"><input type="checkbox" data-ck-done ${i.done ? 'checked' : ''}> <span data-ck-label>${esc(i.label)}</span></label><button type="button" class="btn btn-sm btn-ghost icon-btn" data-ck-del="${k}" aria-label="Adımı sil">×</button></li>`;
 import { state } from '../app.js';
+import { wireDesignLink } from './planLink.js';
 
 const options = (map, selected) => Object.entries(map).map(([k, v]) => `<option value="${esc(k)}" ${k === selected ? 'selected' : ''}>${esc(v)}</option>`).join('');
 const brandOptions = (selected, { allowNone } = {}) =>
@@ -26,7 +27,8 @@ export function contentModal({ content, date, brandId, lockBrand, title, ideaId,
     body: `
       ${c.reelsId ? `<div class="notice notice-info mb-4"><div>Bu içerik bir Reels senaryosundan oluşturuldu.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/reels/${esc(c.reelsId)}" data-close>Senaryoyu aç</a></div>` : ''}
       ${c.promptId ? `<div class="notice notice-info mb-4"><div>Bu içerik Prompt stüdyosundaki bir Reels senaryosundan oluşturuldu.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/prompt/${esc(c.promptId)}" data-close>Senaryoyu aç</a></div>` : ''}
-      ${c.postId ? `<div class="notice notice-info mb-4"><div>Bu içerik Post stüdyosundaki bir tasarıma bağlı.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/post/${esc(c.postId)}" data-close>Tasarımı aç</a></div>` : ''}
+      ${c.postId ? `<div class="notice notice-info mb-4"><div>Bu içerik Post stüdyosundaki bir tasarıma bağlı.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/post/${esc(c.postId)}" data-close>Tasarımı aç</a>${c.done ? '' : '<button type="button" class="btn btn-sm btn-ghost" data-unlink>Bağı kaldır</button>'}</div>` : ''}
+      ${content ? '<div id="c-design"></div>' : ''}
       <div class="form-grid">
         <div class="field full"><label for="c-title">Başlık *</label><input class="input" id="c-title" name="title" required maxlength="200" value="${esc(c.title || title || '')}" placeholder="Ör. Vize haftası kampanya postu"></div>
         <div class="field"><label for="c-brand">Marka</label><select class="select" id="c-brand" name="brandId" ${lockBrand ? 'disabled' : ''}>${brandOptions(selectedBrand)}</select></div>
@@ -104,6 +106,15 @@ export function contentModal({ content, date, brandId, lockBrand, title, ideaId,
   });
   wirePillars(modal.form, selectedBrand, c.pillarId);
   if (content) wireHistory(modal.form, content);
+  if (content && !c.done) {
+    const refresh = () => onSaved && onSaved();
+    wireDesignLink(modal.form.querySelector('#c-design'), content, { close: modal.close, refresh });
+    const un = modal.form.querySelector('[data-unlink]');
+    if (un) un.addEventListener('click', async () => {
+      if (!confirm('Tasarımın bu içerikle bağı kaldırılsın mı? Tasarım silinmez.')) return;
+      try { await busy(un, () => api.unlinkPlan(content.brandId, content.postId, content.id)); toast('Tasarım bağı kaldırıldı.', 'success'); modal.close(); refresh(); } catch (err) { toast(err.message, 'error'); }
+    });
+  }
   if (content) { wireContentCard(modal.form, content); wireReview(modal.form, content, onSaved); wireSets(modal.form, content.brandId); }
 }
 

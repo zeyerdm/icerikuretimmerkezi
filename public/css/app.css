@@ -3283,3 +3283,6 @@ html[data-theme="dark"] .of-scene { --wall: #2a2648; --floor: #352b33; --rug: #4
 .dk-acts { display: flex; gap: 6px; flex: none; } .dk-empty { display: flex; align-items: center; gap: 8px; margin: 0; padding: var(--s-4) 2px; color: var(--ink-2); } .dk-more { margin-top: var(--s-2); }
 @media (max-width: 900px) { .ops .welcome.w-mini .w-text { grid-template-columns: minmax(0, 1fr); } .ops .welcome.w-mini .w-actions { grid-column: 1; grid-row: auto; margin-top: var(--s-3); } }
 @media (max-width: 760px) { .of-scene, .dk-toggle { display: none; } .dk-row { flex-wrap: wrap; } .dk-main { flex-basis: calc(100% - 70px); } .dk-acts { width: 100%; justify-content: flex-end; } .dk-note { flex-basis: 100%; text-align: left; } }
+
+/* Plan ve tasarım bağı */
+.pl-list { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; }
