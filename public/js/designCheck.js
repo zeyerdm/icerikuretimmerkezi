@@ -15,9 +15,19 @@ const isTitle = l => l.type === 'text' && (l.role === 'title' || l.field === 'MA
 // Bir slaytın altındaki zemin rengi (yazının ortasındaki en üst şekil ya da slayt zemini)
 function bgUnder(slide, l, ctx) {
   const b = layerBox(ctx, l); const cx = b.x + b.w / 2; const cy = b.y + Math.min(b.h, l.size || 40) / 2;
+  if (l.bgColor) return l.bgColor; // yazının kendi kutusu her şeyin üstündedir
   const idx = slide.layers.indexOf(l);
-  for (let i = idx - 1; i >= 0; i--) { const s = slide.layers[i]; if (s.type === 'shape' && !s.hidden && !s.gradient && HEX.test(s.color || '') && cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h) return s.color; }
-  if (l.bgColor) return l.bgColor;
+  for (let i = idx - 1; i >= 0; i--) {
+    const s = slide.layers[i]; if (s.hidden || (s.opacity != null && s.opacity < 50) || cx < s.x || cx > s.x + s.w || cy < s.y || cy > s.y + (s.h || 0)) continue;
+    // Yazının altındaki çizim (rozet, kalkan): biçimi bilinmediğinden güvenilir ölçüm yok. Panoya yayılan ince çizgiler sayılmaz
+    if (s.type === 'vector' && s.fit !== 'cover' && s.w < 1080 && b.x >= s.x && b.x + b.w <= s.x + s.w && b.y >= s.y && b.y + b.h <= s.y + s.h) return null;
+    if (s.type !== 'shape' || !HEX.test(s.color || '')) continue;
+    if (s.shape === 'circle' && ((cx - s.x - s.w / 2) / (s.w / 2)) ** 2 + ((cy - s.y - s.h / 2) / (s.h / 2)) ** 2 > 1) continue;
+    if (!s.gradient) return s.color;
+    // Fotoğrafı koyulaştıran geçiş: yazının durduğu yükseklikteki durak doluysa zemin odur
+    const at = (cy - s.y) / s.h * 100; const st = s.gradient.angle === 90 && [...(s.gradient.stops || [])].filter(x => x.p <= at).pop();
+    if (st && st.a != null && st.a >= 50 && HEX.test(st.c || '')) return st.c;
+  }
   if (slide.bgImage) return null; // görsel zemin: güvenilir ölçüm yok
   return slide.bgGradient ? slide.bgGradient.stops[0].c : (HEX.test(slide.bg || '') ? slide.bg : null);
 }
