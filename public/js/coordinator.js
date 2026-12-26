@@ -8,6 +8,9 @@ import { openDayClose } from './views/dayClose.js';
 
 const CHANGED = 'ium:koordinator';
 const BUSY = 'ium:koordinator-is';
+// Görev başka bir yerden değişince açık panel ve sayfalar yenilenir
+export const tellCoordinator = () => document.dispatchEvent(new CustomEvent(CHANGED, { detail: { from: null } }));
+export function onCoordinator(box, fn) { const on = () => (box.isConnected ? fn() : document.removeEventListener(CHANGED, on)); document.addEventListener(CHANGED, on); }
 const working = on => document.dispatchEvent(new CustomEvent(BUSY, { detail: on }));
 const LEVELS = { uyari: ['alert', 'Uyarı'], oneri: ['idea', 'Öneri'], bilgi: ['eye', 'Bilgi'] };
 const HINT = 'Örn: Kalan işleri yarına taşı';

@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { TEMPLATE_SAMPLES, previewSlideWithSamples } from '../public/js/templateSamples.js';
+import { startServer } from './helpers.js';
+import { TEMPLATE_SAMPLES, previewSlideWithSamples, sampleOrder } from '../public/js/templateSamples.js';
 
 const pub = path.resolve(import.meta.dirname, '..', 'public');
 
@@ -41,4 +42,26 @@ test('previewSlideWithSamples yer tutucu grubunu örnek fotoğrafa çevirir ve o
 test('yer tutucusu olmayan slayda dokunulmaz', () => {
   const clean = { bg: '#ffffff', layers: [{ id: 't1', type: 'text', text: 'Merhaba' }] };
   assert.equal(previewSlideWithSamples(clean, 'hazir-yilsonu-kaydirmali'), clean);
+});
+
+test('yenilenen şablonlar: çizim yerine fotoğraf gelir, biçim korunur, portre alanlarında kişi çizimi kalır, fotoğraflar dağılır', async () => {
+  const s = await startServer();
+  try {
+    const { data: { brand } } = await s.request('POST', '/api/brands', { name: 'Örnek', colors: { primary: '#c8553d' } });
+    const { data: { templates } } = await s.request('GET', `/api/brands/${brand.id}/shared-templates`);
+    const first = {}; let n = 0;
+    for (const t of templates) {
+      const slide = t.data.slides[0]; const spots = slide.layers.filter(l => l.type === 'text' && l.text === 'Görsel alanı').map(l => l.id.slice(0, -1));
+      const out = previewSlideWithSamples(slide, t.id);
+      if (!spots.length || ['hazir-story-duyuru-ekip', 'hazir-pro-alinti'].includes(t.id)) { assert.equal(out, slide, t.id); continue; }
+      n++; first[sampleOrder(t.id)[0]] = (first[sampleOrder(t.id)[0]] || 0) + 1;
+      assert.ok(!out.layers.some(l => l.name === 'Örnek çizim' || l.text === 'Görsel alanı'), `${t.id}: çizim ya da etiket kaldı`);
+      for (const id of spots) {
+        const box = slide.layers.find(l => l.id === id); const img = out.layers.find(l => l.id === id);
+        assert.deepEqual([img.type, img.x, img.y, img.w, img.h, img.circle, img.radius], ['image', box.x, box.y, box.w, box.h, box.shape === 'circle', box.radius || 0], t.id);
+      }
+    }
+    assert.ok(n >= 40, `${n} şablon`);
+    assert.equal(Object.keys(first).length, 6); assert.ok(Math.max(...Object.values(first)) <= 12, JSON.stringify(first));
+  } finally { await s.stop(); }
 });

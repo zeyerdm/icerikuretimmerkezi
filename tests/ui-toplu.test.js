@@ -215,6 +215,7 @@ test('T.2 asistan arayüzü: işlem kartları ve bağlantıları, başarısız i
     assert.ok((await cards.nth(2).locator('.small').innerText()).length > 0, 'hata nedeni yazılmalı');
     // Kartlar sohbet geçmişinde kalır
     await page.reload();
+    await page.locator('.ai-fab').click(); // ana sayfa yenilenince asistan kapalı başlar
     await page.locator('.msg-assistant .act-fail').waitFor();
     assert.deepEqual(problems, []);
   } finally { await browser.close(); await srv.stop(); }

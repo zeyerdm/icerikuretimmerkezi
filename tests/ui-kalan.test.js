@@ -159,6 +159,7 @@ test('T.29 kalan: asistan fikir kaydedince ana sayfa yenilenir; telefonda kendil
     await page.locator('#home-ask-form [type=submit]').click();
     await page.locator('#idea-list', { hasText: 'Asistandan gelen fikir' }).waitFor();
     // Örnek marka rehberi kapanınca yeniden gösterilmez
+    await page.locator('[data-ai-close]').click();
     await page.locator('[data-guide-close]').click();
     await page.reload();
     await page.locator('.ai-widget').waitFor();
@@ -168,14 +169,14 @@ test('T.29 kalan: asistan fikir kaydedince ana sayfa yenilenir; telefonda kendil
     await page.goto(`${srv.base}/#/m/${b.id}/prompt/${p.id}`);
     await page.locator('#pp-text').waitFor();
     assert.equal(await page.locator('.ai-widget').isVisible(), false);
-    // Telefonda: ana sayfada pencere sayfanın içine gömülü (ekranı kaplamaz); diğer sayfalarda yüzen pencere kendiliğinden açılmaz
+    // Telefonda hiçbir sayfada kendiliğinden açılmaz
     const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
     await phone.goto(`${srv.base}/#/m/${b.id}`);
-    await phone.locator('#ai-dock .ai-widget.docked').waitFor();
-    assert.notEqual(await phone.locator('.ai-widget').evaluate(w => getComputedStyle(w).position), 'fixed', 'ekranı kaplayan yüzen pencere değil');
+    await phone.locator('.bh-head').waitFor();
+    assert.equal(await phone.locator('.ai-widget .ai-panel').isVisible(), false);
     await phone.goto(`${srv.base}/#/m/${b.id}/fikirler`);
     await phone.waitForLoadState('networkidle');
-    await phone.locator('.ai-widget:not(.docked) .ai-panel').waitFor({ state: 'attached' });
+    await phone.locator('.ai-widget .ai-panel').waitFor({ state: 'attached' });
     assert.equal(await phone.locator('.ai-widget .ai-panel').isVisible(), false);
     assert.deepEqual(problems, []);
   } finally { await browser.close(); await srv.stop(); }
