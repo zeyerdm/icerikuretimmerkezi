@@ -7,6 +7,8 @@ import { state, parseRoute, route } from './app.js';
 import { openDayClose } from './views/dayClose.js';
 
 const CHANGED = 'ium:koordinator';
+const BUSY = 'ium:koordinator-is';
+const working = on => document.dispatchEvent(new CustomEvent(BUSY, { detail: on }));
 const LEVELS = { uyari: ['alert', 'Uyarı'], oneri: ['idea', 'Öneri'], bilgi: ['eye', 'Bilgi'] };
 const HINT = 'Örn: Kalan işleri yarına taşı';
 const planHint = () => 'Pazartesi:\n- ' + (state.brands[0] ? `${state.brands[0].name} için ` : '') + 'metni yaz, sonra görseli tasarla\n- Teklifi gönder\n\nSalı:\n- Müşteriyi ara';
@@ -151,7 +153,7 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null, onDa
   const answer = async (c, value) => put((await api.coordinatorAnswer(c.id, { question: c.question.id, value })).command);
   const gone = id => { s.data.commands = s.data.commands.filter(c => c.id !== id); if (s.active === id) s.active = ''; s.picked = []; s.editing = false; };
   // Kayıt bu arada değiştiyse güncel hâli çekilir, kullanıcı yeniden karar verir
-  const run = async (el, fn) => { try { await (el && el.matches('button:not(.kd-opt)') ? busy(el, fn) : fn()); } catch (err) { toast(err.message, 'error'); if (err.status === 409 || err.status === 404) { s.picked = []; s.editing = false; await load(); ping(); } } };
+  const run = async (el, fn) => { working(true); try { await (el && el.matches('button:not(.kd-opt)') ? busy(el, fn) : fn()); } catch (err) { toast(err.message, 'error'); if (err.status === 409 || err.status === 404) { s.picked = []; s.editing = false; await load(); ping(); } } finally { working(false); } };
 
   box.addEventListener('submit', e => {
     const f = e.target.closest('[data-f]'); if (!f) return; e.preventDefault();
@@ -262,22 +264,21 @@ export function coordinatorOnRoute() {
 async function refreshCount() { try { count = (await api.coordinator()).commands.length; drawButton(); } catch { /* sayı alınamazsa rozet eski kalır */ } }
 export function initCoordinator() { document.addEventListener(CHANGED, refreshCount); refreshCount(); }
 
-// --- Yönetim Merkezi'ndeki günlük özet ---
-export async function mountDaily(box, onData = () => {}) {
-  let data = null; let open = false; let all = false;
-  const draw = d => {
-    const a = d.audit.items;
-    const parts = [d.lateCount && `<b class="kd-late">${d.lateCount} görev gecikti</b>`, d.todayCount && `bugün ${d.todayCount} görev var`, d.commands.length && `${d.commands.length} komut seni bekliyor`].filter(Boolean);
-    box.innerHTML = `${icon('tasks')}<p><b>Koordinatör:</b> ${parts.length ? `${parts.join(', ')}.` : d.taskCount ? `bugüne iş yok, ${d.taskCount} açık görev var.` : 'açık görev yok.'}</p><div class="kd-acts">${a.length ? `<button type="button" class="btn btn-sm" data-audit aria-expanded="${open}">Denetim: ${auditCount(d.audit)}</button>` : ''}<button type="button" class="btn btn-sm" data-kd>Komut yaz</button><a class="btn btn-sm" href="#/koordinator">Koordinatör'ü aç</a></div>
-      ${open && a.length ? `<div class="kd-findings"><ul class="kd-list kd-audit">${a.slice(0, all ? 20 : 5).map(auditRow).join('')}</ul>${a.length > 5 && !all ? `<button type="button" class="btn btn-sm btn-ghost" data-audit-all>${Math.min(a.length, 20) - 5} bulgu daha</button>` : ''}</div>` : ''}`;
-  };
-  box.addEventListener('click', e => {
-    if (e.target.closest('[data-kd]')) return openCoordinator();
-    if (e.target.closest('[data-audit]')) { open = !open; all = false; draw(data); return box.querySelector('[data-audit]').focus({ preventScroll: true }); }
-    if (e.target.closest('[data-audit-all]')) { all = true; draw(data); box.querySelector('[data-audit]').focus({ preventScroll: true }); }
-  });
-  const load = async () => { try { const d = await api.coordinator({ audit: 1 }); if (box.isConnected) { data = d; draw(d); onData(d); } } catch { if (box.isConnected) box.remove(); } };
-  const onChange = () => { if (!box.isConnected) return document.removeEventListener(CHANGED, onChange); load(); };
-  document.addEventListener(CHANGED, onChange);
-  await load();
+// --- Yönetim Merkezi'ndeki dijital ofis: Koordinatör'ün verisi ve denetim bulguları (önem derecesine göre) ---
+export function auditHtml(a, all) {
+  if (!a) return '';
+  if (!a.items.length) return `<p class="small muted">Denetimde başka bulgu yok. Geciken, onay bekleyen ve planı eksik işler marka tablosunda.</p>`;
+  const max = all ? a.items.length : 5; let n = 0;
+  const groups = Object.keys(LEVELS).map(level => { const rows = a.items.filter(x => x.level === level); const shown = rows.slice(0, Math.max(0, max - n)); n += shown.length;
+    return shown.length ? `<h3><span class="kd-lv ${level}">${icon(LEVELS[level][0])}${LEVELS[level][1]}</span> ${a[level]} denetim bulgusu</h3><ul class="kd-list kd-audit">${shown.map(auditRow).join('')}</ul>` : ''; }).join('');
+  return `<div class="tm-audit" aria-label="Denetim: ${auditCount(a)}">${groups}${a.items.length > max ? `<button type="button" class="btn btn-sm btn-ghost" data-crew="audit">${a.items.length - max} bulgu daha</button>` : ''}</div>`;
+}
+// onData: yeni kayıt geldiğinde · onBusy: komut sunucuda işlenirken true
+export function watchCoordinator(box, onData, onBusy) {
+  const load = async () => { try { const d = await api.coordinator({ audit: 'ofis' }); if (box.isConnected) onData(d); } catch { /* sayılar alınamazsa ofis eski hâliyle kalır */ } };
+  const off = () => { document.removeEventListener(CHANGED, change); document.removeEventListener(BUSY, work); };
+  const change = () => (box.isConnected ? load() : off());
+  const work = e => (box.isConnected ? onBusy(e.detail) : off());
+  document.addEventListener(CHANGED, change); document.addEventListener(BUSY, work);
+  return load();
 }

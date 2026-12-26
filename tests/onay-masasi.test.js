@@ -82,10 +82,10 @@ test('arayüz: marka tablosu; süz, ara, önizle, onayla, geri al, düzelt, tari
     assert.deepEqual(await page.locator('.bt-toggle b').allInnerTexts(), ['Bora', 'Ada']);
     await page.locator('[data-sort="name"]').click();
     // Ekip çalışmış gibi görünmez
-    const crew = await page.locator('.tm em').allInnerTexts(); assert.deepEqual(crew.slice(2), ['Dinleniyor', 'Dinleniyor', 'Dinleniyor']);
-    assert.equal(crew[0], `${await page.locator('#w-count').innerText()} iş seni bekliyor`, 'masadaki sayı selam satırıyla aynı');
+    const crew = await page.locator('.tm em').allInnerTexts(); assert.deepEqual(crew.slice(2), ['Dinleniyor', '1 metin onayda', '1 tasarım onayda']);
+    assert.equal(crew[0], `${await page.locator('#w-count').innerText()} iş bekliyor`, 'masadaki sayı selam satırıyla aynı');
     await page.locator('[data-team="yazar"]').click();
-    await page.locator('.tm-note', { hasText: 'dinleniyor' }).waitFor();
+    await page.locator('.tm-note', { hasText: '1 tasarımsız içerik onayını bekliyor' }).waitFor();
 
     // Önizleme: tasarım ve açıklama metni görülür, buradan da onaylanır
     await row('Tasarımlı onay').getByRole('button', { name: /^Önizle/ }).click();

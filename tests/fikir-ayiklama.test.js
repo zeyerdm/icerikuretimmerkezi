@@ -107,7 +107,7 @@ test('arayüz: Fikirci gerçek taramayı gösterir; fikir tutulur, düzenlenir, 
     await page.goto(`${s.base}/#/`);
     await seat.waitFor();
     assert.match(await seat.innerText(), /Dinleniyor/); // tarama yapılmadan çalışmış görünmez
-    assert.match(await seat.locator('img').getAttribute('src'), /fikirci-bos/);
+    assert.match(await seat.locator('img').getAttribute('src'), /fikirci-dinleniyor/);
 
     await page.goto(`${s.base}/#/m/${b.id}/fikirler`);
     await page.locator('[data-screen="rules"]').click();
@@ -121,7 +121,7 @@ test('arayüz: Fikirci gerçek taramayı gösterir; fikir tutulur, düzenlenir, 
 
     await page.goto(`${s.base}/#/`);
     await page.reload();
-    await page.waitForFunction(() => /Bugün 1 fikir buldu/.test((document.querySelector('[data-team="fikirci"]') || {}).innerText || ''));
+    await page.waitForFunction(() => /1 fikir hazır/.test((document.querySelector('[data-team="fikirci"]') || {}).innerText || ''));
     assert.ok(await seat.locator('img').evaluate(async i => { await i.decode(); return i.naturalWidth > 0; }));
     await seat.press('Enter');
     assert.match(await page.locator('.tm-note').innerText(), /1 kaynağa baktı, 1 fikir buldu, 1 başlığı eledi/);

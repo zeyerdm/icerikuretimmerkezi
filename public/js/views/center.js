@@ -10,8 +10,8 @@ import { deskCounts } from '../stats.js';
 import { isTaskLate, localDay, waitText, doneText } from '../rules.js';
 import { contentModal, taskModal, noteModal } from './forms.js';
 import { mountDesk } from './approvalDesk.js';
-import { mountDaily, openCoordinator } from '../coordinator.js';
-import { teamStrip, teamNote, scoutNote, youNote, planNote } from '../office.js';
+import { watchCoordinator, auditHtml, openCoordinator } from '../coordinator.js';
+import { teamStrip, teamPanel } from '../office.js';
 
 export async function renderCenter(view) {
   view.innerHTML = '<div class="center" aria-busy="true"><div class="skeleton" style="height:200px"></div><div class="kpis">' + '<div class="skeleton" style="height:150px"></div>'.repeat(5) + '</div><div class="grid-2"><div class="skeleton" style="height:320px"></div><div class="skeleton" style="height:320px"></div></div></div>';
@@ -23,8 +23,9 @@ export async function renderCenter(view) {
   // Selam satırı: tabloda bir iş bitince de yeniden hesaplanır
   const headline = () => {
     const n = deskCounts(d);
-    if (n.jobs) return `${hello}, <b id="w-count">${n.jobs}</b> iş seni bekliyor`;
-    return n.gap ? `${hello}! Bekleyen iş yok, <b>${n.gap}</b> markanın gelecek haftası boş` : `${hello}! Masan temiz`;
+    const gap = n.gap ? ` <b>${n.gap}</b> markanın önümüzdeki 7 gün için içerik planı eksik.` : '';
+    if (n.jobs) return `${hello}, <b id="w-count">${n.jobs}</b> iş seni bekliyor.${gap}`;
+    return gap ? `${hello}. Onay bekleyen ya da geciken içeriğin yok.${gap}` : `${hello}! Masan temiz`;
   };
 
   const today = localDay();
@@ -43,8 +44,7 @@ export async function renderCenter(view) {
           <button class="btn btn-primary" data-act="plan">${icon('plus')}İçerik planla</button>
         </div></header>
       <section class="card cx-stats" id="cx-stats" aria-label="Bütün markaların durumu"></section>
-      <section class="card kd-day" id="kd-day" aria-label="Koordinatör özeti"></section>
-      <section class="cx-team" id="cx-team" aria-label="Dijital ekibin"></section>
+      <section class="cx-team" id="cx-team" aria-label="Dijital ofis"></section>
       <div class="cx-grid"><section class="card apdesk" id="apdesk" aria-label="Markalar"></section>
         <section class="card cx-side" id="cx-side" aria-label="Yayın planı"></section></div>` : `
       <section class="card welcome">
@@ -85,9 +85,9 @@ export async function renderCenter(view) {
   if (deskBox) {
     const side = () => { view.querySelector('#cx-side').innerHTML = weekPlan(d.week.days) + nextUp(d.upcoming); };
     side();
-    const crew = team(view.querySelector('#cx-team'), () => deskCounts(d));
-    mountDaily(view.querySelector('#kd-day'), crew.setPlan);
-    mountDesk(deskBox, view.querySelector('#cx-stats'), d, {
+    let desk = null;
+    const crew = team(view.querySelector('#cx-team'), d, k => desk.show(k));
+    desk = mountDesk(deskBox, view.querySelector('#cx-stats'), d, {
       refresh: () => renderCenter(view),
       onChange: async () => {
         try { Object.assign(d, await api.center()); } catch (err) { return toast(`Kaydedildi ama liste yenilenemedi: ${err.message}`, 'error'); }
@@ -198,7 +198,7 @@ function taskRow(t) {
 function weekPlan(counts) {
   const days = counts.map((scheduled, i) => ({ scheduled, label: TR_DAYS_SHORT[i], date: addDays(startOfWeek(new Date()), i) }));
   const max = Math.max(1, ...counts);
-  return `<div class="card-head"><h2>Haftalık yayın planı</h2><a class="small link" href="#/masa">Takvim ›</a></div>
+  return `<div class="card-head"><h2>Bu haftanın yayın planı<span class="small muted cx-range">${esc(fmtDate(days[0].date, { day: 'numeric', month: 'short' }))} – ${esc(fmtDate(days[6].date, { day: 'numeric', month: 'short' }))}</span></h2><a class="small link" href="#/masa">Takvim ›</a></div>
     <div class="cx-bars">${days.map(x => `<a href="#/masa" class="${sameDay(x.date, new Date()) ? 'today' : ''}" aria-label="${esc(x.label)}: ${x.scheduled} içerik"><b>${x.scheduled}</b><i style="height:${x.scheduled ? Math.max(8, Math.round(x.scheduled / max * 78)) : 3}px"></i><span>${esc(x.label)}</span></a>`).join('')}</div>`;
 }
 
@@ -218,47 +218,45 @@ function noteList(list) {
     : emptyCta('notes', 'Henüz not yok', 'Fikirlerini ve toplantı notlarını burada tut.', 'Not al', 'note');
 }
 
-// Ekip şeridi gizlenebilir; tercih bu tarayıcıda hatırlanır. Fikirci'nin durumu gerçek taramayı izler:
-// tarama sürerken sık, boştayken dakikada bir bakılır; şerit ya da sekme gizliyken istek gitmez.
+// Dijital ofis gizlenebilir; tercih bu tarayıcıda hatırlanır. Durumlar gerçek kayıtları izler:
+// bir iş sürerken sık, boştayken dakikada bir bakılır; ofis ya da sekme gizliyken istek gitmez.
 const TEAM_KEY = 'ium.office.hidden';
-function team(box, counts) {
+function team(box, d, show) {
   const hidden = () => { try { return localStorage.getItem(TEAM_KEY) === '1'; } catch { return false; } };
-  let scout = null; let plan = null;
-  let open = ''; // ayrıntısı görünen ekip üyesi
-  const note = () => {
-    if (!open) return '<p class="tm-note" role="status" hidden></p>';
-    const found = open === 'fikirci' && scout && !scout.scanning ? scout.brands.filter(b => b.found).slice(0, 3) : [];
-    const text = { fikirci: () => scoutNote(scout), sen: () => youNote(counts()), koordinator: () => planNote(plan) }[open] || (() => teamNote(open));
-    const act = open === 'koordinator' ? '<button type="button" class="btn btn-sm" data-crew="komut">Komut yaz</button>' : open === 'sen' && counts().jobs ? '<button type="button" class="btn btn-sm" data-crew="isler">İşleri göster</button>' : '';
-    return `<p class="tm-note" role="status">${esc(text())}${act}${found.map(b => `<button type="button" class="btn btn-sm" data-ideas="${esc(b.id)}">${esc(b.name)}: ${b.found} fikri aç</button>`).join('')}</p>`;
-  };
+  let office = null; let plan = null; let planBusy = false; let audit = false;
+  let open = ''; // ayrıntısı görünen kişi
   const draw = () => {
-    const at = box.contains(document.activeElement) ? document.activeElement.dataset.team : '';
+    const at = box.contains(document.activeElement) ? document.activeElement : null;
+    const back = at && (at.dataset.team ? `[data-team="${at.dataset.team}"]` : at.dataset.crew ? `[data-crew="${at.dataset.crew}"]` : '');
+    const data = { office, plan, planBusy, counts: deskCounts(d), tasks: d.tasks };
     box.classList.toggle('is-off', hidden());
-    box.innerHTML = `${hidden() ? '' : `<div class="tm-row">${teamStrip({ scout, plan, jobs: counts().jobs })}</div>${note()}`}<button type="button" class="btn btn-sm btn-ghost tm-toggle" aria-expanded="${!hidden()}" ${hidden() ? '' : 'aria-label="Ekibi gizle" title="Ekibi gizle"'}>${icon(hidden() ? 'eye' : 'eyeOff')}${hidden() ? 'Ekibi göster' : ''}</button>`;
-    if (at && !hidden()) box.querySelector(`[data-team="${at}"]`).focus({ preventScroll: true });
+    box.innerHTML = `${hidden() ? '' : teamStrip(data, open) + teamPanel(open, data, plan ? auditHtml(plan.audit, audit) : '')}<button type="button" class="btn btn-sm btn-ghost tm-toggle" aria-expanded="${!hidden()}" ${hidden() ? '' : 'aria-label="Ekibi gizle" title="Ekibi gizle"'}>${icon(hidden() ? 'eye' : 'eyeOff')}${hidden() ? 'Ekibi göster' : ''}</button>`;
+    const el = back && !hidden() && (box.querySelector(back) || box.querySelector(`[data-team="${open}"]`));
+    if (el) el.focus({ preventScroll: true });
   };
   box.addEventListener('click', e => {
     const t = e.target.closest('[data-team]');
-    if (t) { open = open === t.dataset.team ? '' : t.dataset.team; t.focus({ preventScroll: true }); return draw(); }
+    if (t) { open = open === t.dataset.team ? '' : t.dataset.team; audit = false; t.focus({ preventScroll: true }); return draw(); }
     const act = e.target.closest('[data-crew]');
-    if (act) return act.dataset.crew === 'komut' ? openCoordinator() : document.getElementById('apdesk').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (act) { const k = act.dataset.crew; if (k === 'komut') return openCoordinator(); if (k === 'audit') { audit = true; return draw(); } return show(k); }
     const ideas = e.target.closest('[data-ideas]');
     if (ideas) { try { sessionStorage.setItem('ium.ideas.status', 'yeni'); } catch { /* süzgeç seçilmeden açılır */ } return go(`#/m/${ideas.dataset.ideas}/fikirler`); }
     if (!e.target.closest('.tm-toggle')) return;
     try { localStorage.setItem(TEAM_KEY, hidden() ? '0' : '1'); } catch { /* tercih kaydedilemezse sorun değil */ }
     draw(); box.querySelector('.tm-toggle').focus({ preventScroll: true });
   });
+  const load = async () => {
+    const r = await api.office(startOfDay(new Date()).toISOString()).catch(() => null);
+    if (box.isConnected && r && JSON.stringify(r) !== JSON.stringify(office)) { office = r; draw(); }
+  };
+  const active = () => office && (office.fikirci.scanning || office.fikirci.writing || office.yazar.writing || office.yazar.queue.working || office.tasarimci.drawing || office.tasarimci.queue.working);
   async function watch() {
     if (!box.isConnected) return;
-    if (!document.hidden && !hidden()) {
-      const r = await api.scout(startOfDay(new Date()).toISOString()).catch(() => null);
-      if (!box.isConnected) return;
-      if (r && JSON.stringify(r) !== JSON.stringify(scout)) { scout = r; draw(); }
-    }
-    setTimeout(watch, scout && scout.scanning ? 4000 : 60000);
+    if (!document.hidden && !hidden()) await load();
+    setTimeout(watch, active() ? 4000 : 60000);
   }
   draw();
   watch();
-  return { redraw: draw, setPlan: x => { if (JSON.stringify(x) === JSON.stringify(plan)) return; plan = x; draw(); } };
+  watchCoordinator(box, x => { if (JSON.stringify(x) !== JSON.stringify(plan)) { plan = x; draw(); } }, on => { planBusy = on; draw(); });
+  return { redraw: () => { draw(); if (!hidden()) load(); } };
 }

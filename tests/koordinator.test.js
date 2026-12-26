@@ -176,7 +176,7 @@ test('arayüz: panel, soru, önizleme, düzenleme, onay, geri al; çalışma ala
     const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage(); page.setDefaultTimeout(8000);
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(`${s.base}/#/`);
-    await page.locator('#kd-day', { hasText: '1 görev gecikti' }).getByRole('button', { name: 'Komut yaz' }).click();
+    await page.locator('[data-team="koordinator"]', { hasText: '1 görev gecikti' }).click(); await page.locator('[data-crew="komut"]').click();
     const panel = page.locator('.kd-panel');
     const say = async (box, t) => { await box.locator('textarea').fill(t); await page.keyboard.press('Enter'); };
     // Markaya geçince panel açık kalır ve o markayı seçer; yazılan taslak silinmez

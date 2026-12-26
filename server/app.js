@@ -70,6 +70,7 @@ import { createLinkedinStudioService } from './services/linkedinStudio.js';
 import { createLinkedinIntelService } from './services/linkedinIntel.js';
 import { createInsightService } from './services/insights.js';
 import { createCenterService } from './services/center.js';
+import { createOfficeService } from './services/office.js';
 import { createCoordinatorService } from './services/coordinator/index.js';
 import { usageCtx, scopeFromPath, costCtx } from './lib/usageCtx.js';
 import { createStrategyService, GOAL_KINDS, PURPOSES, PLATFORMS } from './services/strategy.js';
@@ -207,6 +208,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const strategy = createStrategyService({ db });
   const center = createCenterService({ db, ownerId, brands, workspace });
   const insights = createInsightService({ db, brands, settings, strategy, setup: brandSetup });
+  const office = createOfficeService({ db, ownerId, ai, settings, ideaScreen, sources });
   const coordinator = createCoordinatorService({ db, ownerId, brands, workspace, ideas, insights, trash });
   const linkedin = createLinkedinService({ db, ai, brands, posts, prompts, workspace, ideas });
   const linkedinStudio = createLinkedinStudioService({ db, ai, brands, posts, prompts, workspace, siteReader, ideas });
@@ -524,7 +526,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.get('/center/jobs', (req, res) => res.json({ jobs: center.jobs({ brandId: String(req.query.brandId || ''), kind: String(req.query.kind || '') }) }));
 
   // Koordinatör: komut → soru → önizleme → onay → geri al. Kurallarla çalışır, yapay zekâ çağırmaz.
-  api.get('/coordinator', (req, res) => res.json(coordinator.overview({ brandId: String(req.query.brandId || ''), day: String(req.query.day || ''), tz: req.query.tz, audit: req.query.audit === '1', log: req.query.log === '1' })));
+  // Yönetim Merkezi'nde bu bulgular marka tablosunda, görev sayılarında ya da Tasarımcı'da zaten görünür; orada ikinci kez listelenmez
+  const SHOWN_IN_CENTER = ['onay_bekliyor', 'geciken_icerik', 'plan_bos', 'geciken_gorev', 'tasarimsiz'];
+  api.get('/coordinator', (req, res) => res.json(coordinator.overview({ brandId: String(req.query.brandId || ''), day: String(req.query.day || ''), tz: req.query.tz, audit: ['1', 'ofis'].includes(req.query.audit), skip: req.query.audit === 'ofis' ? SHOWN_IN_CENTER : [], log: req.query.log === '1' })));
   api.get('/coordinator/day', (req, res) => res.json(coordinator.daySummary({ day: String(req.query.day || ''), tz: req.query.tz })));
   api.post('/coordinator/day', (req, res) => res.json(coordinator.closeDay(req.body || {})));
   api.post('/coordinator/commands', (req, res) => res.json(coordinator.command(req.body || {})));
@@ -1429,6 +1433,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   });
   // Kaynaktan gelen başlıkları ayıklama (yapay zekâ kullanmaz) ve Fikirci'nin günlük dökümü
   api.get('/scout', (req, res) => res.json(ideaScreen.report(req.query.since, sources.scanning)));
+  api.get('/office', (req, res) => res.json(office.report(req.query.since)));
   api.get('/brands/:brandId/idea-screen', (req, res) => res.json(ideaScreen.get(req.brand.id)));
   api.put('/brands/:brandId/idea-screen', (req, res) => res.json(ideaScreen.save(req.brand.id, req.body || {})));
   api.post('/brands/:brandId/idea-screen/:id/restore', (req, res) => res.status(201).json(ideaScreen.restore(req.brand.id, req.params.id)));

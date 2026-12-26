@@ -470,7 +470,7 @@ export async function renderCalendar(view, { brand, embedded = false, initialMod
 }
 
 // 8.16 Haftalık plan sihirbazı: N içerik → taslak (fikir havuzu, Reels havuzu, özel günler, aylık hedef) → düzenle → takvime yaz
-export function weekPlanModal(brandId, lockBrand, onDone) {
+export function weekPlanModal(brandId, lockBrand, onDone, { thisWeekFirst = false } = {}) {
   if (!brandId) return toast('Önce bir marka oluştur.', 'error');
   const types = state.meta.contentTypes;
   const mon = d => { const x = startOfWeek(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -482,7 +482,7 @@ export function weekPlanModal(brandId, lockBrand, onDone) {
     title: 'Haftalık plan', submitLabel: 'Takvime yaz',
     body: `<div class="form-grid">
         ${lockBrand ? '' : `<div class="field"><label for="wp-brand">Marka</label><select class="select" id="wp-brand">${state.brands.map(b => `<option value="${esc(b.id)}" ${b.id === brandId ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></div>`}
-        <div class="field"><label for="wp-week">Hafta</label><select class="select" id="wp-week"><option value="${nextWeek}">Gelecek hafta</option><option value="${thisWeek}">Bu hafta</option></select></div>
+        <div class="field"><label for="wp-week">Hafta</label><select class="select" id="wp-week"><option value="${nextWeek}">Gelecek hafta</option><option value="${thisWeek}" ${thisWeekFirst ? 'selected' : ''}>Bu hafta</option></select></div>
         <div class="field"><label for="wp-count">İçerik sayısı</label><input class="input" type="number" id="wp-count" min="1" max="14" value="5"></div>
         <div class="field"><label for="wp-time">Saat</label><input class="input" type="time" id="wp-time" value="12:00"></div>
       </div>
@@ -510,7 +510,7 @@ export function weekPlanModal(brandId, lockBrand, onDone) {
       draft = await busy(e.target, () => api.weekDraft(bid, { weekStart: m.form.querySelector('#wp-week').value, count: Number(m.form.querySelector('#wp-count').value), time: m.form.querySelector('#wp-time').value, tz: new Date().getTimezoneOffset() }));
       m.form.querySelector('#wp-out').innerHTML = `${draft.notes.map(n => `<p class="small muted">${esc(n)}</p>`).join('')}
         <div class="table-wrap"><table class="table"><thead><tr><th></th><th>Gün</th><th>Tür</th><th>Başlık</th><th>Kaynak</th></tr></thead><tbody>
-        ${draft.items.map((x, i) => `<tr data-wp-row="${i}"><td><input type="checkbox" data-wp-on checked aria-label="Bu satırı ekle"></td>
+        ${draft.items.map((x, i) => `<tr data-wp-row="${i}"><td><input type="checkbox" data-wp-on ${dk(x.scheduledAt) < dk(new Date()) ? '' : 'checked'} aria-label="Bu satırı ekle"></td>
           <td><input class="input input-sm" type="date" data-wp-date value="${dk(x.scheduledAt)}" aria-label="Gün"></td>
           <td><select class="select input-sm" data-wp-type aria-label="Tür">${Object.entries(types).map(([k, v]) => `<option value="${k}" ${k === x.type ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></td>
           <td><input class="input input-sm" data-wp-title maxlength="200" value="${esc(x.title)}" aria-label="Başlık"></td>
