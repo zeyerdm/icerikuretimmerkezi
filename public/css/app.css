@@ -3372,3 +3372,10 @@ body.kd-on .ai-widget:not(.docked), body.kd-on .radial-fab, body.editor-mode .kd
 .kd-after { display: flex; align-items: center; gap: 6px; grid-column: 1 / -1; font-size: var(--t-xs); font-weight: 600; } .kd-work .kd-edit > .kd-after { order: 10; }
 .kd-form.plan .textarea { height: 220px; } .kd-form > .kd-planbar { flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; } .kd-planbar { display: flex; } .kd-planbar .link { display: inline-flex; align-items: center; gap: 6px; } .kd-planbar svg { width: 15px; height: 15px; }
 .kd-work > *, .kd-work [data-z="work"] > * { min-width: 0; }
+/* Prompt stüdyosu: amaca göre türler ve şablondan görsel prompt */
+.ps-kinds { display: flex; flex-wrap: wrap; gap: 12px 28px; } .ps-kind-group { display: grid; gap: 6px; }
+.pt-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; } .pt-form { display: grid; gap: 14px; min-width: 0; }
+.pt-out { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); } .pt-out #pt-preview { display: grid; gap: 12px; } .pt-title { margin: 0; font-size: var(--t-lg); }
+.pt-text { margin: 0; line-height: 1.6; overflow-wrap: anywhere; } .pt-empty { display: grid; justify-items: center; gap: 6px; padding: 28px 12px; text-align: center; color: var(--ink-2); } .pt-empty svg { width: 28px; height: 28px; } .pt-empty p { margin: 0; }
+@media (max-width: 640px) { [data-ps-tab] .xsmall { display: none; } }
+@media (max-width: 900px) { .pt-grid { grid-template-columns: minmax(0, 1fr); } }

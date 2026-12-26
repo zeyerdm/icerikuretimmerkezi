@@ -4,7 +4,7 @@
 import { badRequest, notFound, newId, now, text, oneOf, parseJson, HttpError } from '../lib/http.js';
 import { markIdeaUsed } from './ideas.js';
 import { designVersion, exportState, versionFrom, EXPORT_KINDS } from './designExports.js';
-import { APPROVED, STAGES, isApproved, isDone, stageOf } from '../../public/js/rules.js';
+import { APPROVED, STAGES, isApproved, isDone, promptRole, stageOf } from '../../public/js/rules.js';
 import { PURPOSES, PLATFORMS, platformOf } from './strategy.js';
 import { createTaskDeps } from './taskDeps.js';
 import { transaction } from '../db.js';
@@ -105,7 +105,7 @@ export function createWorkspaceService(db, ownerId, brands) {
   const toContent = r => Object.assign({
     id: r.id, title: r.title, type: r.type, typeLabel: CONTENT_TYPES[r.type] || r.type,
     status: r.status, statusLabel: statusText(r), done: isDone(r.status, r.completed_at), approved: isApproved(r.status), stage: rowStage(r),
-    scheduledAt: r.scheduled_at, notes: r.notes, ideaId: r.idea_id, reelsId: r.reels_id || null, promptId: r.prompt_id || null, postId: r.post_id || null, completedAt: isDone(r.status, r.completed_at) ? r.completed_at : null,
+    scheduledAt: r.scheduled_at, notes: r.notes, ideaId: r.idea_id, reelsId: r.reels_id || null, promptId: r.prompt_kind ? r.prompt_id : null, promptKind: r.prompt_kind || '', promptRole: promptRole(r.prompt_kind), postId: r.post_id || null, completedAt: isDone(r.status, r.completed_at) ? r.completed_at : null,
     caption: r.caption || '', hashtags: r.hashtags ? r.hashtags.split(' ').filter(Boolean) : [], firstComment: r.first_comment || '',
     checklist: r.checklist ? parseJson(r.checklist, []) : defaultChecklist(r.type),
     pillarId: r.pillar_id || null, pillarName: r.pillar_name || null, purpose: r.purpose || '', purposeLabel: PURPOSES[r.purpose] || '', audience: r.audience || '',
@@ -162,7 +162,7 @@ export function createWorkspaceService(db, ownerId, brands) {
     createdAt: r.created_at, updatedAt: r.updated_at
   }, brandInfo(r));
 
-  const CONTENT_SELECT = `SELECT c.*, b.name AS brand_name, b.colors AS brand_colors, p.name AS pillar_name FROM contents c JOIN brands b ON b.id = c.brand_id LEFT JOIN brand_pillars p ON p.id = c.pillar_id WHERE b.owner_id = ?`;
+  const CONTENT_SELECT = `SELECT c.*, b.name AS brand_name, b.colors AS brand_colors, p.name AS pillar_name, pr.kind AS prompt_kind FROM contents c JOIN brands b ON b.id = c.brand_id LEFT JOIN brand_pillars p ON p.id = c.pillar_id LEFT JOIN prompts pr ON pr.id = c.prompt_id WHERE b.owner_id = ?`;
   const TASK_SELECT = `SELECT t.*, b.name AS brand_name, b.colors AS brand_colors FROM tasks t LEFT JOIN brands b ON b.id = t.brand_id WHERE t.owner_id = ?`;
   const NOTE_SELECT = `SELECT n.*, b.name AS brand_name, b.colors AS brand_colors FROM notes n LEFT JOIN brands b ON b.id = n.brand_id WHERE n.owner_id = ?`;
 

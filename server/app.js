@@ -320,7 +320,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     reels: reels.meta,
     posts: { kinds: posts.kinds, formats: posts.formats, kindDefaults: posts.kindDefaults },
     reviewKinds: review.kinds,
-    prompts: { kinds: prompts.kinds, actions: prompts.actions, aspects: prompts.aspects, statuses: prompts.statuses },
+    prompts: { kinds: prompts.kinds, actions: prompts.actions, aspects: prompts.aspects, statuses: prompts.statuses, roles: prompts.roles, templates: prompts.templates },
     feedbackReasons: feedback.reasons,
     linkedin: { voices: linkedin.voices, limits: linkedin.limits },
     linkedinIntel: {
@@ -1223,7 +1223,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   });
 
   // --- Prompt stüdyosu ---
-  api.get('/brands/:brandId/prompts', (req, res) => res.json({ prompts: prompts.list(req.brand.id, { kind: req.query.kind || null, q: req.query.q || '' }) }));
+  api.get('/brands/:brandId/prompts', (req, res) => res.json({ prompts: prompts.list(req.brand.id, { kind: req.query.kind || null, role: req.query.role || null, q: req.query.q || '' }) }));
   api.post('/brands/:brandId/prompts', route(async (req, res) => {
     const b = req.body || {};
     const prompt = b.manual ? prompts.createManual(req.brand.id, b) : await prompts.create(req.brand.id, { kind: b.kind, brief: b.brief, modelRef: mr(b), lang: b.lang === 'en' ? 'en' : 'tr', scenes: b.scenes, tool: b.tool, ruleId: b.ruleId || '', plan: b.plan && typeof b.plan === 'object' ? b.plan : null });
@@ -1243,6 +1243,10 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   // Reels senaryo planı: önce plan (kaydedilmez), düzenlenince yeniden ölçülür; onaylanınca /prompts'a plan ile gönderilir
   api.post('/brands/:brandId/prompts/reels-plan', route(async (req, res) => { const b = req.body || {}; res.json(await prompts.plan(req.brand.id, { brief: b.brief, scenes: b.scenes, modelRef: mr(b) })); }));
   api.post('/brands/:brandId/prompts/reels-plan/check', (req, res) => res.json(prompts.checkPlan(req.brand.id, req.body || {})));
+  // Şablondan görsel prompt (yapay zekâ kullanılmaz): önizleme kaydetmez
+  api.post('/brands/:brandId/prompts/template/preview', (req, res) => res.json({ preview: prompts.templatePreview(req.brand.id, req.body || {}) }));
+  api.post('/brands/:brandId/prompts/template', (req, res) => res.status(201).json({ prompt: prompts.createFromTemplate(req.brand.id, req.body || {}) }));
+  api.delete('/brands/:brandId/contents/:id/prompt', (req, res) => res.json({ content: prompts.unlinkContent(req.brand.id, req.params.id) }));
   api.post('/brands/:brandId/prompts/brainstorm', route(async (req, res) => { const b = req.body || {}; res.json(await prompts.brainstorm(req.brand.id, { kind: b.kind, brief: b.brief, concepts: b.concepts, variations: b.variations, modelRef: mr(b) })); }));
   api.post('/brands/:brandId/prompts/enhance', route(async (req, res) => { const b = req.body || {}; res.json(await prompts.enhance(req.brand.id, { kind: b.kind, text: b.text, modelRef: mr(b) })); }));
   api.get('/brands/:brandId/prompts/:id', (req, res) => res.json({ prompt: prompts.get(req.brand.id, req.params.id) }));

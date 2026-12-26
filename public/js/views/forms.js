@@ -27,7 +27,7 @@ export function contentModal({ content, date, brandId, lockBrand, title, ideaId,
     submitLabel: content ? 'Kaydet' : 'Planla',
     body: `
       ${c.reelsId ? `<div class="notice notice-info mb-4"><div>Bu içerik bir Reels senaryosundan oluşturuldu.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/reels/${esc(c.reelsId)}" data-close>Senaryoyu aç</a></div>` : ''}
-      ${c.promptId ? `<div class="notice notice-info mb-4"><div>Bu içerik Prompt stüdyosundaki bir Reels senaryosundan oluşturuldu.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/prompt/${esc(c.promptId)}" data-close>Senaryoyu aç</a></div>` : ''}
+      ${c.promptId ? `<div class="notice notice-info mb-4"><div>${c.promptRole === 'senaryo' ? 'Bu içerik Prompt stüdyosundaki bir Reels senaryosundan oluşturuldu.' : c.promptRole === 'gorsel' ? 'Bu içeriğin görsel promptu hazır.' : 'Bu içeriğe Prompt stüdyosundan bir prompt bağlı.'}</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/prompt/${esc(c.promptId)}" data-close>${c.promptRole === 'senaryo' ? 'Senaryoyu aç' : 'Promptu aç'}</a>${['gorsel', 'metin'].includes(c.promptRole) ? '<button type="button" class="btn btn-sm btn-ghost" data-unprompt>Bağı kaldır</button>' : ''}</div>` : ''}
       ${c.postId ? `<div class="notice notice-info mb-4"><div>Bu içerik Post stüdyosundaki bir tasarıma bağlı.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/post/${esc(c.postId)}" data-close>Tasarımı aç</a>${c.approved ? '' : '<button type="button" class="btn btn-sm btn-ghost" data-unlink>Bağı kaldır</button>'}</div>` : ''}
       ${c.postId ? '<div id="c-export"></div>' : ''}
       <div id="c-made"></div>
@@ -119,6 +119,11 @@ export function contentModal({ content, date, brandId, lockBrand, title, ideaId,
       try { await busy(un, () => api.unlinkPlan(content.brandId, content.postId, content.id)); toast('Tasarım bağı kaldırıldı.', 'success'); modal.close(); refresh(); } catch (err) { toast(err.message, 'error'); }
     });
   }
+  const up = modal.form.querySelector('[data-unprompt]');
+  if (up) up.addEventListener('click', async () => {
+    if (!confirm('Promptun bu içerikle bağı kaldırılsın mı? Prompt silinmez.')) return;
+    try { await busy(up, () => api.unlinkPrompt(content.brandId, content.id)); toast('Prompt bağı kaldırıldı.', 'success'); modal.close(); if (onSaved) onSaved(); } catch (err) { toast(err.message, 'error'); }
+  });
   if (content) wireMade(modal.form.querySelector('#c-made'), content, onSaved);
   if (content) { wireContentCard(modal.form, content); wireReview(modal.form, content, onSaved); wireSets(modal.form, content.brandId); }
 }
