@@ -695,7 +695,9 @@ test('8.20 dairesel hızlı menü: Alt+Q imleçte açılır, ok/Enter ve 1–8, 
     await page.locator('.modal-backdrop').waitFor({ state: 'detached' });
     await page.reload();
     await page.locator('.radial-fab').waitFor();
-    await page.mouse.click(700, 300, { button: 'middle' });
+    // Orta tuş yalnız boş yerde menü açar (bağlantıda yeni sekme açar): sayfa oturunca başlığa tıklanır
+    await page.locator('#bh-pri:not([aria-busy])').waitFor();
+    await page.locator('.bh-head h1, .bh-head h2').first().click({ button: 'middle' });
     await items.first().waitFor();
     assert.deepEqual(await items.locator('span').allInnerTexts(), ['Görevler', 'Prompt stüdyosu'], 'seçim ve sıra kalıcı');
     await page.keyboard.press('2');
