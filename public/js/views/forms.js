@@ -28,8 +28,9 @@ export function contentModal({ content, date, brandId, lockBrand, title, ideaId,
     body: `
       ${c.reelsId ? `<div class="notice notice-info mb-4"><div>Bu içerik bir Reels senaryosundan oluşturuldu.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/reels/${esc(c.reelsId)}" data-close>Senaryoyu aç</a></div>` : ''}
       ${c.promptId ? `<div class="notice notice-info mb-4"><div>Bu içerik Prompt stüdyosundaki bir Reels senaryosundan oluşturuldu.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/prompt/${esc(c.promptId)}" data-close>Senaryoyu aç</a></div>` : ''}
-      ${c.postId ? `<div class="notice notice-info mb-4"><div>Bu içerik Post stüdyosundaki bir tasarıma bağlı.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/post/${esc(c.postId)}" data-close>Tasarımı aç</a>${c.done ? '' : '<button type="button" class="btn btn-sm btn-ghost" data-unlink>Bağı kaldır</button>'}</div>` : ''}
+      ${c.postId ? `<div class="notice notice-info mb-4"><div>Bu içerik Post stüdyosundaki bir tasarıma bağlı.</div><a class="btn btn-sm" href="#/m/${esc(c.brandId)}/post/${esc(c.postId)}" data-close>Tasarımı aç</a>${c.approved ? '' : '<button type="button" class="btn btn-sm btn-ghost" data-unlink>Bağı kaldır</button>'}</div>` : ''}
       ${c.postId ? '<div id="c-export"></div>' : ''}
+      <div id="c-made"></div>
       ${content ? '<div id="c-design"></div>' : ''}
       <div class="form-grid">
         <div class="field full"><label for="c-title">Başlık *</label><input class="input" id="c-title" name="title" required maxlength="200" value="${esc(c.title || title || '')}" placeholder="Ör. Vize haftası kampanya postu"></div>
@@ -109,7 +110,7 @@ export function contentModal({ content, date, brandId, lockBrand, title, ideaId,
   wirePillars(modal.form, selectedBrand, c.pillarId);
   if (content) wireHistory(modal.form, content);
   if (content && content.postId) wireExport(modal.form.querySelector('#c-export'), content);
-  if (content && !c.done) {
+  if (content && !c.approved) {
     const refresh = () => onSaved && onSaved();
     wireDesignLink(modal.form.querySelector('#c-design'), content, { close: modal.close, refresh });
     const un = modal.form.querySelector('[data-unlink]');
@@ -118,11 +119,29 @@ export function contentModal({ content, date, brandId, lockBrand, title, ideaId,
       try { await busy(un, () => api.unlinkPlan(content.brandId, content.postId, content.id)); toast('Tasarım bağı kaldırıldı.', 'success'); modal.close(); refresh(); } catch (err) { toast(err.message, 'error'); }
     });
   }
+  if (content) wireMade(modal.form.querySelector('#c-made'), content, onSaved);
   if (content) { wireContentCard(modal.form, content); wireReview(modal.form, content, onSaved); wireSets(modal.form, content.brandId); }
 }
 
 // O2 · İçeriğin geçmişi: zaman çizelgesi, yapay zekâ maliyeti, süre ve revizyon sayısı (açılınca bir kez yüklenir)
 const EV_ICON = { fikir: '💡', prompt: '✍️', senaryo: '🎬', tasarim: '🎨', olusturuldu: '📅', durum: '🔁', tarih: '🗓️', onay: '✅', metin: '📝', yayin: '🔗', performans: '📈', marka: '🏷️', aktarma: '⬇️' };
+// Onaylı ama üretimi bitmemiş içerik: tasarım yoksa tek tıkla "Üretim tamam", varsa güncel hâlin indirilmesi beklenir
+function wireMade(box, content, onSaved) {
+  // Durum kutusu da aynı şeyi söyler: üretim bitene kadar "Onaylandı"
+  const opt = document.querySelector('#c-status option[value="tamamlandi"]');
+  if (opt) opt.textContent = content.stage ? 'Onaylandı' : state.meta.contentStatuses.tamamlandi;
+  box.innerHTML = !content.stage ? '' : content.stage === 'uretim'
+    ? '<div class="notice notice-info mb-4"><div><b>Onaylandı.</b> Üretimi bittiyse işaretle; yayın tarihi geçince gecikmiş sayılmaz.</div><button type="button" class="btn btn-sm btn-primary" data-made>Üretim tamam</button></div>'
+    : `<div class="notice notice-info mb-4"><div><b>${esc(content.statusLabel)}.</b> Bütün sayfaları indirince içerik kendiliğinden tamamlanır.</div></div>`;
+  const btn = box.querySelector('[data-made]');
+  if (btn) btn.onclick = async () => {
+    try {
+      const { content: r } = await busy(btn, () => api.updateContent(content.id, { produced: true }));
+      Object.assign(content, r); wireMade(box, content, onSaved); toast('Üretim tamamlandı.', 'success'); if (onSaved) onSaved();
+    } catch (err) { toast(err.message, 'error'); }
+  };
+}
+
 // Bağlı tasarımın son hâli indirildi mi, onaydan sonra değişti mi
 async function wireExport(box, content) {
   const draw = async () => {
@@ -265,7 +284,8 @@ async function wireReview(form, content, onSaved) {
       try { r = await busy(b, () => api.reviewContent(content.id, Object.assign(body, { force: true }))); } catch (e2) { return toast(e2.message, 'error'); }
     }
     status = r.content.status;
-    content.status = status;
+    Object.assign(content, r.content);
+    wireMade($('#c-made'), content, onSaved);
     const sel = $('#c-status'); if (sel) sel.value = status; // Kaydet'e basılırsa durum geri dönmesin
     $('#c-rv-note').value = '';
     drawList(r.reviews);

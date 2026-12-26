@@ -1079,6 +1079,22 @@ const MIGRATIONS = [
   CREATE INDEX idx_design_exports ON design_exports(post_id, at);
   CREATE INDEX idx_design_exports_brand ON design_exports(brand_id, at);
   ALTER TABLE contents ADD COLUMN approved_version TEXT NOT NULL DEFAULT '';
+  `,
+  // Ortak tamamlanma kuralı: completed_at doluysa üretim bitmiştir. done_by nasıl bittiğini söyler
+  // (kayit: kuraldan önceki kayıt, aktarma: güncel sürüm indirildi, elle: "Üretim tamam", yayin: yayınlandı, degisti: indirildikten sonra tasarım değişti).
+  // Tasarım değişince tetikleyici yalnız işaret koyar; sürüm bir sonraki okumada bir kez hesaplanır (listeler tasarımları tek tek okumaz).
+  `
+  ALTER TABLE contents ADD COLUMN done_by TEXT NOT NULL DEFAULT '';
+  ALTER TABLE contents ADD COLUMN design_changed INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE contents ADD COLUMN recheck INTEGER NOT NULL DEFAULT 0;
+  UPDATE contents SET done_by = 'kayit', completed_at = COALESCE(completed_at, updated_at) WHERE status IN ('tamamlandi', 'yayinlandi');
+  UPDATE contents SET recheck = 1 WHERE status = 'tamamlandi' AND approved_version <> '';
+  CREATE INDEX idx_contents_post ON contents(post_id) WHERE post_id IS NOT NULL;
+  CREATE INDEX idx_contents_recheck ON contents(recheck) WHERE recheck = 1;
+  CREATE TRIGGER trg_posts_design AFTER UPDATE OF data ON posts WHEN NEW.data IS NOT OLD.data
+  BEGIN
+    UPDATE contents SET recheck = 1 WHERE post_id = NEW.id AND status = 'tamamlandi';
+  END;
   `
 ];
 
@@ -1120,7 +1136,7 @@ export function repairSchema(db) {
       fixed.push(`sütun ${t}.${c.name}`);
     }
   }
-  for (const o of objs.filter(x => x.type === 'index' && !have.has(x.name))) { try { db.exec(o.sql); fixed.push(`dizin ${o.name}`); } catch { /* dizin oluşturulamazsa çalışma sürer */ } }
+  for (const o of objs.filter(x => (x.type === 'index' || x.type === 'trigger') && !have.has(x.name))) { try { db.exec(o.sql); fixed.push(`dizin ${o.name}`); } catch { /* dizin oluşturulamazsa çalışma sürer */ } }
   if (fixed.length) console.log(`  Veritabanı onarıldı (eksikler eklendi): ${fixed.join(', ')}`);
   return fixed;
 }

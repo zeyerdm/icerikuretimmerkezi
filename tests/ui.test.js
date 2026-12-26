@@ -261,7 +261,7 @@ test('fikirden takvime ve arşive; analizler gerçek veriyle', { skip }, async (
 
     await page.getByRole('link', { name: 'Analizler' }).click();
     await page.locator('.metric').first().waitFor();
-    assert.ok((await page.locator('.metric').nth(4).textContent()).includes('1'), 'fikir sayısı yanlış');
+    assert.ok((await page.locator('.metric').nth(5).textContent()).includes('1'), 'fikir sayısı yanlış');
     assert.equal(await page.locator('.col-chart').count(), 2, 'grafikler çizilmedi');
 
     // Yönetim merkezi sayaçları

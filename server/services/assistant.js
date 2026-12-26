@@ -6,6 +6,7 @@ import { newId, now, text, parseJson, badRequest } from '../lib/http.js';
 import { transaction } from '../db.js';
 import { IDEA_CATEGORIES, IDEA_FORMATS } from './ideas.js';
 import { CONTENT_TYPES } from './workspace.js';
+import { isLate, isTaskLate, serverDay } from '../../public/js/rules.js';
 import { PROMPT_KINDS } from './prompts.js';
 import { streamCtx } from '../lib/streamCtx.js';
 import { cancelled } from './ai/providers/common.js';
@@ -102,7 +103,6 @@ export function createAssistantService({ db, ai, brands, ideas, reels = null, po
     if (m.length > 90 || /öner|üret|yaz|tasarla|fikir ver|ne paylaşalım|ne yapalım|nasıl|neden|niçin|plan(la|ı) (yap|çıkar|hazırla)/.test(m)) return null;
     const day = d => new Date(d).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'short' });
     const time = d => new Date(d).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-    const DONE = ['tamamlandi', 'yayinlandi'];
     const contents = (from, to) => workspace ? workspace.listContents({ brandId: brand.id, from, to }) : [];
     const start = new Date(); start.setHours(0, 0, 0, 0);
     const list = (rows, fmt) => rows.slice(0, 10).map(fmt).join('\n') + (rows.length > 10 ? `\n… ve ${rows.length - 10} tane daha` : '');
@@ -118,9 +118,9 @@ export function createAssistantService({ db, ai, brands, ideas, reels = null, po
       return rows.length ? `Onay bekleyen ${rows.length} içerik var:\n${list(rows, c => `• ${c.title} (${c.typeLabel})`)}` : 'Onay bekleyen içerik yok.';
     }
     if (/gecik|tarihi geç/.test(m) && /görev|iş|içerik/.test(m) && workspace) {
-      const today = start.toISOString().slice(0, 10);
-      const tasks = workspace.listTasks({ brandId: brand.id }).filter(t => !t.done && t.dueDate && t.dueDate < today);
-      const late = contents(new Date(start.getTime() - 60 * 86400000).toISOString(), new Date().toISOString()).filter(c => !DONE.includes(c.status));
+      const today = serverDay();
+      const tasks = workspace.listTasks({ brandId: brand.id }).filter(t => isTaskLate(t, today));
+      const late = workspace.listContents({ brandId: brand.id, to: new Date().toISOString(), open: true }).filter(c => isLate(c));
       const parts = [];
       if (/görev|iş/.test(m)) parts.push(tasks.length ? `Geciken ${tasks.length} görev:\n${list(tasks, t => `• ${t.title} (son gün ${t.dueDate})`)}` : 'Geciken görev yok.');
       if (/içerik/.test(m)) parts.push(late.length ? `Tarihi geçmiş ${late.length} içerik:\n${list(late, c => `• ${day(c.scheduledAt)}: ${c.title} (${c.statusLabel})`)}` : 'Tarihi geçmiş içerik yok.');

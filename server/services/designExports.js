@@ -1,6 +1,6 @@
 // Dışa aktarma kaydı ve sürüm izi: tasarımın hangi sayfası hangi hâliyle indirildi ya da Drive'a gönderildi, onaydan sonra değişti mi?
 // Sürüm, tasarımın görünen içeriğinden hesaplanır: ad değiştirmek ya da açıklama yazmak yeni sürüm sayılmaz.
-// Yapay zekâ kullanmaz; hiçbir durumu kendiliğinden değiştirmez, yayınlandı bilgisi üretmez.
+// Yapay zekâ kullanmaz, yayınlandı bilgisi üretmez. Onaylı içeriğin güncel hâli indirilince üretim tamamlanır (workspace.settle).
 import { createHash } from 'node:crypto';
 import { newId, now, parseJson, badRequest, notFound, oneOf } from '../lib/http.js';
 import { cleanData } from './posts.js';
@@ -21,10 +21,24 @@ export function pageKeys(post) {
     return `${i + 1}/${slides.length}:${hash(JSON.stringify([d.format, s.bg, s.bgImage || null, s.bgGradient || null, layers]))}`;
   });
 }
-const versionFrom = keys => (keys.length ? hash(keys.join('|')) : '');
+export const versionFrom = keys => (keys.length ? hash(keys.join('|')) : '');
 export function designVersion(db, postId) {
   const p = postId && db.prepare('SELECT brand_id, data FROM posts WHERE id = ?').get(postId);
   return p ? versionFrom(pageKeys(p)) : '';
+}
+
+// Tasarımın son hâli dışa aktarıldı mı (p: posts satırı)
+export function exportState(db, p) {
+  const keys = pageKeys(p);
+  const rows = db.prepare('SELECT kind, pages, at FROM design_exports WHERE post_id = ? ORDER BY at DESC, rowid DESC').all(p.id);
+  const seen = new Set(rows.flatMap(r => parseJson(r.pages, [])));
+  const done = keys.filter(k => seen.has(k)).length;
+  const last = rows[0] || null;
+  return {
+    keys, total: keys.length, exported: done,
+    status: !last ? 'yok' : done === keys.length ? 'guncel' : done ? 'eksik' : 'eski',
+    lastAt: last ? last.at : null, lastKind: last ? last.kind : null, lastLabel: last ? EXPORT_KINDS[last.kind] || last.kind : ''
+  };
 }
 
 export function createDesignExports({ db, brands, workspace }) {
@@ -33,18 +47,7 @@ export function createDesignExports({ db, brands, workspace }) {
     if (!p) throw notFound('Tasarım bulunamadı.');
     return p;
   };
-  function stateOf(p) {
-    const keys = pageKeys(p);
-    const rows = db.prepare('SELECT kind, pages, at FROM design_exports WHERE post_id = ? ORDER BY at DESC, rowid DESC').all(p.id);
-    const seen = new Set(rows.flatMap(r => parseJson(r.pages, [])));
-    const done = keys.filter(k => seen.has(k)).length;
-    const last = rows[0] || null;
-    return {
-      keys, total: keys.length, exported: done,
-      status: !last ? 'yok' : done === keys.length ? 'guncel' : done ? 'eksik' : 'eski',
-      lastAt: last ? last.at : null, lastKind: last ? last.kind : null, lastLabel: last ? EXPORT_KINDS[last.kind] || last.kind : ''
-    };
-  }
+  const stateOf = p => exportState(db, p);
   return {
     state: (brandId, postId) => stateOf(postRow(brandId, postId)),
     // pages: dışa aktarma başlarken okunan sayfa anahtarları; verilmezse tasarımın kayıtlı hâlinin bütün sayfaları
@@ -55,6 +58,8 @@ export function createDesignExports({ db, brands, workspace }) {
       const list = pages === undefined ? pageKeys(p) : pages;
       if (!Array.isArray(list) || !list.length || list.length > 100 || list.some(x => !PAGE.test(String(x)))) throw badRequest('Dışa aktarılan sayfalar geçersiz.');
       db.prepare('INSERT INTO design_exports (id, post_id, brand_id, kind, pages, at) VALUES (?, ?, ?, ?, ?, ?)').run(newId(), p.id, p.brand_id, k, JSON.stringify([...new Set(list)]), now());
+      db.prepare("UPDATE contents SET recheck = 1 WHERE post_id = ? AND status = 'tamamlandi'").run(p.id);
+      workspace.settle();
       return stateOf(p);
     },
     // İçeriğin tasarımı: dışa aktarma durumu + onaylanan sürümle karşılaştırma (sürüm izi olmayan eski onaylarda bilinmez)
@@ -64,7 +69,7 @@ export function createDesignExports({ db, brands, workspace }) {
       if (!p) return { design: null };
       const s = stateOf(p);
       const approved = db.prepare('SELECT approved_version AS v FROM contents WHERE id = ?').get(c.id).v;
-      return { design: Object.assign(s, { changedAfterApproval: Boolean(c.done && approved && approved !== versionFrom(s.keys)) }) };
+      return { design: Object.assign(s, { changedAfterApproval: Boolean(c.approved && approved && approved !== versionFrom(s.keys)) }) };
     }
   };
 }

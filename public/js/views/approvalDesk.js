@@ -33,7 +33,8 @@ export function mountDesk(box, d, { onChange, refresh }) {
     const meta = `<span class="dk-meta"><span class="brand-dot"><i style="background:${esc(x.brandColor || '#7d6bf0')}"></i>${esc(x.brandName)}</span>${x.c ? `<span class="dk-type">${esc(x.c.typeLabel)}</span>` : ''}<span class="dk-why ${x.kind}">${esc(x.why)}</span></span>`;
     if (x.kind === 'gap') return `<li class="dk-row">${thumb}<div class="dk-main"><b class="dk-title">${esc(x.brandName)}: gelecek hafta boş</b>${meta}</div><div class="dk-acts"><button class="btn btn-sm" data-dk="fill" data-b="${esc(x.brandId)}">Haftayı planla</button></div></li>`;
     const b = (a, label, primary) => `<button class="btn btn-sm ${primary ? 'btn-primary' : ''}" data-dk="${a}" data-id="${esc(x.c.id)}" aria-label="${label}: ${esc(x.c.title)}">${label}</button>`;
-    const acts = x.c.status === 'onay' ? b('fix', 'Düzelt') + (x.kind === 'late' ? b('date', 'Tarih ver') : '') + b('ok', 'Onayla', true) : b('date', 'Tarih ver') + b('shared', 'Paylaşıldı');
+    const acts = x.c.status === 'onay' ? b('fix', 'Düzelt') + (x.kind === 'late' ? b('date', 'Tarih ver') : '') + b('ok', 'Onayla', true)
+      : b('date', 'Tarih ver') + b('shared', 'Paylaşıldı') + (x.c.stage === 'uretim' ? b('made', 'Üretim tamam', true) : x.c.stage ? b('open', 'Aç ve indir', true) : '');
     return `<li class="dk-row">${thumb}<div class="dk-main"><button class="dk-title" data-dk="open" data-id="${esc(x.c.id)}">${esc(x.c.title)}</button>${meta}</div><div class="dk-acts">${acts}</div></li>`;
   }
 
@@ -54,7 +55,7 @@ export function mountDesk(box, d, { onChange, refresh }) {
       ${d.brands.length > 1 ? `<div class="dk-brands" role="group" aria-label="Marka seç"><button class="dk-brand" data-brand="" aria-pressed="${!brandId}"><b>Bütün markalar</b><span>${items.length ? `${items.length} iş` : 'Hepsi tamam'}</span></button>
         ${brands.map(({ b, own }) => `<button class="dk-brand" data-brand="${esc(b.id)}" aria-pressed="${brandId === b.id}" style="--c:${esc(color(b))}"><b>${esc(b.name)}</b><span>${say(own)}</span></button>`).join('')}</div>` : ''}
       <div class="dk-bar"><div class="dk-kinds" role="group" aria-label="İş türü">${[['', 'Hepsi'], ...Object.entries(KINDS)].map(([k, l]) => { const n = inBrand.filter(x => !k || x.kind === k).length; return `<button class="chip" data-kind="${k}" aria-pressed="${kind === k}">${l} <span>${n}</span></button>`; }).join('')}</div>
-        <p class="dk-note" role="status">${esc(note)}</p>${found.map(b => `<button class="btn btn-sm" data-dk="ideas" data-b="${esc(b.id)}">${esc(b.name)}: ${b.found} fikri aç</button>`).join('')}${undo ? `<button class="btn btn-sm" data-dk="undo">${icon('undo')}Geri al</button>` : ''}</div>
+        <p class="dk-note" role="status">${esc(note)}</p>${found.map(b => `<button class="btn btn-sm" data-dk="ideas" data-b="${esc(b.id)}">${esc(b.name)}: ${b.found} fikri aç</button>`).join('')}${undo && undo.c.stage === 'uretim' ? `<button class="btn btn-sm btn-primary" data-dk="made" data-id="${esc(undo.c.id)}">Üretim tamam</button>` : ''}${undo ? `<button class="btn btn-sm" data-dk="undo">${icon('undo')}Geri al</button>` : ''}</div>
       ${shown.length ? `<ul class="dk-list">${shown.map(row).join('')}</ul>` : `<p class="dk-empty">${icon('check')}${items.length ? 'Bu seçimde bekleyen iş yok.' : 'Masan temiz: geciken, onay bekleyen ya da boş hafta yok.'}</p>`}
       ${list.length > shown.length ? `<button class="btn btn-sm btn-ghost dk-more" data-dk="more">${list.length - shown.length} iş daha göster</button>` : ''}`;
     thumbs();
@@ -76,7 +77,7 @@ export function mountDesk(box, d, { onChange, refresh }) {
 
   // Sunucudan dönen durum eldeki kayda işlenir; sayfa baştan yüklenmez
   function settle(c, saved, message, prev) {
-    Object.assign(c, { status: saved.status, statusLabel: saved.statusLabel, done: saved.done, scheduledAt: saved.scheduledAt, completedAt: saved.completedAt });
+    Object.assign(c, { status: saved.status, statusLabel: saved.statusLabel, done: saved.done, stage: saved.stage, scheduledAt: saved.scheduledAt, completedAt: saved.completedAt });
     undo = prev ? { c, prev } : null;
     note = message;
     found = [];
@@ -86,7 +87,7 @@ export function mountDesk(box, d, { onChange, refresh }) {
     const next = box.querySelector('[data-dk="undo"]') || box.querySelector('.dk-title, .chip');
     if (next && !document.querySelector('.modal-backdrop')) next.focus({ preventScroll: true });
   }
-  const before = c => ({ status: c.status, scheduledAt: c.scheduledAt });
+  const before = c => ({ status: c.status, scheduledAt: c.scheduledAt, ...(c.stage === 'uretim' ? { produced: false } : {}) });
 
   async function approve(btn, c) {
     const prev = before(c);
@@ -98,7 +99,7 @@ export function mountDesk(box, d, { onChange, refresh }) {
       if (content.checklist.some(i => i.done) && !confirm(err.message.replace(/ Yine de onaylamak için.*$/, '\n\nYine de onaylansın mı?'))) return;
       r = await busy(btn, () => api.reviewContent(c.id, { action: 'onayla', force: true }));
     }
-    if (r) settle(c, r.content, `“${c.title}” onaylandı.`, prev);
+    if (r) settle(c, r.content, `“${c.title}” onaylandı.${c.postId && !r.content.done ? ' Tasarımın son hâli indirilince tamamlanır.' : ''}`, prev);
   }
   function fix(c) {
     openModal({
@@ -159,6 +160,7 @@ export function mountDesk(box, d, { onChange, refresh }) {
       else if (act === 'fix') fix(c);
       else if (act === 'date') reschedule(c);
       else if (act === 'shared') { const prev = before(c); const r = await busy(btn, () => api.updateContent(c.id, { status: 'yayinlandi' })); if (r) settle(c, r.content, `“${c.title}” yayınlandı olarak işaretlendi.`, prev); }
+      else if (act === 'made') { const prev = before(c); const r = await busy(btn, () => api.updateContent(c.id, { produced: true })); if (r) settle(c, r.content, `“${c.title}” için üretim tamamlandı.`, prev); }
       else if (act === 'undo') { const u = undo; const r = await busy(btn, () => api.updateContent(u.c.id, u.prev)); if (r) settle(u.c, r.content, `“${u.c.title}” geri alındı.`, null); }
       else if (act === 'open') { if (c.postId) return go(`#/m/${c.brandId}/post/${c.postId}`); const { content } = await api.content(c.id); contentModal({ content, onSaved: refresh }); }
       else if (act === 'ideas') { try { sessionStorage.setItem('ium.ideas.status', 'yeni'); } catch { /* süzgeç seçilmeden açılır */ } go(`#/m/${btn.dataset.b}/fikirler`); }

@@ -1,6 +1,7 @@
 // Yönetim merkezi ve analizlerin ortak hesapları. Girdi: /api/dashboard yanıtı (gerçek kayıtlar).
 // Günler ve haftalar kullanıcının yerel saatine göre hesaplanır.
 import { startOfDay, startOfWeek, addDays, TR_MONTHS, TR_DAYS_SHORT, SERIES_COLORS } from './ui.js';
+import { isLate, isTaskLate, localDay, inNext7, STAGES } from './rules.js';
 
 export const DONE = c => c.done;
 const inRange = (iso, from, to) => { if (!iso) return false; const t = new Date(iso).getTime(); return t >= from.getTime() && t < to.getTime(); };
@@ -13,14 +14,14 @@ export function counts(d) {
     designsDone: d.contents.filter(c => c.done && c.type !== 'reels').length,
     pending: d.contents.filter(c => !c.done).length,
     ideas: d.ideas.length,
-    // U.2: yönetici özeti (yalnızca mevcut kayıtlardan; ayrı bir "onay" durumu olmadığı için tamamlanıp yayınlanmamışlar "yayına hazır" sayılır)
+    // U.2: yönetici özeti (yalnızca mevcut kayıtlardan). Üretimi biten içerik tamamdır; yayını doğrulanan ayrı sayılır
     thisMonth: d.contents.filter(c => { const t = new Date(c.createdAt); const n = new Date(); return t.getFullYear() === n.getFullYear() && t.getMonth() === n.getMonth(); }).length,
     published: d.contents.filter(c => c.status === 'yayinlandi').length,
-    ready: d.contents.filter(c => c.status === 'tamamlandi').length,
+    ready: d.contents.filter(c => c.done && c.status === 'tamamlandi').length,
     approval: d.contents.filter(c => c.status === 'onay').length,
     planned: d.contents.filter(c => !c.done && c.scheduledAt && new Date(c.scheduledAt) >= new Date()).length,
     openTasks: d.tasks.filter(t => !t.done).length,
-    overdueTasks: d.tasks.filter(t => !t.done && t.dueDate && new Date(t.dueDate + 'T23:59:59') < new Date()).length
+    overdueTasks: d.tasks.filter(t => isTaskLate(t, localDay())).length
   };
 }
 
@@ -89,7 +90,10 @@ export function byType(d, types) {
 
 export function byStatus(d, statuses) {
   const colors = { taslak: '#b9bdd0', hazirlaniyor: '#e09612', onay: '#e5486b', tamamlandi: '#3b6fd8', yayinlandi: '#12a48f' };
-  return Object.entries(statuses).map(([id, label]) => ({ label, value: d.contents.filter(c => c.status === id).length, color: colors[id] || '#999' }));
+  const segs = Object.entries(statuses).map(([id, label]) => ({ label, value: d.contents.filter(c => c.status === id && !c.stage).length, color: colors[id] || '#999' }));
+  const waiting = d.contents.filter(c => c.stage).length;
+  if (waiting) segs.splice(3, 0, { label: 'Onaylandı, üretimi bitmedi', value: waiting, color: '#8a5cf0' });
+  return segs;
 }
 
 export function ideasByCategory(d, categories) {
@@ -109,7 +113,7 @@ export function performance(d, now = new Date()) {
     completionRate: total ? Math.round((done.length / total) * 100) : 0,
     onTimeRate: withDate.length ? Math.round((onTime / withDate.length) * 100) : null,
     weeklyAverage: Math.round((recent / 8) * 10) / 10,
-    overdue: d.contents.filter(c => !c.done && c.scheduledAt && new Date(c.scheduledAt) < startOfDay(now)).length
+    overdue: d.contents.filter(c => isLate(c, now)).length
   };
 }
 
@@ -120,7 +124,7 @@ export function attention(contents, now) {
   const rank = c => {
     if (c.done) return null;
     const t = c.scheduledAt ? new Date(c.scheduledAt) : null;
-    if (t && t < now) return { o: 0, tone: 'late', why: day(t) === day(now) ? 'Saati geçti' : `${dayLabel(t)} · gecikti` };
+    if (isLate(c, now)) return { o: 0, tone: 'late', why: [day(t) === day(now) ? 'Saati geçti' : `${dayLabel(t)} · gecikti`, c.stage && STAGES[c.stage].split(', ')[1]].filter(Boolean).join(' · ') };
     if (c.status === 'onay') return { o: 1, tone: 'wait', why: 'Onay bekliyor' };
     if (t && day(t) === day(now)) return { o: 2, tone: 'today', why: `Bugün ${t.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}` };
     return null;
@@ -138,9 +142,7 @@ export function deskItems(d, now = new Date()) {
   return [...items, ...gaps];
 }
 
-// Önümüzdeki N gün planlı içerikler (bugün dahil, saat sırasıyla)
-export function upcoming(d, days = 7, now = new Date()) {
-  const from = startOfDay(now);
-  const to = addDays(from, days);
-  return d.contents.filter(c => inRange(c.scheduledAt, from, to)).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+// Önümüzdeki 7 gün planlı içerikler (bugün dahil, saat sırasıyla)
+export function upcoming(d, now = new Date()) {
+  return d.contents.filter(c => inNext7(c.scheduledAt, startOfDay(now))).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
 }

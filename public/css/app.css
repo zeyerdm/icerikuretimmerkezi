@@ -454,7 +454,7 @@ label.btn { cursor: pointer; }
 .donut-legend li { display: flex; align-items: center; gap: var(--s-2); }
 .donut-legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .donut-legend span { flex: 1; color: var(--ink-2); }
-.metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s-3); margin-bottom: var(--s-5); }
+.metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-3); margin-bottom: var(--s-5); }
 .metric { background: var(--surface-2); border-radius: var(--r-md); padding: var(--s-4); }
 .metric b { display: block; font-size: var(--t-2xl); letter-spacing: -.02em; line-height: 1.2; }
 .metric span { font-weight: 700; font-size: var(--t-sm); }

@@ -1,6 +1,6 @@
 // Takvim aktarımı: takvim içerikleri .ics olarak Google Takvim / Outlook'a aktarılır (Takvim sayfasındaki düğme).
 // 10.1: marka geneli JSON/CSV dışa aktarma kaldırıldı; her üretim kendi yerinden indirilir ya da Drive'a gönderilir.
-import { CONTENT_TYPES, CONTENT_STATUSES } from './workspace.js';
+import { CONTENT_TYPES, statusText } from './workspace.js';
 
 // iCalendar: satırlar 75 baytta katlanır, metin kaçışları uygulanır, zamanlar UTC
 const icsText = s => String(s || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1');
@@ -37,7 +37,7 @@ export function createDataExportService({ db, brands }) {
         uid: `${c.id}@icerik-uretim-merkezi`,
         start: c.scheduled_at,
         summary: `${c.title} · ${CONTENT_TYPES[c.type] || c.type}${brandIds.length > 1 ? ` (${c.brand_name})` : ''}`,
-        description: [`Durum: ${CONTENT_STATUSES[c.status] || c.status}`, c.notes].filter(Boolean).join('\n'),
+        description: [`Durum: ${statusText(c)}`, c.notes].filter(Boolean).join('\n'),
         categories: c.brand_name
       }));
   };

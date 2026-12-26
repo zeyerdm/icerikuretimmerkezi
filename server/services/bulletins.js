@@ -3,7 +3,7 @@
 // pazartesisiyle tutulur. Aylık görünüm ayın haftalarını (perşembesi o ayda olan haftalar) bir arada gösterir.
 // "Bültene aktar" seçilen bülten şablonundan bir tasarım açar ve metin kutularını dökümle doldurur (yapay zekâ kullanılmaz).
 import { badRequest, newId, now, text, oneOf } from '../lib/http.js';
-import { CONTENT_TYPES, DONE_STATUSES } from './workspace.js';
+import { CONTENT_TYPES, doneSql } from './workspace.js';
 
 export const BULLETIN_CATS = {
   haber: 'Haber / duyuru',
@@ -101,10 +101,9 @@ export function createBulletinService({ db, brands = null, shared = null }) {
     }
 
     const pq = (sql, ...args) => db.prepare(sql).all(...args);
-    const done = DONE_STATUSES.map(() => '?').join(', ');
     const metrics = {};
-    for (const c of pq(`SELECT id, title, type, status, completed_at, scheduled_at, updated_at, metrics, published_url FROM contents WHERE brand_id = ? AND status IN (${done})
-      AND COALESCE(completed_at, scheduled_at, updated_at) >= ? AND COALESCE(completed_at, scheduled_at, updated_at) < ? ORDER BY COALESCE(completed_at, scheduled_at, updated_at)`, brandId, ...DONE_STATUSES, lo, hi)) {
+    for (const c of pq(`SELECT id, title, type, status, completed_at, scheduled_at, updated_at, metrics, published_url FROM contents WHERE brand_id = ? AND ${doneSql()}
+      AND COALESCE(completed_at, scheduled_at, updated_at) >= ? AND COALESCE(completed_at, scheduled_at, updated_at) < ? ORDER BY COALESCE(completed_at, scheduled_at, updated_at)`, brandId, lo, hi)) {
       const d = inWeek(c.completed_at || c.scheduled_at || c.updated_at);
       if (!d) continue;
       stats.contents++;
@@ -160,7 +159,7 @@ export function createBulletinService({ db, brands = null, shared = null }) {
 
     // Gelecek haftanın planı: takvimde o haftaya yerleşmiş, henüz tamamlanmamış içerikler
     const nws = addDays(ws, 7); const nwe = addDays(ws, 13);
-    for (const c of pq(`SELECT id, title, type, scheduled_at FROM contents WHERE brand_id = ? AND status NOT IN (${done}) AND scheduled_at >= ? AND scheduled_at < ? ORDER BY scheduled_at`, brandId, ...DONE_STATUSES, addDays(nws, -1), addDays(nwe, 2))) {
+    for (const c of pq(`SELECT id, title, type, scheduled_at FROM contents WHERE brand_id = ? AND NOT ${doneSql()} AND scheduled_at >= ? AND scheduled_at < ? ORDER BY scheduled_at`, brandId, addDays(nws, -1), addDays(nwe, 2))) {
       const d = dayOf(c.scheduled_at);
       if (!(d >= nws && d <= nwe)) continue;
       items.push({ ref: `plan:${c.id}`, cat: 'plan', title: c.title, text: CONTENT_TYPES[c.type] || '', date: d, value: '' });
