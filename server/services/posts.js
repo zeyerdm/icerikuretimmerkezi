@@ -304,6 +304,7 @@ function cleanLayer(l) {
     }
     // Şablon kutusu yüksekliği: uzun metin bu yüksekliğe sığana kadar küçültülür
     if (Number(l.maxH) > 0) out.maxH = num(l.maxH, 20, 4000, 200);
+    if (out.maxH && ['middle', 'bottom'].includes(l.vAlign)) out.vAlign = l.vAlign; // yazı kutunun ortasında / tabanında durur
     // Yazı efektleri: satır/harf aralığı, büyük harf, gölge, dış çizgi, arka kutu
     fx('lineHeight', 0.7, 3); fx('letterSpacing', -10, 60);
     if (l.upper) out.upper = true;
@@ -347,7 +348,7 @@ function cleanLayer(l) {
     Object.assign(out, { shape: ['circle', 'triangle', 'star', 'arrow'].includes(l.shape) ? l.shape : 'rect', w: num(l.w, 1, 4000, 100), h: num(l.h, 1, 4000, 100), color: HEX.test(l.color || '') ? l.color : '#5b55e6', radius: num(l.radius, 0, 1000, 0) });
     if (l.role === 'bubble') out.role = 'bubble'; // maskotun konuşma balonu: konuşma yoksa gizlenir
     if (['bl', 'br', 'tl', 'tr'].includes(l.tail) && out.shape === 'rect') out.tail = l.tail; // balon kuyruğu
-    fx('strokeW', 0, 40); col('strokeColor');
+    fx('strokeW', 0, 40); col('strokeColor'); fx('shadow', 0, 80); col('shadowColor');
     const gr = cleanGradient(l.gradient); if (gr) out.gradient = gr;
   }
   return out;

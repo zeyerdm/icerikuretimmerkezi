@@ -2477,7 +2477,7 @@ async function renderEditor(view, brand, id, models) {
     const lh = l.lineHeight > 0 ? l.lineHeight : 1.2;
     Object.assign(ta.style, {
       left: `${c.offsetLeft + l.x * scale}px`,
-      top: `${c.offsetTop + l.y * scale}px`,
+      top: `${c.offsetTop + fitted.y * scale}px`,
       width: `${Math.max(48, l.w * scale)}px`,
       height: `${Math.max(32, b.h * scale + 12)}px`,
       fontSize: `${fitted.size * scale}px`,
