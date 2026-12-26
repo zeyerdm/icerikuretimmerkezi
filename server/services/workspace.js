@@ -482,14 +482,16 @@ export function createWorkspaceService(db, ownerId, brands) {
     },
 
     // --- Görevler ---
-    listTasks({ brandId, status } = {}) {
+    listTasks({ brandId, status, open, limit } = {}) {
       let sql = TASK_SELECT;
       const args = [ownerId];
       if (brandId) { sql += ' AND t.brand_id = ?'; args.push(ownBrand(brandId).id); }
       if (status) { sql += ' AND t.status = ?'; args.push(oneOf(status, Object.keys(TASK_STATUSES), 'Durum')); }
+      if (open) sql += " AND t.status != 'tamamlandi'";
       // Açık görevler önce; son tarihi yakın olan ve önceliği yüksek olan üstte
       sql += ` ORDER BY (t.status = 'tamamlandi'), CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date,
         CASE t.priority WHEN 'yuksek' THEN 0 WHEN 'orta' THEN 1 ELSE 2 END, t.created_at DESC`;
+      if (limit) { sql += ' LIMIT ?'; args.push(limit); }
       return db.prepare(sql).all(...args).map(toTask);
     },
 
@@ -536,13 +538,14 @@ export function createWorkspaceService(db, ownerId, brands) {
     },
 
     // --- Notlar ---
-    listNotes({ brandId, category, q } = {}) {
+    listNotes({ brandId, category, q, limit } = {}) {
       let sql = NOTE_SELECT;
       const args = [ownerId];
       if (brandId) { sql += ' AND n.brand_id = ?'; args.push(ownBrand(brandId).id); }
       if (category) { sql += ' AND n.category = ?'; args.push(String(category)); }
       if (q) { sql += ' AND (n.title LIKE ? OR n.body LIKE ?)'; const like = '%' + String(q).slice(0, 100) + '%'; args.push(like, like); }
       sql += ' ORDER BY n.pinned DESC, n.updated_at DESC';
+      if (limit) { sql += ' LIMIT ?'; args.push(limit); }
       return db.prepare(sql).all(...args).map(toNote);
     },
 

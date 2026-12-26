@@ -4,9 +4,9 @@ const KEY = 'ium.tour.done';
 const STEPS = [
   { sel: '.sidebar .nav', title: 'Menü', text: 'Yönetim Merkezi, markalar, Ajanda (takvim, görevler ve notlar), analizler ve ayarlar burada.' },
   { sel: '.ops .w-actions', title: 'Hızlı işlemler', text: 'İçerik planla, görev ekle, not al ya da yeni bir marka oluştur.' },
-  { sel: '#apdesk', title: 'Onay masası', text: 'Bütün markalarında geciken, onay bekleyen ve boş kalan işler tek listede. Markaya girmeden onayla ya da düzelt.' },
-  { sel: '.ops-three', title: 'Günün işleri', text: 'Bugünün görevleri, yaklaşan içerikler ve yaklaşan özel günler. Özel günlerde "Planla" o güne içerik açar.' },
-  { sel: '.ops .w-side', title: 'Bu hafta', text: 'Haftalık üretim, tamamlanan ve yayın bekleyen içerikler; günlük grafik ve rozetlerin.' },
+  { sel: '#apdesk', title: 'Markaların', text: 'En acil marka üstte. Satırı aç, tasarımı gör; markaya girmeden onayla, düzelt ya da tarih ver.' },
+  { sel: '.ops-three', title: 'Günün işleri', text: 'Bugünün görevleri, yaklaşan özel günler ve son notların. Özel günlerde "Planla" o güne içerik açar.' },
+  { sel: '.ops .w-side', title: 'Bu hafta', text: 'Haftalık üretim, tamamlanan ve yayın bekleyen içerikler; rozetlerin.' },
   { sel: '#brand-switch', title: 'Markaya geç', text: 'Bir markanın çalışma alanına geç: kimlik, fikirler, Reels, Post stüdyosu, AI asistanı…' },
   { sel: '#palette-open', title: 'Ara ve komut (Ctrl+K)', text: 'Her yerden sayfa aç, içerik planla, not al ya da bütün markalarda ara.' }
 ];

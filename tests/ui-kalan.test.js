@@ -81,9 +81,9 @@ test('T.25 kalan: Yönetim Merkezi özetinde onay bekleyen içerik sayısı', { 
   const { browser, page, problems } = await open(srv);
   try {
     await page.goto(`${srv.base}/#/`);
-    const sum = page.locator('#w-summary');
+    const sum = page.locator('.cx-stat.wait');
     await sum.waitFor();
-    assert.match(await sum.innerText(), /2 içerik onay bekliyor/);
+    assert.match(await sum.innerText(), /Onay bekleyen\s*2/);
     assert.deepEqual(problems, []);
   } finally { await browser.close(); await srv.stop(); }
 });

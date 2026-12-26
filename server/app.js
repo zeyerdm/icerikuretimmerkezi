@@ -68,6 +68,7 @@ import { createLinkedinService } from './services/linkedin.js';
 import { createLinkedinStudioService } from './services/linkedinStudio.js';
 import { createLinkedinIntelService } from './services/linkedinIntel.js';
 import { createInsightService } from './services/insights.js';
+import { createCenterService } from './services/center.js';
 import { usageCtx, scopeFromPath, costCtx } from './lib/usageCtx.js';
 import { createStrategyService, GOAL_KINDS, PURPOSES, PLATFORMS } from './services/strategy.js';
 import { createRemoteAccess, loginPage } from './services/remote.js';
@@ -201,6 +202,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const assistant = createAssistantService({ db, ai, brands, ideas, reels, posts, prompts, workspace, images, memory, sources, getInsights: () => insights });
 
   const strategy = createStrategyService({ db });
+  const center = createCenterService({ db, ownerId, brands, workspace });
   const insights = createInsightService({ db, brands, settings, strategy, setup: brandSetup });
   const linkedin = createLinkedinService({ db, ai, brands, posts, prompts, workspace, ideas });
   const linkedinStudio = createLinkedinStudioService({ db, ai, brands, posts, prompts, workspace, siteReader, ideas });
@@ -513,20 +515,32 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.delete('/backups/:name', (req, res) => { backups.remove(req.params.name); res.json(backupInfo()); });
 
   // --- Yönetim merkezi ---
-  // Ham kayıtlar gönderilir; günlere/haftalara bölme kullanıcının saat dilimine göre arayüzde yapılır.
+  // Yönetim Merkezi yalnız ekranda gerekeni alır (sayılar, sıradaki işler); hafta ve gün sınırlarını tarayıcı kendi saatine göre bildirir
+  api.get('/center', (req, res) => res.json(center.overview({ week: String(req.query.week || ''), day: String(req.query.day || ''), tz: req.query.tz })));
+  api.get('/center/jobs', (req, res) => res.json({ jobs: center.jobs({ brandId: String(req.query.brandId || ''), kind: String(req.query.kind || '') }) }));
+
+  // Analizler ve rapor ham kayıtlarla çalışır; günlere/haftalara bölme kullanıcının saat dilimine göre arayüzde yapılır.
   // brandId verilirse yalnızca o markanın verisi döner (marka analizleri).
-  const brandSummary = b => {
+  // Sayılar marka marka değil, bütün markalar için tek seferde sayılır
+  const brandSummaries = list => {
+    const of = (sql, ...args) => new Map(db.prepare(sql).all(...args).map(r => [r.id, r]));
+    const own = 'JOIN brands b ON b.id = x.brand_id WHERE b.owner_id = ?';
+    const totals = of(`SELECT x.brand_id AS id, COUNT(*) AS total, SUM(${doneSql('x.')}) AS done FROM contents x ${own} GROUP BY x.brand_id`, ownerId);
+    const ideaCounts = of(`SELECT x.brand_id AS id, COUNT(*) AS n FROM ideas x ${own} GROUP BY x.brand_id`, ownerId);
+    return list.map(b => brandSummary(b, totals.get(b.id) || {}, (ideaCounts.get(b.id) || { n: 0 }).n));
+  };
+  const brandSummary = (b, c, ideaCount) => {
     const logo = assets.list(b.id, 'logo')[0];
     const counts = brands.assetCounts(b.id);
-    const c = db.prepare(`SELECT COUNT(*) AS total, SUM(${doneSql()}) AS done FROM contents WHERE brand_id = ?`).get(b.id);
     return {
-      id: b.id, name: b.name, sector: b.sector, description: b.description, isDemo: b.isDemo, colors: b.colors,
+      id: b.id, name: b.name, sector: b.sector, description: b.description, isDemo: b.isDemo, colors: b.colors, monthlyGoal: b.monthlyGoal || 0,
       logoUrl: logo ? logo.url : null, completeness: identityCompleteness(b, counts),
       lastWorkedAt: brands.lastWorkedAt(b.id) || b.updatedAt,
       contentTotal: c.total || 0, contentDone: c.done || 0, contentPending: (c.total || 0) - (c.done || 0),
-      ideaCount: db.prepare('SELECT COUNT(*) AS n FROM ideas WHERE brand_id = ?').get(b.id).n
+      ideaCount
     };
   };
+  api.get('/brand-summaries', (req, res) => { workspace.settle(); res.json({ brands: brandSummaries(brands.list()) }); });
 
   // Kimliği AI ile doldurma (yeni markada da çalışır; brandId varsa harcama o markaya yazılır)
   api.post('/identity-draft', route(async (req, res) => {
@@ -581,7 +595,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
     // 8.9: içerik başına tekrarlanan marka adı/rengi ve etiketler bir kez "lookup" içinde gönderilir; istemci (api.dashboard) doldurur
     const lookup = { brands: {}, types: CONTENT_TYPES, statuses: CONTENT_STATUSES };
     res.json({
-      brands: scope.map(brandSummary),
+      brands: brandSummaries(scope),
       lookup,
       contents: workspace.listContents({ brandId, limit: null }).map(c => {
         if (!lookup.brands[c.brandId]) lookup.brands[c.brandId] = { name: c.brandName, color: c.brandColor };

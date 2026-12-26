@@ -1,6 +1,7 @@
 // Sunucu API istemcisi: tüm istekler buradan geçer, hatalar tek biçimde fırlatılır.
 import { askAi } from './aiPermit.js';
 import { STAGES } from './rules.js';
+import { startOfDay, startOfWeek } from './ui.js';
 export class ApiError extends Error {
   constructor(status, code, message) {
     super(message);
@@ -308,6 +309,10 @@ export const api = {
   paletteSuggest: body => request('POST', '/api/palette-suggest', body),
   specialDays: (from, to, brandId = '') => request('GET', `/api/special-days?from=${from}&to=${to}${brandId ? `&brandId=${encodeURIComponent(brandId)}` : ''}`),
   performance: brandId => request('GET', '/api/performance' + (brandId ? '?brandId=' + encodeURIComponent(brandId) : '')),
+  // Yönetim Merkezi: yalnız ekranda gereken sayılar ve satırlar; hafta ve gün kullanıcının yerel saatiyle başlar
+  center: () => { const day = startOfDay(new Date()); return request('GET', `/api/center?week=${startOfWeek(day).toISOString()}&day=${day.toISOString()}&tz=${-day.getTimezoneOffset()}`); },
+  centerJobs: (brandId, kind = '') => request('GET', `/api/center/jobs?brandId=${encodeURIComponent(brandId)}&kind=${kind}`),
+  brandSummaries: () => request('GET', '/api/brand-summaries'),
   // 8.9: sunucu tekrarlanan alanları "lookup" ile bir kez gönderir; burada her içeriğe geri eklenir
   dashboard: brandId => request('GET', '/api/dashboard' + (brandId ? '?brandId=' + encodeURIComponent(brandId) : '')).then(d => {
     const l = d && d.lookup;

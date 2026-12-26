@@ -143,7 +143,7 @@ test('11.28 geçiş: kuraldan önceki "Tamamlandı" kayıtları tamam sayılır,
     // 67. sürüme geri dön: yeni sütunlar, dizinler ve tetikleyici yok
     const live = new DatabaseSync(path.join(s.dataDir, 'app.db')); live.exec(`VACUUM INTO '${file.replace(/\\/g, '/')}'`); live.close();
     const old = new DatabaseSync(file);
-    old.exec(`DROP TRIGGER trg_posts_design; DROP INDEX idx_contents_post; DROP INDEX idx_contents_recheck;
+    old.exec(`DROP TRIGGER trg_contents_utc_new; DROP TRIGGER trg_contents_utc; DROP INDEX idx_contents_status; DROP TRIGGER trg_posts_design; DROP INDEX idx_contents_post; DROP INDEX idx_contents_recheck;
       ALTER TABLE contents DROP COLUMN done_by; ALTER TABLE contents DROP COLUMN design_changed; ALTER TABLE contents DROP COLUMN recheck;
       UPDATE contents SET status = 'tamamlandi', completed_at = NULL; PRAGMA user_version = 67;`);
     old.close();
@@ -183,7 +183,7 @@ test('11.28 ekran: onay masasında ve içerik penceresinde "Üretim tamam"; geci
     assert.match(await row('Onaylı çekim').innerText(), /gecikti · üretimi bekliyor/);
     assert.match(await row('Afiş').innerText(), /indirilmeyi bekliyor/); assert.equal(await row('Afiş').getByRole('button', { name: /Aç ve indir/ }).count(), 1);
     assert.equal(await row('Biten').count(), 0);
-    assert.match(await page.locator('#w-summary').innerText(), /4 içerik tarihi geçtiği halde/);
+    assert.equal(await page.locator('.cx-stat.late b').innerText(), '4');
     assert.match(await page.locator('#daily-slot').innerText(), /4 içeriğin tarihi geçti/);
     if (process.env.EKRAN) await page.screenshot({ path: `${process.env.EKRAN}/k1.png` });
     await row('Onaylı çekim').getByRole('button', { name: /Üretim tamam/ }).click();
@@ -192,7 +192,7 @@ test('11.28 ekran: onay masasında ve içerik penceresinde "Üretim tamam"; geci
     assert.equal((await s.request('GET', `/api/contents/${a.id}`)).data.content.stage, 'uretim');
     // Onayla: tasarımsız içerikte hemen "Üretim tamam" sunulur
     await row('Bekleyen').getByRole('button', { name: /^Onayla/ }).click();
-    await page.locator('.dk-bar [data-dk="made"]').click(); await page.locator('.dk-note', { hasText: 'üretim tamamlandı' }).waitFor();
+    await page.locator('.dk-snack [data-dk="made"]').click(); await page.locator('.dk-note', { hasText: 'üretim tamamlandı' }).waitFor();
 
     await page.goto(`${s.base}/#/analizler`);
     const m = t => page.locator('.metric', { hasText: t }).locator('b').innerText();

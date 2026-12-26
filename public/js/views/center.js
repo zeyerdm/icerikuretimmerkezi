@@ -1,61 +1,55 @@
 // Yönetim Merkezi: uygulama açılınca ilk görülen, markalardan bağımsız genel çalışma alanı.
-// Sabit uygulama renkleriyle çizilir; bütün sayılar ve grafikler gerçek kayıtlardan hesaplanır.
+// Bütün sayılar gerçek kayıtlardan gelir. Ekran içeriklerin tamamını indirmez: sayımı sunucu yapar, yalnız görünen satırlar gelir (GET /api/center).
 import { api } from '../api.js';
-import { badges } from '../badges.js';
+import { badgeList } from '../badges.js';
 import { maybeStartTour } from '../tour.js';
 import { enhanceMics } from '../dictation.js';
-import { esc, icon, toast, timeAgo, fmtDate, timeStr, columnChart, ring, sameDay, addDays, startOfDay, emptyState, busy } from '../ui.js';
+import { esc, icon, toast, timeAgo, fmtDate, timeStr, sameDay, addDays, startOfDay, startOfWeek, busy, TR_DAYS_SHORT } from '../ui.js';
 import { state, refreshBrands, go, openDemoBrand } from '../app.js';
-import * as S from '../stats.js';
+import { deskCounts } from '../stats.js';
 import { isTaskLate, localDay } from '../rules.js';
 import { contentModal, taskModal, noteModal } from './forms.js';
 import { mountDesk } from './approvalDesk.js';
+import { teamStrip, teamNote, scoutNote } from '../office.js';
 
 export async function renderCenter(view) {
   view.innerHTML = '<div class="center" aria-busy="true"><div class="skeleton" style="height:200px"></div><div class="kpis">' + '<div class="skeleton" style="height:150px"></div>'.repeat(5) + '</div><div class="grid-2"><div class="skeleton" style="height:320px"></div><div class="skeleton" style="height:320px"></div></div></div>';
-  const d = await api.dashboard();
-  const k = S.counts(d);
-  const week = S.thisWeek(d);
-  const perf = S.performance(d);
-  const soon = S.upcoming(d);
-  const openTasks = d.tasks.filter(t => !t.done);
+  const d = await api.center();
+  const week = d.week;
+  const openTasks = d.tasks;
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Günaydın' : hour < 18 ? 'İyi günler' : 'İyi akşamlar';
-  // Üst satır ve özet: onay masasında bir iş bitince de yeniden hesaplanır
-  const headline = () => { const n = S.deskItems(d).length; return n ? `${hello}, <span id="w-count">${n}</span> iş seni bekliyor` : `${hello}! Masan temiz`; };
-  const summary = () => {
-    const k = S.counts(d); const week = S.thisWeek(d); const perf = S.performance(d);
-    return [
-      week.scheduledPending ? `bu hafta <b>${week.scheduledPending}</b> içerik yayın bekliyor` : null,
-      k.approval ? `<b>${k.approval}</b> içerik onay bekliyor` : null,
-      k.overdueTasks ? `<b>${k.overdueTasks}</b> görevin süresi geçti` : (k.openTasks ? `<b>${k.openTasks}</b> açık görevin var` : null),
-      perf.overdue ? `<b>${perf.overdue}</b> içerik tarihi geçtiği halde tamamlanmadı` : null
-    ].filter(Boolean).join(' · ');
+  // Selam satırı: tabloda bir iş bitince de yeniden hesaplanır
+  const headline = () => {
+    const n = deskCounts(d);
+    if (n.jobs) return `${hello}, <b id="w-count">${n.jobs}</b> iş seni bekliyor`;
+    return n.gap ? `${hello}! Bekleyen iş yok, <b>${n.gap}</b> markanın gelecek haftası boş` : `${hello}! Masan temiz`;
   };
 
   const today = localDay();
   const lateTasks = openTasks.filter(t => isTaskLate(t, today));
   const todayTasks = openTasks.filter(t => t.dueDate === today);
   const restTasks = openTasks.filter(t => !t.dueDate || t.dueDate > today);
-  const lateContents = perf.overdue;
-  const notesP = api.notes({}).catch(() => ({ notes: [] }));
 
   view.innerHTML = `
     <div class="center ops">
-      <section class="card welcome ${d.brands.length ? 'w-mini' : ''}">
+      ${d.brands.length ? `
+      <header class="cx-head"><div><h1>Yönetim Merkezi <span class="cx-date">${esc(fmtDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }))}</span></h1><p id="w-head">${headline()}</p></div>
+        <div class="w-actions">
+          <button class="btn btn-ghost" data-act="task">${icon('tasks')}Görev ekle</button>
+          <button class="btn btn-ghost" data-act="note">${icon('notes')}Not al</button>
+          <a class="btn btn-ghost" href="#/marka/yeni">${icon('brands')}Yeni marka</a>
+          <button class="btn btn-primary" data-act="plan">${icon('plus')}İçerik planla</button>
+        </div></header>
+      <section class="card cx-stats" id="cx-stats" aria-label="Bütün markaların durumu"></section>
+      <section class="cx-team" id="cx-team" aria-label="Dijital ekibin"></section>
+      <div class="cx-grid"><section class="card apdesk" id="apdesk" aria-label="Markalar"></section>
+        <section class="card cx-side" id="cx-side" aria-label="Yayın planı"></section></div>` : `
+      <section class="card welcome">
         <div class="w-orb"></div><span class="w-deco d1">✦</span><span class="w-deco d2">★</span><span class="w-deco d3">✿</span>
         <div class="w-text">
           <div class="w-slogan"><img src="/img/logo.svg" alt="">Zanvas · Fikirden üretime, her şey tek merkezde</div>
           <div class="w-date">${esc(fmtDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }))}</div>
-          ${d.brands.length ? `
-            <h1 id="w-head">${headline()}</h1>
-            <p class="w-summary" id="w-summary">${summary()}</p>
-            <div class="w-actions">
-              <button class="btn btn-primary" data-act="plan">${icon('calendar')}İçerik planla</button>
-              <button class="btn" data-act="task">${icon('tasks')}Görev ekle</button>
-              <button class="btn" data-act="note">${icon('notes')}Not al</button>
-              <a class="btn" href="#/marka/yeni">${icon('plus')}Yeni marka</a>
-            </div>` : `
             <h1>İlk markanı oluştur</h1>
             <p>Burası senin yönetim merkezin: bütün markalarının takvimi, görevleri, notları ve üretim istatistikleri burada toplanır. Başlamak için bir marka oluştur.</p>
             <form id="onboard-form" class="w-onboard">
@@ -63,62 +57,43 @@ export async function renderCenter(view) {
               <input class="input" name="sector" placeholder="Sektör (ör. kafe, yazılım)" maxlength="120" aria-label="Sektör">
               <button class="btn btn-primary" type="submit">Oluştur</button>
             </form>
-            <div class="w-actions"><span class="small muted">Önce nasıl çalıştığını görmek mi istersin?</span><button class="btn btn-ghost" type="button" id="demo-btn">☕ Örnek markayla keşfet</button></div>`}
+            <div class="w-actions"><span class="small muted">Önce nasıl çalıştığını görmek mi istersin?</span><button class="btn btn-ghost" type="button" id="demo-btn">☕ Örnek markayla keşfet</button></div>
         </div>
-      </section>
-
-      ${d.brands.length ? '<section class="card apdesk" id="apdesk" aria-label="Onay masası"></section>' : ''}
+      </section>`}
       <div class="ops-three">
         <section class="card ops-col tone-violet">
-          <div class="card-head"><h3><span class="h-ic">${icon('tasks')}</span>Bugünün işleri <span class="count">${openTasks.length}</span></h3><a class="small link" href="#/gorevler">Tüm görevler ›</a></div>
+          <div class="card-head"><h3><span class="h-ic">${icon('tasks')}</span>Bugünün işleri <span class="count">${d.taskCount}</span></h3><a class="small link" href="#/gorevler">Tüm görevler ›</a></div>
           <form id="quick-task" class="input-plus"><input class="input" name="title" placeholder="Hızlı görev ekle…" maxlength="200" aria-label="Hızlı görev" data-mic><button type="submit" aria-label="Görev ekle">${icon('plus')}</button></form>
-          <div class="ops-scroll">${openTasks.length ? `<ul class="task-mini">${[...lateTasks, ...todayTasks, ...restTasks].map(taskRow).join('')}</ul>`
+          <div class="ops-scroll">${openTasks.length ? `<ul class="task-mini">${[...lateTasks, ...todayTasks, ...restTasks].map(taskRow).join('')}</ul>${d.taskCount > openTasks.length ? `<a class="small link" href="#/gorevler">${d.taskCount - openTasks.length} görev daha</a>` : ''}`
             : emptyCta('check', 'Bugün için görev yok', 'Yapılacakları buraya ekle; gecikenler kırmızıyla öne çıkar.', 'İlk görevini ekle', 'focus-task')}</div>
         </section>
-        <section class="card ops-col tone-mint">
-          <div class="card-head"><h3><span class="h-ic">${icon('calendar')}</span>Yaklaşan içerikler <span class="count">${soon.length}</span></h3><a class="small link" href="#/masa">Takvim ›</a></div>
-          <div class="ops-scroll" id="w-soon">${soon.length ? agenda(soon) : emptyCta('calendar', 'Önümüzdeki 7 gün boş', 'Yayın akışını doldurmak için bir içerik planla.', 'Hemen planla', 'plan')}</div>
-        </section>
         <section class="card ops-col tone-peach" id="upcoming-days"><div class="card-head"><h3><span class="h-ic">${icon('star')}</span>Yaklaşan özel günler</h3><a class="small link" href="#/masa">Takvim ›</a></div><div class="ops-scroll"><div class="skeleton" style="height:120px"></div></div></section>
+        <section class="card ops-col tone-lemon" id="recent-notes"><div class="card-head"><h3><span class="h-ic">${icon('notes')}</span>Son notlar</h3><a class="small link" href="#/notlar">Tüm notlar ›</a></div>${noteList(d.notes)}</section>
       </div>
-      <div class="ops-two">
-        <section class="card tone-sky">
-          <div class="card-head"><h3><span class="h-ic">${icon('chart')}</span>Haftalık performans</h3><a class="small link" href="#/analizler">Tüm analizler ›</a></div>
-          ${d.brands.length ? `<div class="w-side w-week" aria-label="Bu haftanın özeti">
-            <div class="w-side-top"><span class="w-side-title">Bu hafta</span><span class="kpi k1" title="Yönetilen marka"><span class="kpi-num">${k.brands}</span> aktif marka</span></div>
-            <div class="w-chips"><span class="wc c1"><b>${week.created}</b>üretim</span><span class="wc c2"><b>${week.completed}</b>tamamlanan</span><span class="wc c3"><b>${week.scheduledPending}</b>yayın bekliyor</span></div>
-            ${(() => { const b = badges({ contents: d.contents, ideas: d.ideas || [], weekCreated: week.created }); return b.list.length ? `<div class="badge-row" aria-label="Rozetler">${b.list.slice(0, 3).map(x => `<span class="bdg bdg-${x.tone}">${x.icon} ${esc(x.text)}</span>`).join('')}</div>` : ''; })()}
-            ${d.activity[0] ? `<div class="w-side-last" title="${esc(d.activity[0].summary)}">${icon('refresh')}<span>${esc(d.activity[0].summary)}</span><em>${timeAgo(d.activity[0].createdAt)}</em></div>` : ''}
-          </div>` : ''}
-          ${week.created || week.completed ? columnChart(week.days.map(x => ({ label: x.label, values: [x.created, x.completed] })),
-            [{ name: 'Üretilen', color: 'var(--c-violet)' }, { name: 'Tamamlanan', color: 'var(--st-pub)' }], { height: 120 })
-            : emptyCta('chart', 'Bu hafta henüz üretim yok', 'Fikir ekledikçe ve içerikleri tamamladıkça grafik dolar.', 'İçerik planla', 'plan')}
-        </section>
-        <section class="card tone-lemon" id="recent-notes"><div class="card-head"><h3><span class="h-ic">${icon('notes')}</span>Son notlar</h3><a class="small link" href="#/notlar">Tüm notlar ›</a></div><div class="skeleton" style="height:60px"></div></section>
-      </div>
+      ${d.brands.length ? `<section class="card w-side w-week" aria-label="Bu haftanın özeti">
+        <div class="w-side-top"><span class="w-side-title">Bu hafta</span><span class="kpi k1" title="Yönetilen marka"><span class="kpi-num">${d.brands.length}</span> aktif marka</span></div>
+        <div class="w-chips"><span class="wc c1"><b>${week.created}</b>üretim</span><span class="wc c2"><b>${week.completed}</b>tamamlanan</span><span class="wc c3"><b>${week.scheduledPending}</b>yayın bekliyor</span></div>
+        ${(() => { const list = badgeList({ ...d.badges, weekCreated: week.created }); return list.length ? `<div class="badge-row" aria-label="Rozetler">${list.slice(0, 3).map(x => `<span class="bdg bdg-${x.tone}">${x.icon} ${esc(x.text)}</span>`).join('')}</div>` : ''; })()}
+        ${d.activity ? `<div class="w-side-last" title="${esc(d.activity.summary)}">${icon('refresh')}<span>${esc(d.activity.summary)}</span><em>${timeAgo(d.activity.createdAt)}</em></div>` : ''}
+        <a class="small link" href="#/analizler">Tüm analizler ›</a>
+      </section>` : ''}
     </div>`;
 
   const deskBox = view.querySelector('#apdesk');
-  if (deskBox) mountDesk(deskBox, d, {
-    refresh: () => renderCenter(view),
-    onChange: () => {
-      view.querySelector('#w-head').innerHTML = headline();
-      view.querySelector('#w-summary').innerHTML = summary();
-      const next = S.upcoming(d);
-      if (next.length) view.querySelector('#w-soon').innerHTML = agenda(next);
-    }
-  });
-
-  // Son notlar: sabitlenenler önce, en fazla 2
-  notesP.then(({ notes }) => {
-    const box = view.querySelector('#recent-notes');
-    if (!box) return;
-    const list = (notes || []).slice(0, 2);
-    box.querySelector('.skeleton').outerHTML = list.length ? `<div class="note-mini">${list.map(n => `
-      <button class="note-chip" data-note-any="${esc(n.id)}"><b>${esc(n.title || n.body.split('\n')[0].slice(0, 60))}</b><span>${esc(n.body.slice(0, 120))}${n.body.length > 120 ? '…' : ''}</span>${n.brandName ? `<em><i style="background:${esc(n.brandColor || '#999')}"></i>${esc(n.brandName)}</em>` : ''}</button>`).join('')}</div>`
-      : emptyCta('notes', 'Henüz not yok', 'Fikirlerini ve toplantı notlarını burada tut.', 'Not al', 'note');
-    box._notes = notes || [];
-  });
+  if (deskBox) {
+    const side = () => { view.querySelector('#cx-side').innerHTML = weekPlan(d.week.days) + nextUp(d.upcoming); };
+    side();
+    team(view.querySelector('#cx-team'));
+    mountDesk(deskBox, view.querySelector('#cx-stats'), d, {
+      refresh: () => renderCenter(view),
+      onChange: async () => {
+        try { Object.assign(d, await api.center()); } catch (err) { return toast(`Kaydedildi ama liste yenilenemedi: ${err.message}`, 'error'); }
+        if (!deskBox.isConnected) return;
+        view.querySelector('#w-head').innerHTML = headline(); side();
+        view.querySelector('.w-week .c2 b').textContent = d.week.completed; view.querySelector('.w-week .c3 b').textContent = d.week.scheduledPending;
+      }
+    });
+  }
 
   // Önümüzdeki 30 gün: özel günler; her birinde "Planla" o güne başlıklı içerik penceresi açar
   (async () => {
@@ -186,7 +161,7 @@ export async function renderCenter(view) {
     const taskEdit = e.target.closest('[data-task]');
     if (taskEdit) return taskModal({ task: d.tasks.find(t => t.id === taskEdit.dataset.task), onSaved: refresh });
     const note = e.target.closest('[data-note-any]');
-    if (note) { const box = view.querySelector('#recent-notes'); return noteModal({ note: (box._notes || []).find(n => n.id === note.dataset.noteAny), onSaved: refresh }); }
+    if (note) { return noteModal({ note: d.notes.find(n => n.id === note.dataset.noteAny), onSaved: refresh }); }
     const cb = e.target.closest('[data-create]');
     if (cb) { const pop = view.querySelector('.create-pop'); pop.hidden = !pop.hidden; cb.setAttribute('aria-expanded', String(!pop.hidden)); return; }
     if (act && act.dataset.act === 'focus-task') return view.querySelector('#quick-task input').focus();
@@ -204,10 +179,6 @@ export async function renderCenter(view) {
   };
 }
 
-function kpi(cls, value, label, iconName, tone) {
-  return `<div class="kpi ${cls} ${tone}"><span class="kpi-icon">${icon(iconName)}</span><span class="kpi-num">${value}</span><span class="kpi-label">${esc(label)}</span></div>`;
-}
-
 // Boş durum: küçük ikon, ne yapılacağını söyleyen kısa metin ve gerçek bir eylem düğmesi
 function emptyCta(ic, title, text, cta, act) {
   return `<div class="empty-cta"><span class="ec-icon">${icon(ic)}</span><div><b>${esc(title)}</b><p>${esc(text)}</p></div><button class="btn btn-sm btn-primary" data-act="${act}">${icon('plus')}${esc(cta)}</button></div>`;
@@ -220,52 +191,66 @@ function taskRow(t) {
     <button class="task-title" data-task="${esc(t.id)}"><span>${esc(t.title)}</span><span class="task-meta">${due}<span class="prio prio-${esc(t.priority)}">${esc(t.priorityLabel)}</span>${t.brandName ? `<span class="brand-dot"><i style="background:${esc(t.brandColor || '#999')}"></i>${esc(t.brandName)}</span>` : ''}</span></button></li>`;
 }
 
-function agenda(items) {
-  if (!items.length) return emptyState({ icon: 'calendar', title: 'Önümüzdeki 7 gün boş', text: 'Takvimden ya da "İçerik planla" ile yeni içerik ekleyebilirsin.', compact: true });
-  const groups = [];
-  items.forEach(c => {
-    const day = new Date(c.scheduledAt);
-    let g = groups.find(x => sameDay(x.day, day));
-    if (!g) groups.push(g = { day, items: [] });
-    g.items.push(c);
-  });
-  const label = day => sameDay(day, new Date()) ? 'Bugün' : sameDay(day, addDays(new Date(), 1)) ? 'Yarın' : fmtDate(day, { weekday: 'long', day: 'numeric', month: 'short' });
-  return `<div class="agenda">${groups.map(g => `
-    <div class="ag-day"><div class="ag-label">${esc(label(g.day))}</div>
-      ${g.items.map(c => `<button class="ag-item status-${esc(c.status)}" data-content="${esc(c.id)}" style="--item-color:${esc(c.brandColor || '#7d6bf0')}">
-        <span class="ag-time">${timeStr(c.scheduledAt)}</span><span class="ag-title">${esc(c.title)}</span>
-        <span class="ag-meta"><span class="brand-dot"><i style="background:${esc(c.brandColor || '#7d6bf0')}"></i>${esc(c.brandName)}</span><span class="tag">${esc(c.typeLabel)}</span><span class="status-badge status-${esc(c.status)}">${esc(c.statusLabel)}</span></span></button>`).join('')}
-    </div>`).join('')}</div>`;
+// Bu hafta gün gün kaç içerik planlı; güne tıklayınca Ajanda açılır
+function weekPlan(counts) {
+  const days = counts.map((scheduled, i) => ({ scheduled, label: TR_DAYS_SHORT[i], date: addDays(startOfWeek(new Date()), i) }));
+  const max = Math.max(1, ...counts);
+  return `<div class="card-head"><h2>Haftalık yayın planı</h2><a class="small link" href="#/masa">Takvim ›</a></div>
+    <div class="cx-bars">${days.map(x => `<a href="#/masa" class="${sameDay(x.date, new Date()) ? 'today' : ''}" aria-label="${esc(x.label)}: ${x.scheduled} içerik"><b>${x.scheduled}</b><i style="height:${x.scheduled ? Math.max(8, Math.round(x.scheduled / max * 78)) : 3}px"></i><span>${esc(x.label)}</span></a>`).join('')}</div>`;
 }
 
-// Mini takvim: ayın günleri, içerik olan günlerde marka renginde noktalar; güne tıklayınca Çalışma masasındaki büyük takvim açılır
-function miniCalendar(el, contents) {
-  if (!el) return;
-  let cursor = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  const draw = () => {
-    const from = startOfWeekLocal(cursor);
-    const today = new Date();
-    const days = Array.from({ length: 42 }, (_, i) => addDays(from, i));
-    const monthName = fmtDate(cursor, { month: 'long', year: 'numeric' });
-    el.innerHTML = `<div class="card-head"><h3>Takvim</h3><a class="small link" href="#/masa">Ajanda ›</a></div>
-      <div class="mc-bar"><button class="btn btn-sm btn-ghost icon-btn" data-mc="-1" aria-label="Önceki ay">${icon('chevronLeft')}</button><b>${esc(monthName)}</b><button class="btn btn-sm btn-ghost icon-btn" data-mc="1" aria-label="Sonraki ay">${icon('chevronRight')}</button></div>
-      <div class="mc-grid">${['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'].map(x => `<span class="mc-dow">${x}</span>`).join('')}
-        ${days.map(day => {
-          const list = contents.filter(c => c.scheduledAt && sameDay(c.scheduledAt, day));
-          const colors = [...new Set(list.map(c => c.brandColor || '#7d6bf0'))].slice(0, 3);
-          return `<a class="mc-day ${day.getMonth() !== cursor.getMonth() ? 'out' : ''} ${sameDay(day, today) ? 'today' : ''} ${list.length ? 'has' : ''}" href="#/masa" title="${esc(fmtDate(day, { day: 'numeric', month: 'long' }))}${list.length ? ` · ${list.length} içerik: ${esc(list.map(c => c.title).slice(0, 3).join(', '))}` : ''}"><span>${day.getDate()}</span><i>${colors.map(c => `<b style="background:${esc(c)}"></b>`).join('')}</i></a>`;
-        }).join('')}</div>`;
+// Bugün yayınlanacaklar; altında sıradaki günler (sunucu en çok 6 satır gönderir)
+function nextUp(items) {
+  const isToday = c => sameDay(c.scheduledAt, new Date());
+  const row = c => `<button class="ag-item cx-pub" data-content="${esc(c.id)}"><span class="ag-time">${isToday(c) ? '' : `${esc(fmtDate(c.scheduledAt, { day: 'numeric', month: 'short' }))} `}${timeStr(c.scheduledAt)}</span><span class="cx-pub-t"><b>${esc(c.brandName)}</b> · ${esc(c.typeLabel)} · ${esc(c.title)}</span></button>`;
+  const today = items.filter(isToday); const next = items.filter(c => !isToday(c));
+  return `<h2>Bugün yayınlanacaklar</h2>${today.length ? today.map(row).join('') : '<p class="small muted">Bugün için planlı içerik yok.</p>'}
+    ${next.length ? `<h3>Sıradakiler</h3>${next.map(row).join('')}` : ''}${items.length ? '' : '<button class="btn btn-sm" data-act="plan">Hemen planla</button>'}`;
+}
+
+// Son notlar: sabitlenenler önce, en fazla 2
+function noteList(list) {
+  return list.length ? `<div class="note-mini">${list.map(n => `
+      <button class="note-chip" data-note-any="${esc(n.id)}"><b>${esc(n.title || n.body.split('\n')[0].slice(0, 60))}</b><span>${esc(n.body.slice(0, 120))}${n.body.length > 120 ? '…' : ''}</span>${n.brandName ? `<em><i style="background:${esc(n.brandColor || '#999')}"></i>${esc(n.brandName)}</em>` : ''}</button>`).join('')}</div>`
+    : emptyCta('notes', 'Henüz not yok', 'Fikirlerini ve toplantı notlarını burada tut.', 'Not al', 'note');
+}
+
+// Ekip şeridi gizlenebilir; tercih bu tarayıcıda hatırlanır. Fikirci'nin durumu gerçek taramayı izler:
+// tarama sürerken sık, boştayken dakikada bir bakılır; şerit ya da sekme gizliyken istek gitmez.
+const TEAM_KEY = 'ium.office.hidden';
+function team(box) {
+  const hidden = () => { try { return localStorage.getItem(TEAM_KEY) === '1'; } catch { return false; } };
+  let scout = null;
+  let open = ''; // ayrıntısı görünen ekip üyesi
+  const note = () => {
+    if (!open) return '<p class="tm-note" role="status" hidden></p>';
+    const found = open === 'fikirci' && scout && !scout.scanning ? scout.brands.filter(b => b.found).slice(0, 3) : [];
+    return `<p class="tm-note" role="status">${esc(open === 'fikirci' ? scoutNote(scout) : teamNote(open))}${found.map(b => `<button type="button" class="btn btn-sm" data-ideas="${esc(b.id)}">${esc(b.name)}: ${b.found} fikri aç</button>`).join('')}</p>`;
   };
-  el.addEventListener('click', e => {
-    const b = e.target.closest('[data-mc]');
-    if (!b) return;
-    cursor = new Date(cursor.getFullYear(), cursor.getMonth() + Number(b.dataset.mc), 1);
-    draw();
+  const draw = () => {
+    const at = box.contains(document.activeElement) ? document.activeElement.dataset.team : '';
+    box.classList.toggle('is-off', hidden());
+    box.innerHTML = `${hidden() ? '' : `<div class="tm-row">${teamStrip(scout)}</div>${note()}`}<button type="button" class="btn btn-sm btn-ghost tm-toggle" aria-expanded="${!hidden()}" ${hidden() ? '' : 'aria-label="Ekibi gizle" title="Ekibi gizle"'}>${icon(hidden() ? 'eye' : 'eyeOff')}${hidden() ? 'Ekibi göster' : ''}</button>`;
+    if (at && !hidden()) box.querySelector(`[data-team="${at}"]`).focus({ preventScroll: true });
+  };
+  box.addEventListener('click', e => {
+    const t = e.target.closest('[data-team]');
+    if (t) { open = open === t.dataset.team ? '' : t.dataset.team; t.focus({ preventScroll: true }); return draw(); }
+    const ideas = e.target.closest('[data-ideas]');
+    if (ideas) { try { sessionStorage.setItem('ium.ideas.status', 'yeni'); } catch { /* süzgeç seçilmeden açılır */ } return go(`#/m/${ideas.dataset.ideas}/fikirler`); }
+    if (!e.target.closest('.tm-toggle')) return;
+    try { localStorage.setItem(TEAM_KEY, hidden() ? '0' : '1'); } catch { /* tercih kaydedilemezse sorun değil */ }
+    draw(); box.querySelector('.tm-toggle').focus({ preventScroll: true });
   });
+  async function watch() {
+    if (!box.isConnected) return;
+    if (!document.hidden && !hidden()) {
+      const r = await api.scout(startOfDay(new Date()).toISOString()).catch(() => null);
+      if (!box.isConnected) return;
+      if (r && JSON.stringify(r) !== JSON.stringify(scout)) { scout = r; draw(); }
+    }
+    setTimeout(watch, scout && scout.scanning ? 4000 : 60000);
+  }
   draw();
-}
-
-function startOfWeekLocal(d) {
-  const x = startOfDay(d);
-  return addDays(x, -((x.getDay() + 6) % 7));
+  watch();
 }
