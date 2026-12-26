@@ -852,14 +852,21 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
         const one = clean.slides.filter(s => !s.frame).slice(0, layoutKind(k) === 'carousel' ? 1 : undefined);
         if (layoutKind(k) === 'carousel') k = 'post';
         // Boş bırakılan alan tasarıma girmez: açıklama ya da buton boşsa kutusu (ve butonun zemini) çıkarılır
+        // Yazısı çıkan kartın kendisi ve simgesi de kalkar; içinde başka yazı duran panel ve sayfa boyu zemin kalır
+        const prune = (ls, gone) => {
+          const has = (l, g) => g.x >= l.x - 4 && g.y >= l.y - 4 && g.x + (g.w || 0) <= l.x + l.w + 4 && g.y <= l.y + l.h;
+          const rest = ls.filter(l => !gone.includes(l));
+          const cards = rest.filter(l => l.type === 'shape' && gone.some(g => has(l, g)) && !rest.some(t => t.type === 'text' && has(l, t)) && !(l.w >= 1000 && l.h >= 200));
+          const inCard = l => cards.some(c => ['vector', 'shape'].includes(l.type) && l.w < c.w && l.x >= c.x && l.y >= c.y && l.x + l.w <= c.x + c.w && l.y + l.h <= c.y + c.h);
+          return rest.filter(l => !cards.includes(l) && !inCard(l));
+        };
         const drop = role => one.forEach(sl => {
           const ls = sl.layers || [];
-          const gone = ls.filter(l => l.type === 'text' && l.role === role);
-          sl.layers = ls.filter(l => !gone.includes(l) && !(l.type === 'shape' && gone.some(g => g.x >= l.x - 4 && g.y >= l.y - 4 && g.x + (g.w || 0) <= l.x + l.w + 4 && g.y <= l.y + l.h)));
+          sl.layers = prune(ls, ls.filter(l => l.type === 'text' && l.role === role));
         });
         if (!texts[0].cta) drop('cta');
         if (!texts[0].body) drop('body');
-        one.forEach(sl => { sl.layers = (sl.layers || []).filter(l => !(l.type === 'text' && !l.fixed && ((l.field && extra[l.field] === '') || (!l.field && l.role === 'subtitle' && extra.SUB_TITLE === '')))); });
+        one.forEach(sl => { sl.layers = prune(sl.layers || [], (sl.layers || []).filter(l => l.type === 'text' && !l.fixed && ((l.field && extra[l.field] === '') || (!l.field && l.role === 'subtitle' && extra.SUB_TITLE === '')))); });
         data = Object.assign(fillTemplate(Object.assign({}, clean, { slides: one }), texts, { mascots: brandAssets(b).mascots, topic: title, pools: b.textPools || { cta: [], closing: [], speech: [] } }), { caption: '', hashtags: [] },
           tpl.id ? { template: { id: tpl.id, name: tpl.name, version: tpl.version || 1 } } : {});
       } else {
