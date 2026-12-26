@@ -134,13 +134,15 @@ export function applyBrandTheme(brand) {
 }
 
 // Yüzde halkası (SVG)
+// Yazı boyu halkanın çapıyla orantılıdır (app.css .ring): "%100" dahil her değer çizginin içinde kalır
 export function ring(percent, size = 92) {
-  const r = 38;
+  const p = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+  const r = 41;
   const c = 2 * Math.PI * r;
-  return `<div class="ring ${percent >= 100 ? 'done' : ''}" style="width:${size}px;height:${size}px" role="img" aria-label="Yüzde ${percent}">
-    <svg viewBox="0 0 92 92"><circle class="track" cx="46" cy="46" r="${r}" fill="none" stroke-width="10"/>
-    <circle class="value" cx="46" cy="46" r="${r}" fill="none" stroke-width="10" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - percent / 100)).toFixed(1)}"/></svg>
-    <div class="num">%${percent}</div></div>`;
+  return `<div class="ring ${p >= 100 ? 'done' : ''}" style="--ring:${size}px" role="img" aria-label="Yüzde ${p}">
+    <svg viewBox="0 0 92 92" aria-hidden="true"><circle class="track" cx="46" cy="46" r="${r}" fill="none" stroke-width="8"/>
+    ${p ? `<circle class="value" cx="46" cy="46" r="${r}" fill="none" stroke-width="8" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - p / 100)).toFixed(1)}"/>` : ''}</svg>
+    <span class="num">%${p}</span></div>`;
 }
 
 // Son N günün her biri için sayım: zamanlar yerel saate göre günlere bölünür

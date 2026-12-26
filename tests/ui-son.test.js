@@ -195,7 +195,7 @@ test('T.36 aylık hedef: marka ana sayfasında hedef koy, ilerleme ve rozetler',
     await page.goto(srv.base + `/#/m/${brand.id}`);
     const card = page.locator('#goal-card');
     await card.waitFor();
-    assert.match(await card.innerText(), /Hedef koyarsan/);
+    await card.getByText('Aylık içerik hedefi koy').click();
     assert.equal(await card.locator('.goal-bar').count(), 0);
     await card.getByLabel('Aylık içerik hedefi').fill('4');
     await card.getByRole('button', { name: 'Hedef koy' }).click();

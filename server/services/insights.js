@@ -10,11 +10,13 @@ import { isDone, isLate, stageOf, weeklyGoal, planShort, inNext7, serverDay, ser
 export const INSIGHT_KINDS = {
   plan_bos: 'Plan boşluğu', onay_bekliyor: 'Onay bekleyen içerik', geciken_icerik: 'Tarihi geçen içerik',
   geciken_gorev: 'Geciken görev', hafiza_onay: 'Onay bekleyen bilgi', ozel_gun: 'Yaklaşan özel gün', uretim_dustu: 'Üretim düştü', tek_tip: 'Tek tip içerik', sutun_dengesi: 'Sütun dengesi', hedef_geride: 'Hedef geride', kimlik_eksik: 'Eksik marka bilgisi', tur_dustu: 'Performans düştü', hafta_plani: 'Gelecek hafta önerisi',
-  uretim_bekliyor: 'Üretimi bitmeyen onaylı içerik', onay_sonrasi: 'Onaydan sonra değişen tasarım', tasarimsiz: 'Tasarımı olmayan planlı içerik', cift_plan: 'Çift plan'
+  uretim_bekliyor: 'Üretimi bitmeyen onaylı içerik', onay_sonrasi: 'Onaydan sonra değişen tasarım', tasarimsiz: 'Tasarımı olmayan planlı içerik', metinsiz: 'Metni olmayan planlı içerik', cift_plan: 'Çift plan'
 };
 const PRIORITY_RANK = { yuksek: 0, orta: 1, dusuk: 2 };
 // Tasarımsız yayınlanamayan türler (LinkedIn yazısı ve YouTube çekimi tasarım gerektirmez)
 export const NEEDS_DESIGN = ['post', 'carousel', 'story', 'reklam', 'grafik', 'linkedin_belge'];
+// Yayın metni gereken türler
+export const NEEDS_TEXT = ['post', 'carousel', 'reels', 'reklam', 'linkedin', 'linkedin_belge'];
 const norm = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
 const names = list => list.slice(0, 3).map(r => r.title).join(', ') + (list.length > 3 ? ` ve ${list.length - 3} içerik daha` : '');
 const DAY = 86400000;
@@ -28,7 +30,8 @@ export function createInsightService({ db, brands, settings, strategy = null, se
   const dismissed = () => { try { const v = JSON.parse(settings.get('insights.dismissed') || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 
   // Yalnız kuralların baktığı kayıtlar okunur: bitmemişler ile son 90 günün ve ilerisinin planı (eski tamamlanmış arşiv okunmaz)
-  const readRows = db.prepare(`SELECT id, title, type, status, scheduled_at, created_at, updated_at, metrics, pillar_id, idea_id, post_id, reels_id, (SELECT kind FROM prompts WHERE prompts.id = contents.prompt_id) AS prompt_kind, completed_at, done_by, design_changed FROM contents
+  const readRows = db.prepare(`SELECT id, title, type, status, scheduled_at, created_at, updated_at, metrics, pillar_id, idea_id, post_id, reels_id, (SELECT kind FROM prompts WHERE prompts.id = contents.prompt_id) AS prompt_kind,
+      (trim(COALESCE(caption, '')) != '' OR trim(COALESCE((SELECT json_extract(posts.data, '$.caption') FROM posts WHERE posts.id = contents.post_id), '')) != '') AS has_text, completed_at, done_by, design_changed FROM contents
       WHERE brand_id = :b AND (NOT ${doneSql()} OR created_at >= :d30 OR scheduled_at >= :d90 OR design_changed = 1)`);
 
   function forBrand(b, t) {
@@ -86,7 +89,11 @@ export function createInsightService({ db, brands, settings, strategy = null, se
     // 4d) Önümüzdeki 7 günde planlı ama tasarımı olmayan içerik (yarına kadar olanlar yüksek öncelikli)
     const bare = open.filter(r => !r.late && inNext7(r.scheduled_at, today0) && r.status !== 'tamamlandi' && NEEDS_DESIGN.includes(r.type) && !r.post_id && !r.reels_id && !SCRIPT_KINDS.includes(r.prompt_kind));
     if (bare.length) add({ key: `tasarimsiz:${b.id}:${bare.length}:${weekKey(t)}`, kind: 'tasarimsiz', priority: bare.some(r => Date.parse(r.scheduled_at) < today0 + 2 * DAY) ? 'yuksek' : 'orta', date: isoDay(t), title: `Önümüzdeki 7 günde ${bare.length} içeriğin tasarımı yok`,
-      text: names(bare) + '. Tasarımı Post stüdyosunda hazırla ya da var olanı içeriğe bağla.', action: { label: 'Takvimi aç', href: `${base}/takvim` } });
+      text: names(bare) + '. Tasarımı Post stüdyosunda hazırla ya da var olanı içeriğe bağla.', contentIds: bare.map(r => r.id), action: { label: 'Takvimi aç', href: `${base}/takvim` } });
+    // 4d2) Önümüzdeki 7 günde planlı ama yayın metni yazılmamış içerik (bağlı tasarımın açıklaması da metin sayılır)
+    const mute = open.filter(r => !r.late && inNext7(r.scheduled_at, today0) && r.status !== 'tamamlandi' && NEEDS_TEXT.includes(r.type) && !r.has_text);
+    if (mute.length) add({ key: `metinsiz:${b.id}:${mute.length}:${weekKey(t)}`, kind: 'metinsiz', priority: mute.some(r => Date.parse(r.scheduled_at) < today0 + 2 * DAY) ? 'orta' : 'dusuk', date: isoDay(t), title: `Önümüzdeki 7 günde ${mute.length} içeriğin metni yok`,
+      text: names(mute) + '. Yayın metnini içeriğin penceresinde yaz.', contentIds: mute.map(r => r.id), action: { label: 'Takvimi aç', href: `${base}/takvim` } });
     // 4e) Çift plan: bitmemiş iki kayıt aynı fikirden ya da aynı gün aynı başlıkla
     const seen = new Map(); const twins = [];
     for (const r of open) {
