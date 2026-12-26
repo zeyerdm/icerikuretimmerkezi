@@ -191,7 +191,7 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
           const cx = o.x + (o.w || 0) / 2; const cy = o.y + (o.size || 40) / 2;
           const under = [...layers].reverse().find(x => x.type === 'shape' && HEX.test(x.color || '') && (x.opacity == null || x.opacity >= 50) && ground(x) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
           const behind = under ? under.color : bg;
-          if (HEX.test(behind || '')) { const a = lumOf(o.color); const c2 = lumOf(behind); if ((Math.max(a, c2) + 0.05) / (Math.min(a, c2) + 0.05) < (tones ? 3 : 2.4)) o.color = readable(behind); }
+          if (HEX.test(behind || '')) { const a = lumOf(o.color); const c2 = lumOf(behind); if ((Math.max(a, c2) + 0.05) / (Math.min(a, c2) + 0.05) < (fresh ? 3 : 2.4)) o.color = readable(behind); }
         }
         // Şablonun kendi gri tonu, markanın zemininde okunmuyorsa okunur renge çekilir
         if (tones && o.type === 'text' && !o.auto && !o.colorRole && !o.bgColor) {

@@ -21,6 +21,8 @@ function bgUnder(slide, l, ctx) {
     const s = slide.layers[i]; if (s.hidden || (s.opacity != null && s.opacity < 50) || cx < s.x || cx > s.x + s.w || cy < s.y || cy > s.y + (s.h || 0)) continue;
     // Yazının altındaki çizim (rozet, kalkan): biçimi bilinmediğinden güvenilir ölçüm yok. Panoya yayılan ince çizgiler sayılmaz
     if (s.type === 'vector' && s.fit !== 'cover' && s.w < 1080 && b.x >= s.x && b.x + b.w <= s.x + s.w && b.y >= s.y && b.y + b.h <= s.y + s.h) return null;
+    // Yazı bir fotoğrafın üstündeyse zemin tek renk değildir; logo ve maskot zemin sayılmaz
+    if (s.type === 'image' && !['logo', 'mascot', 'sticker'].includes(s.role) && b.x >= s.x - 2 && b.x + b.w <= s.x + s.w + 2) return null;
     if (s.type !== 'shape' || !HEX.test(s.color || '')) continue;
     if (s.shape === 'circle' && ((cx - s.x - s.w / 2) / (s.w / 2)) ** 2 + ((cy - s.y - s.h / 2) / (s.h / 2)) ** 2 > 1) continue;
     if (!s.gradient) return s.color;
@@ -97,6 +99,52 @@ export function checkDesign(data, brand, F, lock = {}) {
     });
   }
   return out;
+}
+
+// Şablon düzeni: çok küçük yazı, üst üste binen yazılar ve büyük boş alan. Seri panosunda her kare ayrı ölçülür.
+const CELLS = 24; const EMPTY = 0.4;
+export function layoutIssues(data, F) {
+  const ctx = document.createElement('canvas').getContext('2d'); const out = [];
+  const cols = F.cols || 1; const rows = F.rows || 1; const tw = F.w / cols; const th = F.h / rows; const lines = Math.round(CELLS * th / tw);
+  data.slides.forEach((s, slide) => {
+    const seen = s.layers.filter(l => !l.hidden && (l.opacity == null || l.opacity >= 10));
+    // Yazının gerçekte kapladığı yer: kutunun boş kalan kısmı sayılmaz
+    const rects = seen.filter(l => l.type !== 'text' || (l.text || '').trim()).map(l => {
+      const b = layerBox(ctx, l); if (l.type !== 'text') return { l, ...b };
+      const t = textMetrics(ctx, l); const free = l.maxH > 0 ? Math.max(0, l.maxH - t.h) : 0;
+      return { l, x: b.x, w: b.w, h: t.h, y: b.y + (l.vAlign === 'middle' ? free / 2 : l.vAlign === 'bottom' ? free : 0), size: t.size };
+    });
+    const texts = rects.filter(r => r.l.type === 'text' && !(r.l.role === 'label' && /alanı$/.test(r.l.text))); // yer tutucu etiketi fotoğraf gelince kalkar
+    for (const t of texts) if (t.size < 18 * tw / 1080) out.push({ level: 'warn', slide, layer: t.l.id, code: 'small', msg: `"${String(t.l.text).slice(0, 40)}" yazısı çok küçük (${Math.round(t.size)} piksel); telefonda okunmaz.`, fix: null });
+    texts.forEach((a, i) => texts.slice(i + 1).forEach(b => {
+      const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x); const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      if (w > 4 && h > Math.min(a.size, b.size) * 0.35) out.push({ level: 'warn', slide, layer: b.l.id, code: 'stacked', msg: `"${String(a.l.text).slice(0, 30)}" ile "${String(b.l.text).slice(0, 30)}" üst üste biniyor.`, fix: null });
+    }));
+    if (s.bgImage) return; // görsel zemin sayfayı doldurur
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const grid = new Uint8Array(CELLS * lines);
+      for (const b of rects) {
+        // Karenin tamamına yayılan düz renk zemindir, içerik değildir
+        if (b.l.type === 'shape' && b.x <= c * tw + 2 && b.y <= r * th + 2 && b.x + b.w >= (c + 1) * tw - 2 && b.y + b.h >= (r + 1) * th - 2) continue;
+        for (let y = 0; y < lines; y++) for (let x = 0; x < CELLS; x++) {
+          const px = (c + (x + 0.5) / CELLS) * tw; const py = (r + (y + 0.5) / lines) * th;
+          if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) grid[y * CELLS + x] = 1;
+        }
+      }
+      const area = emptiest(grid, CELLS, lines) / (CELLS * lines);
+      if (area >= EMPTY) out.push({ level: 'warn', slide, layer: null, code: 'empty', msg: `${cols * rows > 1 ? `${r * cols + c + 1}. karenin` : 'Sayfanın'} %${Math.round(area * 100)} kadarı boş; yazıyı büyüt ya da görsel ekle.`, fix: null });
+    }
+  });
+  return out;
+}
+// Izgaradaki en büyük boş dikdörtgen (hücre sayısı). Kenar boşluğu gibi ince şeritler sayılmaz.
+function emptiest(grid, w, h) {
+  const up = new Array(w).fill(0); let best = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) up[x] = grid[y * w + x] ? 0 : up[x] + 1;
+    for (let x = 0; x < w; x++) { let low = up[x]; for (let k = x; k < w && low; k++) { low = Math.min(low, up[k]); if (k - x + 1 >= w * 0.4 && low >= h * 0.2) best = Math.max(best, low * (k - x + 1)); } }
+  }
+  return best;
 }
 
 // Bir düzeltmeyi uygular (true: değişiklik oldu)

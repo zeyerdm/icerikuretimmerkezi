@@ -12,6 +12,7 @@ import { contentModal, taskModal, noteModal } from './forms.js';
 import { mountDesk } from './approvalDesk.js';
 import { watchCoordinator, auditHtml, openCoordinator } from '../coordinator.js';
 import { teamStrip, teamPanel } from '../office.js';
+import { openTemplateAudit } from '../templateAudit.js';
 
 export async function renderCenter(view) {
   view.innerHTML = '<div class="center" aria-busy="true"><div class="skeleton" style="height:200px"></div><div class="kpis">' + '<div class="skeleton" style="height:150px"></div>'.repeat(5) + '</div><div class="grid-2"><div class="skeleton" style="height:320px"></div><div class="skeleton" style="height:320px"></div></div></div>';
@@ -238,7 +239,7 @@ function team(box, d, show) {
     const t = e.target.closest('[data-team]');
     if (t) { open = open === t.dataset.team ? '' : t.dataset.team; audit = false; t.focus({ preventScroll: true }); return draw(); }
     const act = e.target.closest('[data-crew]');
-    if (act) { const k = act.dataset.crew; if (k === 'komut') return openCoordinator(); if (k === 'audit') { audit = true; return draw(); } return show(k); }
+    if (act) { const k = act.dataset.crew; if (k === 'komut') return openCoordinator(); if (k === 'denetle') return void openTemplateAudit(); if (k === 'audit') { audit = true; return draw(); } return show(k); }
     const ideas = e.target.closest('[data-ideas]');
     if (ideas) { try { sessionStorage.setItem('ium.ideas.status', 'yeni'); } catch { /* süzgeç seçilmeden açılır */ } return go(`#/m/${ideas.dataset.ideas}/fikirler`); }
     if (!e.target.closest('.tm-toggle')) return;
