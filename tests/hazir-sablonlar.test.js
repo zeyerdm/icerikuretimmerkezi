@@ -1,16 +1,19 @@
-// Story ve seri hazır şablonları: marka renginde gelir, yazı kutusuna sığar; fotoğraf yokken gri kutu değil çizim görünür
+// Hazır şablonlar (story, seri, afiş, bülten, kurumsal): marka renginde gelir, yazı kutusuna sığar; fotoğraf yokken gri kutu değil çizim görünür
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { startServer } from './helpers.js';
 import { STORY_TEMPLATES } from '../server/services/storyTemplates.js';
 import { SERIES_TEMPLATES } from '../server/services/seriesTemplates.js';
+import { LEXONOMI_POSTER_TEMPLATES } from '../server/services/lexonomiTemplates.js';
+import { NEWSLETTER_TEMPLATES } from '../server/services/newsletterTemplates.js';
+import { PRO_TEMPLATES } from '../server/services/proTemplates.js';
 import { POST_FORMATS, cleanData } from '../server/services/posts.js';
 
 let chromium = null;
 try { chromium = createRequire(import.meta.url)('playwright').chromium; } catch { chromium = null; }
 
-const ALL = [...STORY_TEMPLATES, ...SERIES_TEMPLATES];
+const ALL = [...STORY_TEMPLATES, ...SERIES_TEMPLATES, ...LEXONOMI_POSTER_TEMPLATES, ...NEWSLETTER_TEMPLATES, ...PRO_TEMPLATES];
 const IDS = ALL.map(t => t.id);
 const lum = h => { const n = parseInt(h.slice(1), 16); const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map(v => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
@@ -25,19 +28,19 @@ const inside = (x, l, cx, cy) => { if (cx < x.x || cx > x.x + x.w || cy < x.y ||
 // Üstüne yazı gelen çizimler: ışınlı rozet ve kalkan
 const badge = x => x.type === 'vector' && x.w >= 580 && (/rotate\(22\.5\)/.test(x.svg) || /M12 1\.5 21/.test(x.svg));
 
-test('Story ve seri şablonları: 26 şablon, telefonda okunur yazı boyu, sınırlı kutular', () => {
-  assert.deepEqual([STORY_TEMPLATES.length, SERIES_TEMPLATES.length], [13, 13]);
+test('Hazır şablonlar: 56 şablon, telefonda okunur yazı boyu, sınırlı kutular', () => {
+  assert.deepEqual([STORY_TEMPLATES, SERIES_TEMPLATES, LEXONOMI_POSTER_TEMPLATES, NEWSLETTER_TEMPLATES, PRO_TEMPLATES].map(x => x.length), [13, 13, 12, 6, 12]);
   for (const t of ALL) for (const s of t.data.slides) {
     assert.ok(t.data.fresh && s.bgRole, `${t.id}: zemin markadan gelir`);
     const ids = s.layers.map(l => l.id); assert.equal(new Set(ids).size, ids.length, t.id);
     for (const l of s.layers.filter(x => x.type === 'text')) {
-      assert.ok(l.size >= 30, `${t.id}: "${l.text}" küçük (${l.size})`);
+      assert.ok(l.size >= (t.kind === 'afis' ? 28 : 30), `${t.id}: "${l.text}" küçük (${l.size})`);
       assert.ok(l.maxH > 0, `${t.id}: "${l.text}" kutusu sınırlı`);
     }
   }
 });
 
-test('Story ve seri şablonları: renk, okunurluk, sığma ve çizimli fotoğraf yeri', { skip: !chromium && 'Playwright yok' }, async () => {
+test('Hazır şablonlar: renk, okunurluk, sığma ve çizimli fotoğraf yeri', { skip: !chromium && 'Playwright yok' }, async () => {
   const s = await startServer({ queueAutostart: false });
   const browser = await chromium.launch();
   try {
@@ -46,7 +49,7 @@ test('Story ve seri şablonları: renk, okunurluk, sığma ve çizimli fotoğraf
       const b = (await s.request('POST', '/api/brands', { name: `Marka ${name}` })).data.brand; first ||= b;
       assert.equal((await s.request('PATCH', `/api/brands/${b.id}`, { colors, fonts: { heading: 'Outfit', body: 'Inter' } })).status, 200);
       const list = (await s.request('GET', `/api/brands/${b.id}/shared-templates`)).data.templates.filter(t => IDS.includes(t.id));
-      assert.equal(list.length, 26);
+      assert.equal(list.length, ALL.length);
       for (const t of list) {
         cleanData(t.data, b.id);
         assert.ok(JSON.stringify(t.data).toLowerCase().includes(colors.primary), `${t.id}: ana renk kullanılır`);

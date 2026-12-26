@@ -1,407 +1,121 @@
-// Bülten şablonları: aylık / haftalık bülteni Instagram'da kaydırmalı post olarak yayınlamak için kurumsal-editoryal düzenler.
-// Dergi künyesi (marka adı, sayı, tarih), ince çizgiler, numaralı bölümler, serif başlık + sade gövde yazısı.
-// Varsayılan renkler Lexonomi paletidir (lacivert, petrol, altın, kâğıt); rol işaretleri (colorRole / bgRole / fontRole;
-// koyu sayfalarda 'dark' zemin + o zeminde okunan 'accent' vurgu)
-// hedef markanın kimliğine çevrilir. Fotoğraf yerleri markanın "site" / "stok" görselleriyle dolar, yoksa yer tutucu kalır.
-let n = 0;
-const id = () => `nl${(n++).toString(36)}`;
-const W = 1080;
-const M = 84; // kenar boşluğu
-const CW = W - 2 * M; // içerik genişliği (912)
+// Bülten şablonları: aylık / haftalık bülteni Instagram'da kaydırmalı post olarak yayınlamak için hazır düzenler.
+// "xx-alan" kimlikli kutular bülten dökümünden dolar (bulletins.js fillPlan): am- aylık, hw- haftalık, fa- ferah aylık, ad- duyuru.
+// Satır grupları "xx-s1v" / "xx-e1t" biçimindedir: dökümde karşılığı olmayan satır, kartı ve simgesiyle birlikte kalkar.
+// Renkler, yazı ve logo markadan gelir; fotoğraf yoksa yerinde marka renginde çizim durur.
+import { kit, make, hl, MID, LOW, CEN, RIGHT, RING, BURST, QUOTE } from './templateKit.js';
 
-const NAVY = '#142d3a';
-const TEAL = '#2b7a8a';
-const GOLD = '#c4a879';
-const PAPER = '#f7f6f2';
-const INK2 = '#5f6d75';
-const SERIF = 'DM Serif Display';
-const MOD = 'Space Grotesk';
-const SANS = 'Inter';
+const { T, R, C, V, D, I, PH, txt, title, body, small, big, pill, sign, tag, use } = kit('nl', 'Playfair Display');
+const W = 1080; const M = 84; const CW = W - 2 * M;
+const carousel = (id, name, slides) => make(id, name, 'carousel', '4:5', slides);
+const at = id => ({ id });
+// Künye: solda logo ya da marka adı, sağda bülten adı ve sayısı
+const mast = (on, right, rid) => [sign(on, M, 60, 390, 76), txt('topic', on, right, 490, 60, W - M - 490, 76, 32, { ...RIGHT, ...MID, ...(rid ? at(rid) : {}) })];
+// Alt bilgi: sayfa numarası ve kaydırma işareti
+const folio = (on, num, swipe = true) => [txt('num', on, num, M, 1262, 220, 44, 32, MID), ...(swipe ? [small(on, 'Kaydır', 780, 1262, 150, { ...RIGHT, fixed: true }), I('arrow-right', on, 944, 1258, 52)] : [])];
+// İç sayfa başlığı bütün sayfalarda aynı yerde ve boydadır
+const head = (on, text, extra = {}) => title(on, text, M, 176, CW, 190, 88, { ...MID, ...extra });
 
-const T = (role, text, x, y, w, size, color, font, extra = {}) => Object.assign({ id: id(), type: 'text', role, text, x, y, w, size, color, font, weight: 700, align: 'left' }, extra);
-const R = (x, y, w, h, color, extra = {}) => Object.assign({ id: id(), type: 'shape', shape: 'rect', x, y, w, h, color, radius: 0 }, extra);
-const C = (x, y, w, h, color, extra = {}) => Object.assign({ id: id(), type: 'shape', shape: 'circle', x, y, w, h, color, radius: 0 }, extra);
-const V = (svg, x, y, w, h, color, extra = {}) => Object.assign({ id: id(), type: 'vector', svg, x, y, w, h, color, recolor: true }, extra);
-const PH = (x, y, w, h, extra = {}) => Object.assign({ id: id(), type: 'image', imageRole: 'image', x, y, w, h, fit: 'cover', radius: 24 }, extra);
-const paperGlow = () => [
-  C(640, -240, 680, 680, TEAL, { colorRole: 'secondary:0', opacity: 8, fixed: true, locked: true }),
-  C(-260, 960, 560, 560, GOLD, { colorRole: 'accent', opacity: 10, fixed: true, locked: true })
-];
-const darkGlow = () => [
-  C(600, -220, 720, 720, TEAL, { colorRole: 'secondary:0', opacity: 14, fixed: true, locked: true }),
-  C(-240, 940, 560, 560, GOLD, { colorRole: 'accent', opacity: 10, fixed: true, locked: true })
-];
-const LOGO = (x, y, w, h, extra = {}) => Object.assign({ id: id(), type: 'image', imageRole: 'logo', role: 'logo', x, y, w, h, align: 'left' }, extra);
-
-const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-const IC = {
-  arrow: svg('<path d="M5 12h14M13 6l6 6-6 6"/>'),
-  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
-  doc: svg('<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>'),
-  alert: svg('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'),
-  target: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'),
-  quote: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 18v-5c0-4 2-7 6-8l1 2c-2 1-3 2-3 4h3v7zm9 0v-5c0-4 2-7 6-8l1 2c-2 1-3 2-3 4h3v7z"/></svg>'
-};
-
-// Dergi künyesi: solda marka adı, sağda bülten adı + sayı, altında tam genişlik çizgi
-function masthead({ dark = false, right = 'BÜLTEN · SAYI 12', y = 72, rid } = {}) {
-  const ink = dark ? '#ffffff' : NAVY;
-  return [
-    T('text', '{{BRAND}}', M, y, 560, 26, ink, SANS, { weight: 800, letterSpacing: 6, upper: true, fixed: true, ...(dark ? {} : { colorRole: 'primary' }) }),
-    T('topic', right, M + 420, y + 2, CW - 420, 22, dark ? GOLD : TEAL, SANS, { weight: 700, letterSpacing: 4, align: 'right', upper: true, colorRole: dark ? 'accent' : 'secondary:0', maxH: 30, ...(rid ? { id: rid } : {}) }),
-    R(M, y + 50, CW, 2, ink, dark ? { opacity: 45 } : { colorRole: 'primary' })
-  ];
-}
-// Alt bilgi: sayfa numarası + "kaydır"
-const folio = (num, { dark = false, swipe = true } = {}) => [
-  R(M, 1262, CW, 1, dark ? '#ffffff' : NAVY, { opacity: dark ? 30 : 25 }),
-  T('num', num, M, 1284, 200, 22, dark ? '#c9d2d6' : INK2, SANS, { weight: 600, letterSpacing: 3 }),
-  ...(swipe ? [T('text', 'KAYDIR', W - M - 220, 1284, 170, 22, dark ? '#c9d2d6' : INK2, SANS, { weight: 600, letterSpacing: 3, align: 'right', fixed: true }),
-    V(IC.arrow, W - M - 34, 1280, 32, 32, dark ? GOLD : TEAL, { colorRole: dark ? 'accent' : 'secondary:0' })] : [])
-];
-const kicker = (text, x, y, { dark = false, w = 700 } = {}) =>
-  T('topic', text, x, y, w, 24, dark ? GOLD : TEAL, SANS, { weight: 700, letterSpacing: 5, upper: true, colorRole: dark ? 'accent' : 'secondary:0', maxH: 34 });
-
-// 1) Aylık sayı · dergi düzeni (6 sayfa): kapak, bu sayıda, öne çıkan yazı, ayın rakamları, alıntı, kapanış
+// 1) Aylık sayı · dergi düzeni (6 sayfa)
 function monthly() {
-  const toc = [
-    ['01', 'Ayın öne çıkan gelişmesi', 'Bu ay sektörde neler değişti, kısa ve net.'],
-    ['02', 'Rakamlarla ay', 'Takip ettiğimiz üç göstergenin özeti.'],
-    ['03', 'Uzman görüşü', 'Ekibimizden bir yorum ve öneri.'],
-    ['04', 'Gelecek ay', 'Takvimde neler var, nelere hazırlanmalı?']
-  ];
-  return {
-    id: 'hazir-bulten-aylik', name: 'Bülten · Aylık sayı (dergi düzeni)', kind: 'carousel', data: { format: '4:5', slides: [
-      { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...paperGlow(),
-        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-1' }),
-        T('title', 'Yılın *son sayısı*: neler değişti?', M, 160, CW, 92, NAVY, SERIF, { weight: 400, highlight: TEAL, highlightRole: 'secondary:0', colorRole: 'primary', fontRole: 'heading', lineHeight: 1.04, maxH: 210, id: 'am-cover' }),
-        T('text', 'ARALIK 2026', M, 392, 600, 22, INK2, SANS, { weight: 600, letterSpacing: 4, fontRole: 'body', id: 'am-date' }),
-        PH(M, 440, CW, 600),
-        ...toc.slice(0, 3).flatMap(([num, t], i) => { const x = M + i * 312; return [
-          R(x, 1080, 288, 2, TEAL, { colorRole: 'secondary:0' }),
-          T('num', num, x, 1100, 120, 40, TEAL, SERIF, { weight: 400, colorRole: 'secondary:0', fontRole: 'heading' }),
-          T('body', t, x, 1156, 280, 24, NAVY, SANS, { weight: 600, colorRole: 'primary', fontRole: 'body', lineHeight: 1.3, maxH: 66, ...(i === 0 ? { id: 'am-toc1' } : {}) })]; }),
-        ...folio('01 / 06')
-      ] },
-      { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...paperGlow(),
-        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-2' }),
-        kicker('Bu sayıda', M, 176),
-        ...toc.flatMap(([num, t, d], i) => { const y = 250 + i * 245; return [
-          T('num', num, M, y, 170, 96, TEAL, SERIF, { weight: 400, colorRole: 'secondary:0', fontRole: 'heading', lineHeight: 1 }),
-          T('title', t, M + 200, y + 6, CW - 200, 44, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', maxH: 60 }),
-          T('body', d, M + 200, y + 70, CW - 200, 26, INK2, SANS, { weight: 500, fontRole: 'body', lineHeight: 1.4, maxH: 76, id: `am-tocd${i + 1}` }),
-          R(M, y + 192, CW, 1, NAVY, { opacity: 25 })]; }),
-        ...folio('02 / 06')
-      ] },
-      { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...paperGlow(),
-        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-3' }),
-        kicker('01 · Öne çıkan', M, 170),
-        T('title', 'Ayın en önemli gelişmesi tek cümlede', M, 214, CW, 58, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', lineHeight: 1.08, maxH: 140, id: 'am-f1t' }),
-        PH(M, 380, CW, 440),
-        T('body', 'Gelişmenin ne olduğunu ve kimleri etkilediğini iki üç cümleyle anlatın. Okuru tarihe, kuruma ya da belgeye yönlendirin.', M, 856, 436, 25, '#2f3e46', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 370, id: 'am-f1a' }),
-        R(M + 456, 856, 1, 360, NAVY, { opacity: 25 }),
-        T('body', 'İkinci sütunda neden önemli olduğunu ve okurun ne yapması gerektiğini yazın. Kısa paragraflar dergi düzenini korur.', M + 476, 856, 436, 25, '#2f3e46', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 370, id: 'am-f1b' }),
-        ...folio('03 / 06')
-      ] },
-      { bg: NAVY, bgRole: 'dark', layers: [
-        ...darkGlow(),
-        ...masthead({ dark: true, right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-4' }),
-        kicker('02 · Rakamlarla ay', M, 170, { dark: true }),
-        T('title', 'Bu ay *üç* göstergede neler oldu?', M, 214, CW, 58, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1.08, maxH: 140, id: 'am-st' }),
-        R(M, 430, CW, 1, '#ffffff', { opacity: 30 }),
-        ...[['%38', 'Bir önceki aya göre artış'], ['1.240', 'Yeni kayıt ya da başvuru'], ['12 gün', 'Ortalama sonuçlanma süresi']].flatMap(([num, label], i) => { const y = 470 + i * 260; return [
-          T('title', num, M, y, 520, 110, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 120, id: `am-s${i + 1}v` }),
-          T('body', label, M + 560, y + 30, CW - 560, 28, '#d5dde0', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.4, maxH: 80, id: `am-s${i + 1}l` }),
-          R(M, y + 220, CW, 1, '#ffffff', { opacity: 30, id: `am-s${i + 1}r` })]; }),
-        ...folio('04 / 06', { dark: true })
-      ] },
-      { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...paperGlow(),
-        ...masthead({ right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-5' }),
-        kicker('03 · Uzman görüşü', M, 170),
-        V(IC.quote, M, 250, 110, 110, TEAL, { colorRole: 'secondary:0' }),
-        T('title', 'Değişikliği erken okuyan ekipler, yılın geri kalanında bir adım önde olacak.', M, 400, CW, 62, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', lineHeight: 1.2, maxH: 470 }),
-        R(M, 960, 80, 3, TEAL, { colorRole: 'secondary:0' }),
-        PH(M, 1010, 150, 150, { circle: true }),
-        T('body', 'Ad Soyad', M + 180, 1040, 640, 32, NAVY, SANS, { weight: 700, colorRole: 'primary', fontRole: 'body', maxH: 44 }),
-        T('text', 'Unvan, Ekip', M + 180, 1090, 640, 24, INK2, SANS, { weight: 500, fontRole: 'body', maxH: 36 }),
-        ...folio('05 / 06')
-      ] },
-      { bg: NAVY, bgRole: 'dark', layers: [
-        ...darkGlow(),
-        ...masthead({ dark: true, right: 'AYLIK BÜLTEN · SAYI 12', rid: 'am-issue-6' }),
-        kicker('04 · Gelecek ay', M, 200, { dark: true }),
-        T('title', 'Ocak sayısında *takvimdeki* yenilikler', M, 250, CW, 76, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1.06, maxH: 250, id: 'am-nt' }),
-        T('body', 'Bülteni kaçırmamak için hesabı takip edin, bu sayıyı kaydedin ve ekibinizle paylaşın.', M, 560, 760, 30, '#d5dde0', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 180, id: 'am-nb' }),
-        R(M, 760, 440, 92, GOLD, { radius: 46, colorRole: 'accent' }),
-        T('cta', 'Takip et, kaçırma  →', M, 788, 440, 30, NAVY, SANS, { weight: 700, align: 'center', fontRole: 'body' }),
-        LOGO(M, 1060, 220, 90),
-        T('text', 'markan.com', M + 400, 1096, CW - 400, 24, '#c9d2d6', SANS, { weight: 500, align: 'right', fontRole: 'body' }),
-        ...folio('06 / 06', { dark: true, swipe: false })
-      ] }
-    ] }
-  };
+  const toc = [['Ayın öne çıkan gelişmesi', 'Bu ay neler değişti, kısa ve net.'], ['Rakamlarla ay', 'Üç göstergede ayın özeti.'], ['Uzman görüşü', 'Ekibimizden bir yorum.'], ['Gelecek ay', 'Takvimde neler var?']];
+  const issue = 'Aylık bülten · Sayı 12';
+  return carousel('hazir-bulten-aylik', 'Bülten · Aylık sayı (dergi düzeni)', [
+    ['bg:0', [D(RING, 'secondary:1', 880, 150, 380, 380), R('primary', 0, 930, W, 420, { locked: true }), mast('bg:0', issue, 'am-issue-1'),
+      title('bg:0', 'Yılın *son sayısı* yayında', M, 166, 800, 300, 132, { ...at('am-cover'), ...MID, ...hl('primary') }),
+      R('secondary:0', M, 492, 360, 76, { radius: 38 }), txt('text', 'secondary:0', 'Aralık 2026', M + 24, 502, 312, 56, 34, { ...CEN, ...MID, ...at('am-date') }),
+      PH(M, 600, CW, 430, { radius: 48, scene: 'tepe' }),
+      toc.slice(0, 3).map(([t], i) => { const x = M + i * 312; return [big('primary', `0${i + 1}`, x, 1058, 120, 64, 56, { role: 'text' }), txt('text', 'primary', t, x, 1128, 288, 104, 34, { lineHeight: 1.2, ...(i === 0 ? at('am-toc1') : {}) })]; }), folio('primary', '01 / 06')]],
+    ['secondary:0', [D(BURST, 'secondary:1', 790, 130, 420, 420), mast('secondary:0', issue, 'am-issue-2'), head('secondary:0', 'Bu sayıda', { w: 640 }),
+      toc.map(([t, d], i) => { const y = 400 + i * 206; return [R('bg:0', M, y, CW, 186, { radius: 44 }), C('primary', M + 32, y + 33, 120), big('primary', String(i + 1), M + 32, y + 53, 120, 80, 66, CEN),
+        txt('text', 'bg:0', t, M + 184, y + 26, CW - 216, 58, 44, MID), txt('item', 'bg:0', d, M + 184, y + 88, CW - 216, 78, 32, { weight: 500, lineHeight: 1.2, ...at(`am-tocd${i + 1}`) })]; }), folio('secondary:0', '02 / 06')]],
+    ['bg:0', [mast('bg:0', issue, 'am-issue-3'), head('bg:0', 'Ayın en önemli gelişmesi', at('am-f1t')), PH(M, 400, CW, 380, { radius: 48, scene: 'geo' }),
+      body('bg:0', 'Gelişmenin ne olduğunu ve kimleri etkilediğini iki üç cümleyle anlat. Okuru tarihe ya da belgeye yönlendir.', M, 806, CW, 186, 38, at('am-f1a')),
+      R('secondary:1', M, 1010, CW, 230, { radius: 44 }), txt('text', 'secondary:1', 'Neden önemli? Okurun ne yapması gerektiğini bu kutuda bir iki cümleyle söyle.', M + 40, 1030, CW - 80, 190, 36, { weight: 600, lineHeight: 1.28, ...MID, ...at('am-f1b') }), folio('bg:0', '03 / 06')]],
+    ['dark', [mast('dark', issue, 'am-issue-4'), head('dark', 'Ay *rakamlarla*', { ...at('am-st'), ...hl('secondary:1') }),
+      [['%38', 'Geçen aya göre artış', 'primary'], ['1.240', 'Yeni kayıt', 'secondary:0'], ['12 gün', 'Ortalama süre', 'secondary:1']].map(([v, l, role], i) => { const y = 400 + i * 278; return [R(role, M, y, CW, 256, { radius: 56, id: `am-s${i + 1}c` }),
+        big(role, v, M + 48, y + 40, 450, 176, 140, at(`am-s${i + 1}v`)), txt('text', role, l, M + 530, y + 48, 340, 160, 42, { ...MID, lineHeight: 1.2, ...at(`am-s${i + 1}l`) })]; }), folio('dark', '04 / 06')]],
+    ['primary', [C('secondary:0', 620, 620, 600, { deco: true, locked: true }), mast('primary', issue, 'am-issue-5'), title('primary', 'Erken okuyan ekipler yılın geri kalanında bir adım önde olacak.', M, 176, CW, 560, 88, { lineHeight: 1.12 }),
+      C('secondary:1', M, 800, 330, { deco: true }), PH(M + 15, 815, 300, 300, { circle: true, scene: 'kisi' }), C('secondary:1', 800, 760, 170), V(QUOTE, 836, 796, 98, 98, '#ffffff', { auto: 'secondary:1' }),
+      small('primary', 'Ad Soyad', M, 1142, 460, { size: 44, maxH: 58 }), small('primary', 'Unvan, ekip', M, 1200, 460, { weight: 500 }), folio('primary', '05 / 06')]],
+    ['dark', [D(BURST, 'primary', 560, 760, 720, 720), mast('dark', issue, 'am-issue-6'), title('dark', 'Gelecek ay *neler var?*', M, 200, CW, 330, 140, { ...at('am-nt'), ...MID, ...hl('secondary:1') }),
+      body('dark', 'Bülteni kaçırmamak için takip et, bu sayıyı kaydet ve ekibinle paylaş.', M, 570, 800, 260, 44, at('am-nb')), pill('secondary:1', 'Takip et, kaçırma', M, 880, 520, 116), small('dark', 'markan.com', M, 1040, 500, { size: 36 }), folio('dark', '06 / 06', false)]]
+  ]);
 }
 
-// 2) Haftalık özet · koyu (5 sayfa): kapak + başlık listesi, iki haber, haftanın rakamı, kapanış
+// 2) Haftalık özet · koyu (5 sayfa)
 function weekly() {
+  use('Space Grotesk');
   const heads = ['Gündemdeki ilk başlık', 'Sektörden kısa bir haber', 'Ekipten bir duyuru', 'Haftanın rakamı', 'Haftaya ne var?'];
-  const news = (num, title, body, page, k) => ({ bg: NAVY, bgRole: 'dark', layers: [
-    ...darkGlow(),
-    PH(0, 0, W, 600, { radius: 0 }),
-    R(0, 600, W, 6, GOLD, { colorRole: 'accent' }),
-    kicker(`Gündem · ${num}`, M, 660, { dark: true }),
-    T('title', title, M, 710, CW, 60, '#ffffff', MOD, { weight: 700, fontRole: 'heading', lineHeight: 1.1, maxH: 150, id: `hw-n${k}t` }),
-    T('body', body, M, 890, CW, 28, '#d5dde0', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 300, id: `hw-n${k}b` }),
-    ...folio(page, { dark: true })
-  ] });
-  return {
-    id: 'hazir-bulten-haftalik', name: 'Bülten · Haftalık özet (koyu)', kind: 'carousel', data: { format: '4:5', slides: [
-      { bg: NAVY, bgRole: 'dark', layers: [
-        ...darkGlow(),
-        ...masthead({ dark: true, right: 'HAFTALIK BÜLTEN' }),
-        T('title', 'Haftanın *özeti*', M, 170, CW, 120, '#ffffff', MOD, { weight: 700, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 150, id: 'hw-cover' }),
-        T('text', '15–19 ARALIK 2026', M, 320, CW, 24, '#c9d2d6', SANS, { weight: 600, letterSpacing: 5, fontRole: 'body', id: 'hw-date' }),
-        ...heads.flatMap((h, i) => { const y = 430 + i * 150; return [
-          R(M, y, CW, 1, '#ffffff', { opacity: 30 }),
-          T('num', `0${i + 1}`, M, y + 36, 110, 44, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading' }),
-          T('body', h, M + 130, y + 42, CW - 130, 34, '#ffffff', SANS, { weight: 600, fontRole: 'body', maxH: 46, id: `hw-h${i + 1}` })]; }),
-        ...folio('01 / 05', { dark: true })
-      ] },
-      news('01', 'Gündemdeki ilk başlık burada yer alır', 'Haberin özünü üç cümlede verin: ne oldu, kimi etkiliyor, okur ne yapmalı. Ayrıntı için kaynağı belirtin.', '02 / 05', 1),
-      news('02', 'Sektörden kısa bir haber', 'Kısa ve tarafsız bir özet yazın. Gerekirse ekipten tek cümlelik bir yorum ekleyin.', '03 / 05', 2),
-      { bg: NAVY, bgRole: 'dark', layers: [
-        ...masthead({ dark: true, right: 'HAFTALIK BÜLTEN' }),
-        kicker('Haftanın rakamı', M, 300, { dark: true, w: CW }),
-        T('title', '%38', M, 380, CW, 260, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 280, id: 'hw-rv' }),
-        R(M, 720, 120, 4, GOLD, { colorRole: 'accent' }),
-        T('body', 'Rakamın ne anlattığını tek cümlede açıklayın ve kaynağını yazın.', M, 770, 820, 34, '#ffffff', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.45, maxH: 150, id: 'hw-rl' }),
-        T('text', 'Kaynak: kurum adı, tarih', M, 960, 820, 22, '#9fb0b7', SANS, { weight: 500, fontRole: 'body', id: 'hw-rs' }),
-        ...folio('04 / 05', { dark: true })
-      ] },
-      { bg: NAVY, bgRole: 'dark', layers: [
-        ...masthead({ dark: true, right: 'HAFTALIK BÜLTEN' }),
-        T('title', 'Haftaya *görüşmek* üzere', M, 360, CW, 96, '#ffffff', SERIF, { weight: 400, highlight: GOLD, highlightRole: 'accent', fontRole: 'heading', lineHeight: 1.05, maxH: 230 }),
-        T('body', 'Her cuma kısa bir özetle buradayız. Kaydet, ekibinle paylaş.', M, 640, 780, 30, '#d5dde0', SANS, { weight: 400, fontRole: 'body', lineHeight: 1.5, maxH: 100, id: 'hw-cb' }),
-        R(M, 800, 420, 92, GOLD, { radius: 46, colorRole: 'accent' }),
-        T('cta', 'Takip et  →', M, 828, 420, 30, NAVY, SANS, { weight: 700, align: 'center', fontRole: 'body' }),
-        LOGO(M, 1080, 220, 90),
-        ...folio('05 / 05', { dark: true, swipe: false })
-      ] }
-    ] }
-  };
+  const news = (on, tone, num, scene, t, b, page) => [on, [PH(0, 0, W, 590, { scene }), R(tone, M, 540, 330, 92, { radius: 46 }), txt('text', tone, `Gündem ${num}`, M + 24, 554, 282, 64, 38, { ...CEN, ...MID, fixed: true }),
+    title(on, t, M, 668, CW, 190, 80, { ...MID, ...at(`hw-n${num}t`) }), body(on, b, M, 884, CW, 340, 42, at(`hw-n${num}b`)), folio(on, page)]];
+  const t = carousel('hazir-bulten-haftalik', 'Bülten · Haftalık özet (koyu)', [
+    ['dark', [D(RING, 'primary', 740, 150, 460, 460), mast('dark', 'Haftalık bülten'), title('dark', 'Haftanın *özeti*', M, 170, 760, 290, 140, { ...at('hw-cover'), ...MID, ...hl('secondary:1') }), txt('text', 'dark', '15–19 Aralık 2026', M, 470, 600, 50, 36, { ...at('hw-date'), ...MID }),
+      R('bg:0', M, 560, CW, 670, { radius: 56 }), heads.map((h, i) => { const y = 588 + i * 124; return [C(i % 2 ? 'secondary:0' : 'primary', M + 34, y + 16, 88), big(i % 2 ? 'secondary:0' : 'primary', String(i + 1), M + 34, y + 30, 88, 60, 48, CEN), txt('item', 'bg:0', h, M + 154, y + 12, CW - 194, 96, 40, { ...MID, lineHeight: 1.15, ...at(`hw-h${i + 1}`) })]; }), folio('dark', '01 / 05')]],
+    news('dark', 'secondary:1', 1, 'tepe', 'Gündemdeki ilk başlık burada', 'Haberin özünü üç cümlede ver: ne oldu, kimi etkiliyor, okur ne yapmalı. Ayrıntı için kaynağı belirt.', '02 / 05'),
+    news('secondary:0', 'secondary:1', 2, 'geo', 'Sektörden kısa bir haber', 'Kısa ve tarafsız bir özet yaz. Gerekirse ekipten tek cümlelik bir yorum ekle.', '03 / 05'),
+    ['dark', [C('primary', 110, 190, 860, { locked: true }), D(BURST, 'secondary:1', 800, 120, 300, 300), mast('dark', 'Haftalık bülten'), txt('text', 'primary', 'Haftanın rakamı', 240, 370, 600, 60, 44, { ...CEN, fixed: true }),
+      T('stat', '%38', 190, 440, 700, 270, '#ffffff', { ...at('hw-rv'), font: 'Space Grotesk', weight: 800, ...CEN, lineHeight: 1.02, maxH: 290, vAlign: 'middle', auto: 'primary', fontRole: 'heading' }),
+      txt('body', 'primary', 'Rakamın ne anlattığını tek cümlede söyle.', 230, 750, 620, 160, 44, { ...CEN, weight: 600, lineHeight: 1.22, ...at('hw-rl') }), small('dark', 'Kaynak: kurum adı, tarih', M, 1120, CW, { ...CEN, weight: 500, ...at('hw-rs') }), folio('dark', '04 / 05')]],
+    ['primary', [D(RING, 'secondary:1', 560, 740, 700, 700), mast('primary', 'Haftalık bülten'), title('primary', 'Haftaya *görüşmek* üzere', M, 230, CW, 380, 150, { ...MID, ...hl('secondary:1') }),
+      body('primary', 'Her cuma kısa bir özetle buradayız. Kaydet, ekibinle paylaş.', M, 640, 800, 190, 44, at('hw-cb')), pill('bg:0', 'Takip et', M, 870, 380, 116), small('primary', 'markan.com', M, 1040, 500, { size: 36 }), folio('primary', '05 / 05', false)]]
+  ]);
+  return t;
 }
 
-// 3) Gündem notu · kart düzeni (4 sayfa): mevzuat / sektör değişikliği; ne değişti, neden önemli, ne yapmalı, kontrol listesi
+// 3) Gündem notu · kart düzeni (4 sayfa): ne değişti, neden önemli, ne yapmalı
 function brief() {
-  const card = (x, y, w, h) => R(x, y, w, h, '#ffffff', { radius: 22, shadow: 24, shadowColor: '#142d3a14' });
-  const block = (icon, label, text, y) => [
-    card(M, y, CW, 250),
-    C(M + 36, y + 36, 76, 76, TEAL, { colorRole: 'secondary:0', opacity: 14 }),
-    V(icon, M + 54, y + 54, 40, 40, TEAL, { colorRole: 'secondary:0' }),
-    T('topic', label, M + 140, y + 46, CW - 180, 22, TEAL, SANS, { weight: 700, letterSpacing: 4, upper: true, colorRole: 'secondary:0', maxH: 30 }),
-    T('body', text, M + 140, y + 92, CW - 180, 27, NAVY, SANS, { weight: 500, colorRole: 'primary', fontRole: 'body', lineHeight: 1.45, maxH: 130 })
-  ];
-  return {
-    id: 'hazir-bulten-gundem', name: 'Bülten · Gündem notu (kart düzeni)', kind: 'carousel', data: { format: '4:5', slides: [
-      { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...paperGlow(),
-        ...masthead({ right: 'GÜNDEM NOTU · NO 07' }),
-        R(M, 200, 300, 60, TEAL, { radius: 30, colorRole: 'secondary:0' }),
-        T('topic', 'YENİ DÜZENLEME', M, 217, 300, 22, '#ffffff', SANS, { weight: 700, letterSpacing: 3, align: 'center', upper: true, maxH: 30 }),
-        T('title', 'Yürürlüğe giren *değişiklik* sizi nasıl etkiler?', M, 300, CW, 84, NAVY, SERIF, { weight: 400, highlight: TEAL, highlightRole: 'secondary:0', colorRole: 'primary', fontRole: 'heading', lineHeight: 1.06, maxH: 290 }),
-        T('text', 'YAYIM: 12 ARALIK 2026  ·  YÜRÜRLÜK: 1 OCAK 2027', M, 640, CW, 22, INK2, SANS, { weight: 600, letterSpacing: 3, fontRole: 'body', maxH: 32 }),
-        card(M, 720, CW, 470),
-        PH(M + 24, 744, CW - 48, 422, { radius: 14 }),
-        ...folio('01 / 04')
-      ] },
-      { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...paperGlow(),
-        ...masthead({ right: 'GÜNDEM NOTU · NO 07' }),
-        T('title', 'Üç soruda değişiklik', M, 168, CW, 56, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', maxH: 80 }),
-        ...block(IC.doc, 'Ne değişti?', 'Düzenlemenin özünü bir iki cümlede, teknik terimleri sadeleştirerek anlatın.', 280),
-        ...block(IC.alert, 'Neden önemli?', 'Kimleri, hangi süreçleri ve hangi tarihten itibaren etkilediğini yazın.', 590),
-        ...block(IC.target, 'Ne yapmalısınız?', 'Okurun atması gereken ilk adımı net bir çağrıyla verin.', 900),
-        ...folio('02 / 04')
-      ] },
-      { bg: PAPER, bgRole: 'bg:0', layers: [
-        ...paperGlow(),
-        ...masthead({ right: 'GÜNDEM NOTU · NO 07' }),
-        kicker('Kontrol listesi', M, 176),
-        T('title', 'Yürürlük tarihinden önce', M, 220, CW, 56, NAVY, SERIF, { weight: 400, colorRole: 'primary', fontRole: 'heading', maxH: 80 }),
-        card(M, 330, CW, 860),
-        ...['Etkilenen sözleşme ve belgeleri listeleyin', 'Sorumlu kişiyi ve son tarihi belirleyin', 'Ekibi kısa bir notla bilgilendirin', 'Uygulamayı ilk ayın sonunda gözden geçirin'].flatMap((t, i) => { const y = 380 + i * 200; return [
-          R(M + 40, y, 64, 64, TEAL, { radius: 16, colorRole: 'secondary:0' }),
-          V(IC.check, M + 54, y + 14, 36, 36, '#ffffff'),
-          T('body', t, M + 140, y + 14, CW - 190, 30, NAVY, SANS, { weight: 600, colorRole: 'primary', fontRole: 'body', lineHeight: 1.35, maxH: 90 }),
-          ...(i < 3 ? [R(M + 40, y + 140, CW - 80, 1, NAVY, { opacity: 15 })] : [])]; }),
-        ...folio('03 / 04')
-      ] },
-      { bg: NAVY, bgRole: 'dark', layers: [
-        ...darkGlow(),
-        ...masthead({ dark: true, right: 'GÜNDEM NOTU · NO 07' }),
-        V(IC.quote, M, 280, 90, 90, GOLD, { colorRole: 'accent' }),
-        T('title', 'Sorularınızı yorumlara yazın, bir sonraki notta yanıtlayalım.', M, 410, CW, 66, '#ffffff', SERIF, { weight: 400, fontRole: 'heading', lineHeight: 1.15, maxH: 320 }),
-        R(M, 800, 440, 92, GOLD, { radius: 46, colorRole: 'accent' }),
-        T('cta', 'Kaydet ve paylaş  →', M, 828, 440, 30, NAVY, SANS, { weight: 700, align: 'center', fontRole: 'body' }),
-        T('text', 'Bu not genel bilgilendirme amaçlıdır.', M, 1000, CW, 22, '#9fb0b7', SANS, { weight: 500, fontRole: 'body' }),
-        LOGO(M, 1100, 220, 90),
-        ...folio('04 / 04', { dark: true, swipe: false })
-      ] }
-    ] }
-  };
+  use('Outfit');
+  const note = 'Gündem notu · No 7';
+  return carousel('hazir-bulten-gundem', 'Bülten · Gündem notu (kart düzeni)', [
+    ['bg:0', [R('secondary:0', 0, 860, W, 490, { locked: true }), D(BURST, 'secondary:1', 840, 540, 380, 380), mast('bg:0', note), R('primary', M, 176, 350, 76, { radius: 38 }), txt('topic', 'primary', 'Yeni düzenleme', M + 24, 186, 302, 56, 34, { ...CEN, ...MID }),
+      title('bg:0', 'Bu *değişiklik* seni nasıl etkiler?', M, 278, CW, 270, 122, { ...MID, ...hl('primary') }), small('bg:0', 'Yürürlük: 1 Ocak 2027', M, 562, CW, { size: 36, weight: 600 }), PH(M, 640, CW, 580, { radius: 56, scene: 'geo' }), folio('secondary:0', '01 / 04')]],
+    ['secondary:1', [mast('secondary:1', note), head('secondary:1', 'Üç soruda değişiklik'),
+      [['Ne değişti?', 'Düzenlemenin özünü bir iki cümlede, sade bir dille anlat.', 'file-text', 'primary'], ['Neden önemli?', 'Kimleri ve hangi süreçleri etkilediğini yaz.', 'triangle-alert', 'secondary:0'], ['Ne yapmalı?', 'Okurun atacağı ilk adımı net bir çağrıyla ver.', 'target', 'dark']].map(([q, a, ic, role], i) => { const y = 400 + i * 280; return [R('bg:0', M, y, CW, 256, { radius: 52 }), C(role, M + 40, y + 58, 140), I(ic, role, M + 76, y + 94, 68),
+        txt('text', 'bg:0', q, M + 220, y + 34, CW - 260, 62, 48, { ...MID, fixed: true }), txt('item', 'bg:0', a, M + 220, y + 104, CW - 260, 126, 36, { weight: 500, lineHeight: 1.25 })]; }), folio('secondary:1', '02 / 04')]],
+    ['secondary:0', [D(BURST, 'secondary:1', 860, 160, 300, 300), mast('secondary:0', note), head('secondary:0', 'Kontrol listesi'), R('bg:0', M, 400, CW, 820, { radius: 56 }),
+      ['Etkilenen belgeleri listele', 'Sorumlu kişiyi ve son tarihi belirle', 'Ekibi kısa bir notla bilgilendir', 'İlk ayın sonunda gözden geçir'].map((t, i) => { const y = 430 + i * 195; return [C('primary', M + 44, y + 34, 104), I('check', 'primary', M + 66, y + 56, 60), txt('item', 'bg:0', t, M + 190, y + 20, CW - 240, 132, 42, { ...MID, lineHeight: 1.2 }), ...(i < 3 ? [R('dark', M + 44, y + 180, CW - 88, 3, { opacity: 15 })] : [])]; }), folio('secondary:0', '03 / 04')]],
+    ['primary', [C('secondary:0', 640, 880, 720, { deco: true, locked: true }), mast('primary', note), C('secondary:1', M, 200, 180), V(QUOTE, M + 39, 239, 102, 102, '#ffffff', { auto: 'secondary:1' }), title('primary', 'Sorunu yoruma yaz, yanıtlayalım', M, 430, CW, 380, 130, MID),
+      pill('bg:0', 'Kaydet ve paylaş', M, 860, 480, 116), small('primary', 'Genel bilgilendirme amaçlıdır.', M, 1030, 500, { weight: 500, maxH: 90 }), folio('primary', '04 / 04', false)]]
+  ]);
 }
 
-// 4) Yeni sayı duyurusu · tek görsel: profil ızgarasında bültenin kapağı gibi durur
-function announce() {
-  return { id: 'hazir-bulten-duyuru', name: 'Bülten · Yeni sayı duyurusu', kind: 'post', data: { format: '4:5', slides: [
-    { bg: NAVY, bgRole: 'dark', layers: [
-      ...darkGlow(),
-      ...masthead({ dark: true, right: 'AYLIK BÜLTEN', rid: 'ad-issue' }),
-      T('text', 'SAYI', M, 200, 300, 26, '#c9d2d6', SANS, { weight: 600, letterSpacing: 8, fontRole: 'body', fixed: true }),
-      T('title', '12', M, 230, 520, 330, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading', lineHeight: 1, maxH: 340 }),
-      T('text', 'ARALIK 2026', M + 520, 300, CW - 520, 26, '#ffffff', SANS, { weight: 700, letterSpacing: 5, align: 'right', fontRole: 'body', id: 'ad-date' }),
-      T('body', 'Yeni sayı yayında', M + 420, 350, CW - 420, 40, '#ffffff', SERIF, { weight: 400, align: 'right', fontRole: 'heading', maxH: 110 }),
-      R(M, 640, CW, 1, '#ffffff', { opacity: 35 }),
-      ...['Ayın öne çıkan gelişmesi', 'Rakamlarla ay', 'Uzman görüşü'].flatMap((t, i) => { const y = 680 + i * 130; return [
-        T('num', `0${i + 1}`, M, y + 10, 100, 40, GOLD, SERIF, { weight: 400, colorRole: 'accent', fontRole: 'heading' }),
-        T('body', t, M + 120, y + 16, CW - 120, 34, '#ffffff', SANS, { weight: 600, fontRole: 'body', maxH: 46, id: `ad-toc${i + 1}` }),
-        R(M, y + 100, CW, 1, '#ffffff', { opacity: 20 })]; }),
-      R(M, 1110, 440, 88, GOLD, { radius: 44, colorRole: 'accent' }),
-      T('cta', 'Okumak için kaydır  →', M, 1137, 440, 28, NAVY, SANS, { weight: 700, align: 'center', fontRole: 'body' }),
-      LOGO(W - M - 220, 1110, 220, 88, { align: 'right' })
-    ] }
-  ] } };
-}
+// 4) Yeni sayı duyurusu · tek görsel
+const announce = () => make('hazir-bulten-duyuru', 'Bülten · Yeni sayı duyurusu', 'post', '4:5', [['primary', [D(BURST, 'secondary:1', 560, 150, 620, 620), C('dark', 690, 280, 360), txt('text', 'dark', 'Sayı', 720, 330, 300, 60, 44, { ...CEN, fixed: true }), T('stat', '12', 710, 390, 320, 180, '#ffffff', { font: 'Outfit', weight: 800, ...CEN, lineHeight: 1, maxH: 190, vAlign: 'middle', auto: 'dark', fontRole: 'heading' }),
+  mast('primary', 'Aylık bülten', 'ad-issue'), title('primary', 'Yeni sayı *yayında*', M, 200, 500, 380, 128, { ...MID, ...hl('secondary:1') }), txt('text', 'primary', 'Aralık 2026', M, 610, 460, 56, 40, { ...MID, ...at('ad-date') }),
+  R('bg:0', M, 720, CW, 420, { radius: 56 }), ['Ayın öne çıkan gelişmesi', 'Rakamlarla ay', 'Uzman görüşü'].map((t, i) => { const y = 744 + i * 124; const role = ['primary', 'secondary:0', 'dark'][i]; return [C(role, M + 36, y + 16, 92), big(role, String(i + 1), M + 36, y + 32, 92, 60, 50, CEN), txt('item', 'bg:0', t, M + 162, y + 12, CW - 202, 100, 42, { ...MID, lineHeight: 1.15, ...at(`ad-toc${i + 1}`) })]; }),
+  pill('dark', 'Bağlantı profilde', M, 1180, 480, 110), small('primary', 'markan.com', 600, 1214, 396, { ...RIGHT, size: 36 })]]]);
 
+// --- Ferah seri: açık zemin, yuvarlak köşeli beyaz kartlar, büyük daireler; kurum içi / kariyer bülteni
+const airy = () => [C('primary', 640, -330, 760, { deco: true, opacity: 14, locked: true }), C('secondary:0', -300, 960, 640, { deco: true, opacity: 12, locked: true })];
+const card = (x, y, w, h, extra = {}) => R('#ffffff', x, y, w, h, { radius: 48, shadow: 26, shadowColor: '#0d2b4e1f', ...extra });
+const onCard = 'bg:0';
+const dots = (on, i, n) => Array.from({ length: n }, (_, k) => R(on === 'bg:0' ? 'primary' : '#ffffff', M + (k > i ? 32 : 0) + k * 32, 1278, k === i ? 52 : 20, 14, { radius: 7, fixed: true, ...(k === i ? {} : { opacity: 35 }) }));
+const foot = (on, i, n) => [dots(on, i, n), txt('num', on, `0${i + 1} / 0${n}`, W - M - 220, 1262, 220, 44, 32, { ...RIGHT, ...MID })];
 
-// --- Ferah kurumsal seri: açık mavi geçişli zemin, canlı kurumsal mavi, yuvarlak köşeli fotoğraflar, cam etkili yarı saydam kartlar,
-// kalın sade başlıklar. Kurum içi / kariyer bülteni için (çalışan hikâyesi, etkinlik takvimi, rakamlar).
-const BLUE = '#1565c0';
-const SKY = '#e6f1fb';
-const MID = '#64b5f6';
-const DEEP = '#0d2b4e';
-const SOFT = '#4a6582';
-const HEAD = 'Outfit';
-const H = 1350;
-// Açık zemin: üstten açık maviye, alta beyaza geçiş + iki büyük saydam daire (cam parıltısı)
-const airy = () => [
-  R(0, 0, W, H, SKY, { fixed: true, locked: true, gradient: { type: 'linear', angle: 90, stops: [{ c: SKY, p: 0, colorRole: 'bg:0' }, { c: '#ffffff', p: 100 }] } }),
-  C(640, -220, 680, 680, MID, { colorRole: 'secondary:0', opacity: 16, fixed: true, locked: true }),
-  C(-260, 980, 560, 560, BLUE, { colorRole: 'primary', opacity: 7, fixed: true, locked: true })
-];
-// Koyu mavi zemin: kurumsal maviden laciverte geçiş
-const deep = () => [
-  R(0, 0, W, H, BLUE, { fixed: true, locked: true, gradient: { type: 'linear', angle: 90, stops: [{ c: BLUE, p: 0, colorRole: 'primary' }, { c: DEEP, p: 100, colorRole: 'dark' }] } }),
-  C(560, -260, 760, 760, MID, { colorRole: 'secondary:0', opacity: 14, fixed: true, locked: true })
-];
-const glass = (x, y, w, h, extra = {}) => R(x, y, w, h, '#ffffff', Object.assign({ radius: 32, opacity: 82, shadow: 30, shadowColor: '#0d2b4e1f' }, extra));
-const pill = (text, x, y, w, { dark = false, tid } = {}) => [
-  // Koyu zeminde hap koyu renkte kalır: üstündeki beyaz yazı okunur kalsın (otomatik okunurluk düzeltmesi altındaki rengi esas alır)
-  R(x, y, w, 58, dark ? DEEP : BLUE, dark ? { radius: 29, opacity: 55, colorRole: 'dark' } : { radius: 29, colorRole: 'primary' }),
-  T('topic', text, x, y + 17, w, 22, '#ffffff', SANS, { weight: 700, letterSpacing: 3, align: 'center', upper: true, maxH: 30, ...(tid ? { id: tid } : {}) })
-];
-const topbar = (dark = false, right = 'AYLIK BÜLTEN', rid) => [
-  LOGO(M, 64, 200, 70),
-  T('topic', right, M + 400, 86, CW - 400, 22, dark ? '#ffffff' : BLUE, SANS, { weight: 700, letterSpacing: 4, align: 'right', upper: true, ...(dark ? {} : { colorRole: 'primary' }), maxH: 30, ...(rid ? { id: rid } : {}) })
-];
-const dots = (i, count, dark = false) => Array.from({ length: count }, (_, k) => R(M + k * 34, 1262, k === i ? 46 : 18, 8, dark ? '#ffffff' : BLUE, Object.assign({ radius: 4, fixed: true }, k === i ? (dark ? {} : { colorRole: 'primary' }) : { opacity: dark ? 35 : 25 })));
-const pageNo = (num, dark = false) => T('num', num, W - M - 200, 1254, 200, 22, dark ? '#d8e6f5' : SOFT, SANS, { weight: 600, letterSpacing: 3, align: 'right' });
-
-// 5) Kurum içi aylık · ferah mavi (6 sayfa): kapak, ayın haberi, bizden biri, rakamlar, etkinlik takvimi, kapanış
+// 5) Kurum içi aylık · ferah (6 sayfa)
 function airyMonthly() {
-  const N = 6;
-  return {
-    id: 'hazir-bulten-ferah-aylik', name: 'Bülten · Kurum içi aylık (ferah mavi)', kind: 'carousel', data: { format: '4:5', slides: [
-      { bg: SKY, bgRole: 'bg:0', layers: [
-        ...airy(), ...topbar(false, 'AYLIK BÜLTEN · SAYI 12', 'fa-issue'),
-        ...pill('Aralık 2026', M, 190, 340, { tid: 'fa-date' }),
-        T('title', 'Bu ay *birlikte* neler başardık?', M, 280, 700, 84, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', lineHeight: 1.04, maxH: 270, id: 'fa-cover' }),
-        PH(M, 600, CW, 560, { radius: 40 }),
-        glass(M + 470, 860, 442, 360),
-        T('topic', 'BU SAYIDA', M + 510, 900, 380, 22, BLUE, SANS, { weight: 700, letterSpacing: 4, colorRole: 'primary' }),
-        ...['Ayın haberleri', 'Bizden biri', 'Rakamlarla ay', 'Etkinlik takvimi'].flatMap((t, i) => [
-          C(M + 512, 960 + i * 58, 14, 14, BLUE, { colorRole: 'primary' }),
-          T('body', t, M + 546, 950 + i * 58, 340, 28, DEEP, SANS, { weight: 600, colorRole: 'heading', fontRole: 'body', maxH: 40 })]),
-        ...dots(0, N), pageNo(`01 / 0${N}`)
-      ] },
-      { bg: SKY, bgRole: 'bg:0', layers: [
-        ...airy(), ...topbar(),
-        PH(M, 180, CW, 560, { radius: 40 }),
-        glass(M + 40, 640, CW - 80, 520),
-        ...pill('Ayın haberi', M + 80, 680, 240),
-        T('title', 'Ayın öne çıkan haberi kısa ve net bir başlıkla', M + 80, 770, CW - 160, 50, DEEP, HEAD, { weight: 800, colorRole: 'heading', fontRole: 'heading', lineHeight: 1.12, maxH: 120, id: 'fa-n1t' }),
-        T('body', 'Ne oldu, kimler katıldı, ekiplere ne kazandırdı? İki üç cümleyle anlatın; ayrıntı için iç portala yönlendirin.', M + 80, 920, CW - 160, 27, SOFT, SANS, { weight: 500, fontRole: 'body', lineHeight: 1.5, maxH: 200, id: 'fa-n1b' }),
-        ...dots(1, N), pageNo(`02 / 0${N}`)
-      ] },
-      { bg: BLUE, bgRole: 'primary', layers: [
-        ...deep(), ...topbar(true),
-        ...pill('Bizden biri', M, 190, 240, { dark: true }),
-        C(M - 14, 276, 428, 428, MID, { colorRole: 'secondary:0', opacity: 30, fixed: true }),
-        PH(M, 290, 400, 400, { circle: true }),
-        T('body', 'Ad Soyad', M + 450, 400, CW - 450, 40, '#ffffff', HEAD, { weight: 800, fontRole: 'heading', maxH: 56 }),
-        T('text', 'Ekip / Görev · 4 yıldır bizimle', M + 450, 460, CW - 450, 26, '#d8e6f5', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.4, maxH: 80 }),
-        R(M, 780, CW, 400, DEEP, { radius: 32, opacity: 45, colorRole: 'dark' }),
-        V(IC.quote, M + 48, 820, 70, 70, '#ffffff'),
-        T('title', 'Burada her gün yeni bir şey öğreniyorum; en sevdiğim şey ekip olarak birlikte çözüm bulmak.', M + 48, 920, CW - 96, 38, '#ffffff', HEAD, { weight: 600, fontRole: 'heading', lineHeight: 1.3, maxH: 230 }),
-        ...dots(2, N, true), pageNo(`03 / 0${N}`, true)
-      ] },
-      { bg: SKY, bgRole: 'bg:0', layers: [
-        ...airy(), ...topbar(),
-        ...pill('Rakamlarla ay', M, 190, 280),
-        T('title', 'Bu ay *rakamlarla*', M, 280, CW, 72, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', maxH: 100, id: 'fa-st' }),
-        ...[['120+', 'Eğitime katılan çalışan'], ['8', 'Yeni başlayan arkadaşımız'], ['3', 'Tamamlanan proje'], ['%96', 'Memnuniyet oranı']].flatMap(([num, label], i) => {
-          const x = M + (i % 2) * 468; const y = 430 + Math.floor(i / 2) * 390; return [
-            glass(x, y, 444, 360, { id: `fa-s${i + 1}g` }),
-            T('title', num, x + 40, y + 60, 370, 100, BLUE, HEAD, { weight: 800, colorRole: 'primary', fontRole: 'heading', lineHeight: 1, maxH: 120, id: `fa-s${i + 1}v` }),
-            R(x + 40, y + 200, 60, 6, MID, { radius: 3, colorRole: 'secondary:0', id: `fa-s${i + 1}r` }),
-            T('body', label, x + 40, y + 236, 370, 28, DEEP, SANS, { weight: 600, colorRole: 'heading', fontRole: 'body', lineHeight: 1.35, maxH: 80, id: `fa-s${i + 1}l` })]; }),
-        ...dots(3, N), pageNo(`04 / 0${N}`)
-      ] },
-      { bg: SKY, bgRole: 'bg:0', layers: [
-        ...airy(), ...topbar(),
-        ...pill('Etkinlik takvimi', M, 190, 300),
-        T('title', 'Ocak ayında *bizi* neler bekliyor?', M, 280, CW, 64, DEEP, HEAD, { weight: 800, highlight: BLUE, highlightRole: 'primary', colorRole: 'heading', fontRole: 'heading', lineHeight: 1.1, maxH: 150, id: 'fa-et' }),
-        ...[['08', 'OCA', 'Yeni yıl buluşması', 'Genel müdürlük · 10.00'], ['15', 'OCA', 'Liderlik eğitimi', 'Çevrim içi · 14.00'], ['22', 'OCA', 'Kariyer günü', 'Kampüs · tüm gün'], ['29', 'OCA', 'Gönüllülük etkinliği', 'Şehir dışı · 09.00']].flatMap(([d, m, t, w], i) => { const y = 470 + i * 190; return [
-          glass(M, y, CW, 166, { radius: 28, id: `fa-e${i + 1}g` }),
-          R(M + 24, y + 22, 122, 122, BLUE, { radius: 24, colorRole: 'primary', id: `fa-e${i + 1}b` }),
-          T('title', d, M + 24, y + 34, 122, 54, '#ffffff', HEAD, { weight: 800, align: 'center', lineHeight: 1, maxH: 60, id: `fa-e${i + 1}d` }),
-          T('topic', m, M + 24, y + 98, 122, 20, '#ffffff', SANS, { weight: 700, letterSpacing: 3, align: 'center', id: `fa-e${i + 1}m` }),
-          T('body', t, M + 180, y + 42, CW - 220, 32, DEEP, SANS, { weight: 700, colorRole: 'heading', fontRole: 'body', maxH: 44, id: `fa-e${i + 1}t` }),
-          T('text', w, M + 180, y + 92, CW - 220, 24, SOFT, SANS, { weight: 500, fontRole: 'body', maxH: 34, id: `fa-e${i + 1}w` })]; }),
-        ...dots(4, N), pageNo(`05 / 0${N}`)
-      ] },
-      { bg: BLUE, bgRole: 'primary', layers: [
-        ...deep(), ...topbar(true),
-        T('title', 'Bir sonraki sayıda *görüşmek* üzere', M, 380, CW, 92, '#ffffff', HEAD, { weight: 800, highlight: MID, highlightRole: 'secondary:0', fontRole: 'heading', lineHeight: 1.05, maxH: 300 }),
-        T('body', 'Önerilerinizi ve haberlerinizi bize iletin; bir sonraki sayıda siz olun.', M, 720, 780, 30, '#d8e6f5', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.5, maxH: 100 }),
-        R(M, 860, 420, 92, '#ffffff', { radius: 46 }),
-        T('cta', 'Bize yazın  →', M, 888, 420, 30, BLUE, SANS, { weight: 700, align: 'center', colorRole: 'primary', fontRole: 'body' }),
-        ...dots(5, N, true), pageNo(`06 / 0${N}`, true)
-      ] }
-    ] }
-  };
+  const N = 6; const issue = 'Aylık bülten · Sayı 12';
+  const lead = (on, text, id) => title(on, text, M, 170, CW, 190, 88, { ...MID, ...(on === 'bg:0' ? hl('primary') : hl('secondary:1')), ...(id ? at(id) : {}) });
+  return carousel('hazir-bulten-ferah-aylik', 'Bülten · Kurum içi aylık (ferah mavi)', [
+    ['bg:0', [airy(), mast('bg:0', issue, 'fa-issue'), title('bg:0', 'Bu ay *birlikte* neler başardık?', M, 160, CW, 300, 128, { ...at('fa-cover'), ...MID, ...hl('primary') }),
+      PH(M, 500, CW, 560, { radius: 64, scene: 'tepe' }), R('primary', M + 36, 536, 340, 80, { radius: 40 }), txt('text', 'primary', 'Aralık 2026', M + 60, 548, 292, 56, 34, { ...CEN, ...MID, ...at('fa-date') }),
+      card(M + 40, 940, CW - 80, 290), [['Ayın haberleri', 'newspaper'], ['Bizden biri', 'users'], ['Rakamlarla ay', 'trending-up'], ['Etkinlikler', 'calendar']].map(([t, ic], i) => { const x = M + 76 + (i % 2) * 390; const y = 966 + Math.floor(i / 2) * 122; return [C('primary', x, y + 8, 96), I(ic, 'primary', x + 23, y + 31, 50), txt('text', onCard, t, x + 116, y + 14, 256, 84, 36, { ...MID, lineHeight: 1.1 })]; }), foot('bg:0', 0, N)]],
+    ['bg:0', [airy(), lead('bg:0', 'Ayın öne çıkan haberi', 'fa-n1t'), sign('bg:0', M, 60, 420, 76), PH(M, 390, CW, 530, { radius: 64, scene: 'geo' }), card(M + 40, 830, CW - 80, 400),
+      R('primary', M + 80, 796, 290, 76, { radius: 38 }), txt('topic', 'primary', 'Ayın haberi', M + 100, 806, 250, 56, 34, { ...CEN, ...MID }), body(onCard, 'Ne oldu, kimler katıldı, ekiplere ne kazandırdı? İki üç cümleyle anlat; ayrıntı için iç portala yönlendir.', M + 84, 896, CW - 168, 300, 40, at('fa-n1b')), foot('bg:0', 1, N)]],
+    ['primary', [C('secondary:0', 680, 560, 600, { deco: true, locked: true }), sign('primary', M, 60, 420, 76), title('primary', 'Burada her gün yeni bir şey öğreniyorum', M, 170, CW, 300, 88, { ...MID, lineHeight: 1.1 }), C('secondary:1', 230, 510, 620, { deco: true }), PH(260, 540, 560, 560, { circle: true, scene: 'kisi' }),
+      card(200, 1030, 680, 190), small(onCard, 'Ad Soyad', 230, 1056, 620, { ...CEN, size: 48, maxH: 64 }), small(onCard, 'Ekip · 4 yıldır bizimle', 230, 1132, 620, { ...CEN, weight: 500, size: 34 }), foot('primary', 2, N)]],
+    ['bg:0', [airy(), lead('bg:0', 'Bu ay *rakamlarla*', 'fa-st'), sign('bg:0', M, 60, 420, 76),
+      [['120+', 'Eğitime katılan', 'primary'], ['8', 'Yeni arkadaşımız', 'secondary:0'], ['3', 'Tamamlanan proje', 'secondary:1'], ['%96', 'Memnuniyet', 'dark']].map(([v, l, role], i) => { const x = M + (i % 2) * 468; const y = 390 + Math.floor(i / 2) * 428; const k = `fa-s${i + 1}`; return [R(role, x, y, 444, 404, { radius: 60, id: `${k}g` }),
+        big(role, v, x + 30, y + 60, 384, 160, 138, { ...CEN, ...at(`${k}v`) }), R('#ffffff', x + 182, y + 232, 80, 8, { radius: 4, opacity: 45, id: `${k}r` }), txt('text', role, l, x + 30, y + 256, 384, 116, 40, { ...CEN, ...MID, lineHeight: 1.2, ...at(`${k}l`) })]; }), foot('bg:0', 3, N)]],
+    ['bg:0', [airy(), lead('bg:0', 'Bizi *neler* bekliyor?', 'fa-et'), sign('bg:0', M, 60, 420, 76),
+      [['08', 'Yeni yıl buluşması', 'Genel müdürlük · 10.00'], ['15', 'Liderlik eğitimi', 'Çevrim içi · 14.00'], ['22', 'Kariyer günü', 'Kampüs · tüm gün'], ['29', 'Gönüllülük günü', 'Şehir dışı · 09.00']].map(([d, t, w], i) => { const y = 390 + i * 214; const k = `fa-e${i + 1}`; return [card(M, y, CW, 192, { id: `${k}g` }), R('primary', M + 22, y + 21, 150, 150, { radius: 40, id: `${k}b` }),
+        big('primary', d, M + 22, y + 34, 150, 76, 72, { ...CEN, ...at(`${k}d`) }), txt('text', 'primary', 'OCA', M + 22, y + 114, 150, 42, 32, { ...CEN, ...MID, ...at(`${k}m`) }), txt('text', onCard, t, M + 206, y + 24, CW - 246, 84, 44, { ...LOW, lineHeight: 1.05, ...at(`${k}t`) }), txt('text', onCard, w, M + 206, y + 116, CW - 246, 48, 34, { ...MID, weight: 500, ...at(`${k}w`) })]; }), foot('bg:0', 4, N)]],
+    ['primary', [D(BURST, 'secondary:1', 660, 730, 500, 500), sign('primary', M, 60, 420, 76), title('primary', 'Gelecek sayıda *görüşmek* üzere', M, 220, CW, 380, 140, { ...MID, ...hl('secondary:1') }), body('primary', 'Önerilerini ve haberlerini bize ilet; bir sonraki sayıda sen ol.', M, 630, 760, 180, 44), pill('bg:0', 'Bize yaz', M, 850, 380, 116), foot('primary', 5, N)]]
+  ]);
 }
 
-// 6) Duyuru · ferah mavi (tek görsel): tam fotoğraf, alttan maviye geçiş, cam etkili tarih kartı
-function airyAnnounce() {
-  return { id: 'hazir-bulten-ferah-duyuru', name: 'Bülten · Duyuru (ferah mavi)', kind: 'post', data: { format: '4:5', slides: [
-    { bg: BLUE, bgRole: 'primary', layers: [
-      PH(0, 0, W, H, { radius: 0 }),
-      R(0, 560, W, 790, DEEP, { fixed: true, gradient: { type: 'linear', angle: 90, stops: [{ c: BLUE, p: 0, a: 0, colorRole: 'primary' }, { c: BLUE, p: 55, a: 88, colorRole: 'primary' }, { c: DEEP, p: 100, a: 100, colorRole: 'dark' }] } }),
-      R(M, 64, 240, 84, '#ffffff', { radius: 24, opacity: 90 }),
-      LOGO(M + 20, 72, 200, 68),
-      ...pill('Yeni sayı yayında', M, 860, 340, { dark: true }),
-      T('title', 'Aralık bülteni *şimdi* yayında', M, 950, CW, 76, '#ffffff', HEAD, { weight: 800, highlight: MID, highlightRole: 'secondary:0', fontRole: 'heading', lineHeight: 1.05, maxH: 170 }),
-      T('body', 'Ayın haberleri, bizden hikâyeler ve etkinlik takvimi bu sayıda.', M, 1140, 760, 28, '#e3eefa', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.45, maxH: 90 }),
-      R(W - M - 170, 1100, 170, 170, '#ffffff', { radius: 32, opacity: 92 }),
-      T('title', '12', W - M - 170, 1122, 170, 76, BLUE, HEAD, { weight: 800, align: 'center', colorRole: 'primary', lineHeight: 1 }),
-      T('topic', 'SAYI', W - M - 170, 1212, 170, 20, DEEP, SANS, { weight: 700, letterSpacing: 4, align: 'center' })
-    ] }
-  ] } };
-}
+// 6) Duyuru · ferah (tek görsel)
+const airyAnnounce = () => make('hazir-bulten-ferah-duyuru', 'Bülten · Duyuru (ferah mavi)', 'post', '4:5', [['primary', [PH(0, 0, W, 860, { scene: 'tepe' }), C('primary', -260, 640, 1600, { locked: true, fixed: true }), tag(M, 60), C('secondary:1', 760, 560, 250), T('stat', '12', 780, 600, 210, 110, '#ffffff', { font: 'Outfit', weight: 800, ...CEN, lineHeight: 1, maxH: 116, vAlign: 'middle', auto: 'secondary:1', fontRole: 'heading' }), txt('text', 'secondary:1', 'Sayı', 790, 716, 190, 50, 36, { ...CEN, fixed: true }),
+  title('primary', 'Aralık bülteni *yayında*', M, 800, CW, 260, 116, { ...MID, ...hl('secondary:1') }), body('primary', 'Ayın haberleri, bizden hikâyeler ve etkinlik takvimi bu sayıda.', M, 1080, CW, 106, 38), pill('bg:0', 'Hemen oku', M, 1204, 360, 100), small('primary', 'markan.com', 560, 1232, 436, { ...RIGHT, size: 36 })]]]);
 
 export const NEWSLETTER_TEMPLATES = [monthly(), weekly(), brief(), announce(), airyMonthly(), airyAnnounce()];
