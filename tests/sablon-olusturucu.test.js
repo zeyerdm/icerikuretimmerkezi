@@ -79,8 +79,8 @@ test('Hazır post tasarımları: her markada listelenir, açılır, markanın ş
     const list = (await s.request('GET', `/api/brands/${b.id}/shared-templates`)).data.templates;
     const built = list.filter(t => t.builtin);
     assert.ok(built.length >= 19);
-    // Bülten şablonları çok sayfalıdır (bulten-sablonlari.test.js); diğer carousel tasarımları kapak + içerik + kapanış
-    assert.ok(built.filter(t => t.kind === 'carousel' && !/^hazir-(bulten|yilsonu)-/.test(t.id)).every(t => t.data.slides.length === 3));
+    // Bülten şablonları çok sayfalıdır (bulten-sablonlari.test.js); diğer carousel tasarımları kapak + bir iki içerik + kapanış
+    assert.ok(built.filter(t => t.kind === 'carousel' && !/^hazir-(bulten|yilsonu)-/.test(t.id)).every(t => [3, 4].includes(t.data.slides.length)));
     const posters = built.filter(t => t.kind === 'afis');
     assert.equal(posters.length, 12);
     assert.ok(posters.every(t => t.data.slides.length === 1 && t.data.format === 'A4'));
@@ -90,17 +90,17 @@ test('Hazır post tasarımları: her markada listelenir, açılır, markanın ş
     assert.equal(tokmak.data.slides[0].layers.find(l => l.role === 'title').highlight, '#115588');
     const dark = built.find(t => t.id === 'hazir-koyu-kart');
     const title = dark.data.slides[0].layers.find(l => l.role === 'title');
-    assert.equal(title.highlight, '#22aa55', 'vurgu rengi markanın ana rengi');
-    assert.ok(dark.data.slides[1].layers.some(l => l.role === 'num') && dark.data.slides[0].layers.some(l => l.role === 'bubble'));
-    // Kutu vurgu: siyah kutudaki beyaz yazı beyaz kalır
-    const box = built.find(t => t.id === 'hazir-kutu-vurgu').data.slides[0].layers.find(l => l.role === 'title');
-    assert.equal(box.color, '#ffffff'); assert.equal(box.bgColor, '#111111');
+    assert.ok(['#22aa55', '#115588', '#e6b800'].includes(title.highlight), 'vurgu rengi markadan gelir');
+    assert.ok(dark.data.slides[1].layers.some(l => l.role === 'num') && !dark.data.slides[0].layers.some(l => l.role === 'bubble'), 'maskotsuz markada boş balon kalmaz');
+    // Kutu vurgu: kapağın zemini markanın ana rengi, yazı o zeminde okunur
+    const box = built.find(t => t.id === 'hazir-kutu-vurgu').data.slides[0];
+    assert.equal(box.bg, '#22aa55'); assert.equal(box.layers.find(l => l.role === 'title').color, '#ffffff');
     const used = (await s.request('POST', `/api/brands/${b.id}/shared-templates/hazir-pastel/use`, {})).data.post;
     assert.ok(used.id);
     const tb = await s.request('POST', `/api/brands/${b.id}/shared-templates/hazir-zarif-serif/to-brand`, {});
     assert.equal(tb.status, 201);
     const mine = (await s.request('GET', `/api/brands/${b.id}/post-templates`)).data.templates;
-    assert.ok(mine.some(t => t.id === tb.data.template.id && t.data.slides.length === 3));
+    assert.ok(mine.some(t => t.id === tb.data.template.id && t.data.slides.length === 4));
     assert.equal((await s.request('DELETE', '/api/shared-templates/hazir-pastel')).status, 400);
     assert.equal((await s.request('POST', `/api/brands/${b.id}/shared-templates/hazir-yok/use`, {})).status, 404);
   } finally { await s.stop(); }

@@ -35,7 +35,7 @@ const lumOf = hex => { const n = parseInt(String(hex).slice(1), 16); const [r, g
 const satOf = hex => { const n = parseInt(String(hex).slice(1), 16); const v = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; const mx = Math.max(...v); const mn = Math.min(...v); return mx ? (mx - mn) / mx : 0; };
 // Karşıtlık rolleri (seri şablonları): zemin markanın en koyu rengi, vurgu o zeminde en iyi okunan canlı renk, açık zemin en açık renk.
 // Markada uygun renk yoksa şablonun kendi rengi kalır (açık zemine açık renk gelmez).
-function contrastRole(b, k, fallback) {
+function contrastRole(b, k, fallback, fresh) {
   const c = b.colors || {};
   const main = [c.primary, ...(c.secondary || [])].filter(h => HEX.test(h || ''));
   const all = [...main, c.heading, c.body, ...(c.backgrounds || [])].filter(h => HEX.test(h || ''));
@@ -44,19 +44,25 @@ function contrastRole(b, k, fallback) {
   const darkOk = lumOf(dark) <= 0.2;
   if (k === 'dark') return darkOk ? dark : fallback;
   if (k === 'light') { const l = [...all].sort((x, y) => lumOf(y) - lumOf(x))[0]; return lumOf(l) >= 0.75 ? l : fallback; }
-  const base = darkOk ? dark : fallback;
+  const base = darkOk ? dark : fresh ? '#1b1f3b' : fallback; // markada koyu renk yoksa vurgu, koyu zeminde aranır
   const ratio = h => (Math.max(lumOf(h), lumOf(base)) + 0.05) / (Math.min(lumOf(h), lumOf(base)) + 0.05);
   const ok = main.filter(h => norm(h) !== norm(base) && ratio(h) >= 3 && satOf(h) >= 0.2).sort((x, y) => satOf(y) - satOf(x))[0];
   return ok || fallback;
 }
-function roleColor(b, role, fallback) {
+function roleColor(b, role, fallback, fresh) {
   const c = b.colors || {};
   const [k, i] = String(role).split(':');
-  if (k === 'dark' || k === 'accent' || k === 'light') return contrastRole(b, k, fallback);
+  if (k === 'dark' || k === 'accent' || k === 'light') return contrastRole(b, k, fallback, fresh);
   const pick = k === 'primary' ? c.primary : k === 'secondary' ? (c.secondary || [])[Number(i)] || (c.secondary || [])[0] || c.primary
     : k === 'bg' ? (c.backgrounds || [])[Number(i)] || (c.backgrounds || [])[0] : k === 'heading' ? c.heading : k === 'body' ? c.body : null;
   return HEX.test(pick || '') ? pick : fallback;
 }
+
+const ratioOf = (x, y) => (HEX.test(x || '') && HEX.test(y || '') ? (Math.max(lumOf(x), lumOf(y)) + 0.05) / (Math.min(lumOf(x), lumOf(y)) + 0.05) : 21);
+// Yazının zeminini belirleyen şekil: saydam kutu ve ışıma (tamamı yarı saydam gradyan) zemin sayılmaz
+const solid = x => (x.opacity == null || x.opacity >= 50) && !(x.gradient && (x.gradient.stops || []).every(st => st.a != null && st.a < 50));
+// Simge rengi için şablonların kendi paleti (marka rengi boşsa)
+const SUB = { 'secondary:0': '#2f5d62', 'secondary:1': '#f2b880' };
 
 const PH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 15.5l-5-5-8 9"/></svg>';
 export function createSharedTemplateService({ db, ownerId, brands, assets }) {
@@ -110,25 +116,37 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
     if (cand.length > 1) for (const r of db.prepare('SELECT data FROM posts WHERE brand_id = ?').all(b.id)) for (const a of cand) if (String(r.data).includes(a.id)) used.set(a.id, used.get(a.id) + 1);
     const stockPool = cand.map((a, i) => [a, i]).sort((x, y) => used.get(x[0].id) - used.get(y[0].id) || x[1] - y[1]).map(x => x[0]).slice(0, 12);
     let stockAt = 0;
+    // Yenilenen şablonlar (fresh): saydam ışıma yazı zemini sayılmaz, okunmayan vurgu yazının renginde kalır. Diğerlerinin görünümü değişmez.
+    const fresh = !!tpl.fresh; const role = (r, fb) => roleColor(b, r, fb, fresh); const ground = x => !fresh || solid(x);
     const slides = tpl.slides.map(s => {
-      const bg = s.bgRole ? roleColor(b, s.bgRole, s.bg) : s.bg;
+      const bg = s.bgRole ? role(s.bgRole, s.bg) : s.bg;
       const layers = [];
       for (const l of s.layers) {
+        // Markada maskot/logo yoksa: isteğe bağlı görsel atlanır, yerine şablonun kendi çizimi gelir
+        if ((l.ifMissing && files[l.ifMissing]) || (l.ifHas && !files[l.ifHas]) || (l.optional && !files[l.imageRole])) continue;
         const o = Object.assign({}, l);
-        if (o.colorRole) o.color = roleColor(b, o.colorRole, o.color);
-        if (o.highlightRole) o.highlight = roleColor(b, o.highlightRole, o.highlight);
-        if (o.bgColorRole) o.bgColor = roleColor(b, o.bgColorRole, o.bgColor);
-        if (o.strokeColorRole) o.strokeColor = roleColor(b, o.strokeColorRole, o.strokeColor);
+        if (o.colorRole) o.color = role(o.colorRole, o.color);
+        // Süs, zeminle aynı renge düşerse (markanın tek rengi varsa) görünür bir tona çekilir
+        const floor = o.on ? role(o.on, SUB[o.on] || bg) : bg;
+        if (o.deco && ratioOf(o.color, floor) < 1.25) {
+          const lum = lumOf(floor);
+          o.color = lum > 0.8 ? '#1b1f3b' : '#ffffff'; o.opacity = Math.min(o.opacity || 100, lum > 0.8 ? 14 : lum > 0.45 ? 48 : 22); delete o.gradient;
+        }
+        // Renkli şeklin üstündeki simge, o rengin üstünde okunan tonda çizilir
+        if (o.auto) o.color = readableOn(role(o.auto, SUB[o.auto] || '#1b1f3b'));
+        if (o.highlightRole) o.highlight = role(o.highlightRole, o.highlight);
+        if (o.bgColorRole) o.bgColor = role(o.bgColorRole, o.bgColor);
+        if (o.strokeColorRole) o.strokeColor = role(o.strokeColorRole, o.strokeColor);
         if (o.gradient && Array.isArray(o.gradient.stops)) {
           o.gradient = Object.assign({}, o.gradient, {
-            stops: o.gradient.stops.map(st => st.colorRole ? Object.assign({ c: roleColor(b, st.colorRole, st.c), p: st.p }, st.a != null ? { a: st.a } : {}) : st)
+            stops: o.gradient.stops.map(st => st.colorRole ? Object.assign({ c: role(st.colorRole, st.c), p: st.p }, st.a != null ? { a: st.a } : {}) : st)
           });
         }
         // Rolsüz beyaz/koyu yazı, altındaki yeni renkte (en üstteki şekil ya da slayt zemini) okunmaz kaldıysa okunur renge çekilir
         if (o.type === 'text' && !o.colorRole && !o.bgColor && ['#ffffff', '#1b1f3b', '#000000'].includes(norm(o.color))) {
           const cx = o.x + (o.w || 0) / 2;
           const cy = o.y + (o.size || 40) / 2;
-          const under = [...layers].reverse().find(x => x.type === 'shape' && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
+          const under = [...layers].reverse().find(x => x.type === 'shape' && ground(x) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
           const behind = under ? under.color : bg;
           const want = readableOn(behind);
           if ((norm(o.color) === '#ffffff') !== (want === '#ffffff')) o.color = want;
@@ -136,9 +154,15 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
         // Marka rengine boyanan yazı, altındaki renkte kayboluyorsa (açık zeminde açık renk gibi) okunur renge çekilir
         if (o.type === 'text' && o.colorRole && !o.bgColor && HEX.test(o.color || '')) {
           const cx = o.x + (o.w || 0) / 2; const cy = o.y + (o.size || 40) / 2;
-          const under = [...layers].reverse().find(x => x.type === 'shape' && HEX.test(x.color || '') && (x.opacity == null || x.opacity >= 50) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
+          const under = [...layers].reverse().find(x => x.type === 'shape' && HEX.test(x.color || '') && (x.opacity == null || x.opacity >= 50) && ground(x) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
           const behind = under ? under.color : bg;
           if (HEX.test(behind || '')) { const a = lumOf(o.color); const c2 = lumOf(behind); if ((Math.max(a, c2) + 0.05) / (Math.min(a, c2) + 0.05) < 2.4) o.color = readableOn(behind); }
+        }
+        // Vurgulu kelime zeminde kayboluyorsa yazının kendi renginde kalır
+        if (fresh && o.type === 'text' && o.highlight) {
+          const cx = o.x + (o.w || 0) / 2; const cy = o.y + (o.maxH || o.size || 40) / 2;
+          const under = [...layers].reverse().find(x => x.type === 'shape' && HEX.test(x.color || '') && solid(x) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
+          if (ratioOf(o.highlight, under ? under.color : bg) < 2.2) o.highlight = o.color;
         }
         if (o.type === 'text' && o.fontRole) o.font = (o.fontRole === 'heading' ? f.heading : f.body) || o.font;
         if (o.type === 'text' && typeof o.text === 'string' && o.text.includes('{{BRAND}}')) {
@@ -168,6 +192,7 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
             continue;
           }
         }
+        delete o.optional; delete o.ifMissing; delete o.ifHas; delete o.deco; delete o.on; delete o.auto;
         delete o.colorRole; delete o.fontRole; delete o.imageRole; delete o.highlightRole; delete o.bgColorRole; delete o.strokeColorRole;
         layers.push(o);
       }

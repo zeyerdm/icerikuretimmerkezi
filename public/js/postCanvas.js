@@ -35,7 +35,8 @@ export function vectorUrl(l) {
 export async function prepareSlide(slide) {
   const fonts = [...new Set(slide.layers.filter(l => l.type === 'text').map(l => l.font))];
   await loadFonts(fonts);
-  try { await Promise.all(fonts.flatMap(f => [400, 700].map(w => document.fonts.load(`${w} 40px "${f}"`, 'AaZz ğüşıöç ĞÜŞİÖÇ 0123')))); } catch { /* yedek yazı tipi */ }
+  try { // Kullanılan bütün kalınlıklar beklenir; yoksa ilk çizim ve indirilen görsel yedek yazı tipiyle çıkar
+    await Promise.all(fonts.flatMap(f => [...new Set([400, 700, ...slide.layers.filter(l => l.type === 'text' && l.font === f).map(l => l.weight || 700)])].map(w => document.fonts.load(`${w} 40px "${f}"`, 'AaZz ğüşıöç ĞÜŞİÖÇ 0123')))); } catch { /* yedek yazı tipi */ }
   await Promise.all([...slide.layers.filter(l => l.type === 'image').map(l => loadImage(l.src)), ...slide.layers.filter(l => l.type === 'vector').map(l => loadImage(vectorUrl(l))), slide.bgImage ? loadImage(slide.bgImage.src) : null]);
 }
 
@@ -137,13 +138,17 @@ export function fitText(ctx, l) {
   if (l.type !== 'text' || !(l.maxH > 0)) return l;
   let size = l.size;
   // Okunurluk için en fazla %30 küçültülür; daha fazlası taşma sayılır ve Kontrol panelinde kısaltma önerilir
-  const min = Math.max(12, Math.round(l.size * 0.7));
+  // (kutusuna hizalı dev başlıklar %40'a kadar inebilir: 200 px'lik yazı 80 px'te de rahat okunur)
+  const min = Math.max(12, Math.round(l.size * (l.vAlign ? 0.4 : 0.7)));
   for (;;) {
     const n = lineCount(ctx, Object.assign({}, l, { size }));
     if (n * size * lh(l) <= l.maxH || size <= min) break;
     size = Math.max(min, size - 2);
   }
-  return size === l.size ? l : Object.assign({}, l, { size });
+  // Kutunun ortasına / tabanına oturan yazı: kısa metinde boşluk altta değil üstte kalır
+  const free = l.vAlign ? Math.max(0, l.maxH - lineCount(ctx, Object.assign({}, l, { size })) * size * lh(l)) : 0;
+  if (!free) return size === l.size ? l : Object.assign({}, l, { size });
+  return Object.assign({}, l, { size, y: l.y + Math.round(l.vAlign === 'middle' ? free / 2 : free) });
 }
 
 // Yazının gerçek yüksekliği (sığdırma sonrası): taşma denetimi için
