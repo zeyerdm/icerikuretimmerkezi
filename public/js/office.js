@@ -104,6 +104,7 @@ export function teamPanel(id, d, audit = '') {
   const s = statusOf(id, d); const r = d.office && d.office[id]; const acts = [];
   if (id === 'sen') { if (d.counts.late) acts.push(btn('data-crew="late"', `${d.counts.late} gecikeni göster`)); if (d.counts.wait) acts.push(btn('data-crew="wait"', `${d.counts.wait} onayı göster`)); }
   if (id === 'koordinator') acts.push(btn('data-crew="komut"', 'Komut yaz', true), '<a class="btn btn-sm" href="#/koordinator">Görevler ve takvim</a>');
+  if (id === 'tasarimci') acts.push(btn('data-crew="denetle"', 'Şablonları denetle'));
   if (id === 'fikirci' && r) acts.push(...r.pendingBrands.map(b => btn(`data-ideas="${esc(b.id)}"`, `${b.name}: ${b.n} fikri aç`)));
   if (r && r.approve) acts.push(btn('data-crew="wait"', 'Onay bekleyenleri göster'));
   if (r && r.queue && r.queue.brandId && r.queue.waiting + r.queue.working + r.queue.permit + r.queue.failed) acts.push(`<a class="btn btn-sm" href="#/m/${esc(r.queue.brandId)}/${id === 'yazar' ? 'prompt' : 'post'}">Üretim kuyruğunu aç</a>`);

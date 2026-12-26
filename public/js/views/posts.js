@@ -13,7 +13,8 @@ import { exportText } from '../exportState.js';
 import { vibrantPalette } from '../colors.js';
 import { filesToZip } from '../zip.js';
 import { openColorPicker, gradCss } from '../colorPicker.js';
-import { checkDesign, applyFix } from '../designCheck.js';
+import { checkDesign, applyFix, layoutIssues } from '../designCheck.js';
+import { openTemplateAudit } from '../templateAudit.js';
 import { svgUrl } from '../stockPacks.js';
 import { TEMPLATE_BACKGROUNDS } from '../templateBackgrounds.js';
 import { previewSlideWithSamples } from '../templateSamples.js';
@@ -208,7 +209,7 @@ export async function renderPosts(view, brand, sub) {
   // Bülten şablonları (aylık / haftalık bülten, gündem notu, yeni sayı duyurusu) kendi kategorisinde ve en başta
   const shCatOf = t => (t.builtin ? (String(t.id).startsWith('hazir-bulten-') ? 'Bülten' : String(t.id).startsWith('hazir-story-') ? 'Duyuru story' : String(t.id).startsWith('hazir-yilsonu-') ? 'Yıl sonu' : t.kindLabel) : 'Markalardan');
   const shCats = [...sharedTpls.reduce((m, t) => m.set(shCatOf(t), (m.get(shCatOf(t)) || 0) + 1), new Map())].sort((a, b) => (a[0] === 'Markalardan') - (b[0] === 'Markalardan') || (b[0] === 'Bülten') - (a[0] === 'Bülten') || b[1] - a[1]);
-  view.insertAdjacentHTML('beforeend', `<section class="card mt-4"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span><button type="button" class="btn btn-sm btn-ghost" id="sh-stock" title="Şablonlardaki fotoğraf alanlarını markana uygun stok fotoğraflarla doldurur">${icon('image')} Şablon görselleri</button></div>
+  view.insertAdjacentHTML('beforeend', `<section class="card mt-4"><div class="card-head sh-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span><button type="button" class="btn btn-sm btn-ghost" id="sh-stock" title="Şablonlardaki fotoğraf alanlarını markana uygun stok fotoğraflarla doldurur">${icon('image')} Şablon görselleri</button><button type="button" class="btn btn-sm btn-ghost" id="sh-audit" title="Okunmayan yazı, taşma ve boş alan aranır; yapay zekâ kullanılmaz">${icon('check')} Şablonları denetle</button></div>
     ${sharedTpls.length ? `<div class="chips mb-3" id="sh-cats" role="group" aria-label="Şablon kategorisi"><button type="button" class="chip active" data-sh-cat="">Tümü <small>${sharedTpls.length}</small></button>${shCats.map(([k, n]) => `<button type="button" class="chip" data-sh-cat="${esc(k)}">${esc(k)} <small>${n}</small></button>`).join('')}</div><div class="post-grid" id="sh-grid">${sharedTpls.map(t => `<div class="post-card tpl-card" data-sh-item="${esc(shCatOf(t))}">
       <div class="post-thumb"><canvas data-shared-thumb="${esc(t.id)}" aria-hidden="true"></canvas></div>
       <div class="strong truncate">${t.builtin ? '<span class="badge">Hazır</span> ' : ''}${esc(t.name)}</div><div class="xsmall muted">${esc(t.kindLabel)} · ${(t.data && t.data.slides.length) || 1} slayt${t.sourceBrandName ? ` · ${esc(t.sourceBrandName)} markasından` : ''}</div>
@@ -252,6 +253,7 @@ export async function renderPosts(view, brand, sub) {
     for (const it of picks) { try { await api.stockImportPhoto(brand.id, it.provider, it.id); n++; } catch (err) { if (!n) throw err; } }
     return n;
   };
+  view.querySelector('#sh-audit').addEventListener('click', () => openTemplateAudit(brand.id));
   const shStockBtn = view.querySelector('#sh-stock');
   if (shStockBtn) shStockBtn.addEventListener('click', () => openModal({ title: 'Şablon görselleri', submitLabel: 'Görselleri getir',
     body: `<p class="small muted mb-3">Yazdığın konuda 8 stok fotoğraf markanın kütüphanesine iner; şablonlardaki fotoğraf alanları bunlarla dolar.</p><div class="field"><label for="shs-q">Ne fotoğrafı?</label><input class="input" id="shs-q" name="q" required minlength="2" maxlength="100" value="${esc(brand.sector || '')}" placeholder="Ör. zeytin, kahve, ofis, doğa"></div>`,
@@ -1217,6 +1219,8 @@ async function renderEditor(view, brand, id, models) {
   let guides = []; // sürüklerken mıknatısın tuttuğu hizalama çizgileri
   let dirty = false;
   let panel = 'metin';
+  // Şablon denetiminden gelindiyse Kontrol paneli açık başlar (bir kez)
+  try { if (sessionStorage.getItem('ium.editor.panel') === 'kontrol') { panel = 'kontrol'; sessionStorage.removeItem('ium.editor.panel'); } } catch { /* ilk panel */ }
   let zoom = 100;
   let assetCache = null;
   const format = () => meta.formats[data.format];
@@ -2071,7 +2075,8 @@ async function renderEditor(view, brand, id, models) {
     const head = `<h3 class="ed-panel-title">${esc(title)}</h3>`;
     if (panel === 'kontrol') {
       const lock = brand.designLock || {};
-      const issues = checkDesign(data, brand, format(), lock);
+      // Şablon düzenlenirken Tasarımcı'nın düzen bulguları da (boş alan, küçük yazı) burada görünür
+      const issues = [...checkDesign(data, brand, format(), lock), ...(post.editingTemplate ? layoutIssues(data, format()) : [])];
       const lv = { error: 'Hata', warn: 'Uyarı', info: 'Öneri' };
       const fixable = issues.filter(i => i.fix && i.level !== 'info');
       const ckItem = (it, i) => `<li class="ck-item ck-${it.level}"><span class="ck-dot" aria-hidden="true"></span><div class="grow"><div class="small">${esc(it.msg)}</div><div class="xsmall muted">Sayfa ${it.slide + 1} · ${lv[it.level]}</div></div>

@@ -3384,3 +3384,15 @@ body.kd-on .ai-widget, body.kd-on .radial-fab, body.editor-mode .kd-panel { disp
 .lk-state { justify-self: start; padding: 3px 10px; border-radius: 999px; font-size: var(--t-xs); font-weight: 700; background: var(--surface-2); color: var(--ink-2); } .lk-state.ok { background: #e3f6ec; color: #14653f; } .lk-state.warn { background: #fdf1d6; color: #7a4b00; } .lk-state.bad { background: #fde6e8; color: #a01d2c; }
 @media (max-width: 640px) { .lk-add .row-between, .lk-head { flex-direction: column; align-items: stretch; } }
 @media (max-width: 900px) { .lk-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; } .lk-main { grid-column: 1 / -1; } .lk-date { grid-column: 1; } .lk-acts { grid-column: 2; grid-row: 2 / span 2; } .lk-tools .row { width: 100%; } .lk-tools .input { flex: 1; width: auto; min-width: 0; } }
+
+/* Şablon denetimi (Tasarımcı) */
+.ta-modal { width: min(720px, 100%); } body:has(.ta-modal) .ai-fab { visibility: hidden; }
+.sh-head { flex-wrap: wrap; gap: 6px 10px; }
+.ta { display: grid; gap: 12px; } .ta .field { margin: 0; }
+.ta-sum { display: flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); font-size: var(--t-sm); } .ta-sum svg { flex: none; width: 18px; height: 18px; }
+.ta-sum.is-ok { color: #065f46; background: #ecfdf5; } .ta-sum.is-bad { color: #92400e; background: #fffbeb; }
+.ta-list { margin: 0; padding: 0; list-style: none; }
+.ta-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); } .ta-row:first-child { border-top: 0; }
+.ta-row > canvas { flex: none; width: 72px; height: 90px; object-fit: contain; border-radius: 8px; background: var(--surface-2); } .ta-row > .btn { flex: none; }
+.ta-body { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; } .ta-body ul { margin: 4px 0 0; padding-left: 18px; font-size: var(--t-sm); } .ta-body details { margin-top: 4px; }
+@media (max-width: 560px) { .ta-row { flex-wrap: wrap; } .ta-row > .btn { flex: 1 0 100%; } }
