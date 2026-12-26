@@ -40,6 +40,8 @@ import { renderWeeklyGuides } from './views/brandBook.js';
 import { renderWorkLists } from './views/workLists.js';
 import { renderBulletin } from './views/bulletin.js';
 import { mountAssistant } from './assistantWidget.js';
+import { coordinatorButton, coordinatorOnRoute, initCoordinator } from './coordinator.js';
+import { renderCoordinator } from './views/coordinator.js';
 import { initFx } from './fx.js';
 import { initI18n } from './i18n.js';
 import { enhanceMics, dictationSupported } from './dictation.js';
@@ -117,6 +119,7 @@ export const go = hash => { if (location.hash === hash) route(); else location.h
 
 export const CENTER_NAV = [
   { hash: '#/', label: 'Yönetim Merkezi', icon: 'home', page: 'center' },
+  { hash: '#/koordinator', label: 'Koordinatör', icon: 'tasks', page: 'coordinator' },
   { hash: '#/markalar', label: 'Markalar', icon: 'brands', page: 'brands' },
   { hash: '#/ajanda', label: 'Ajanda', icon: 'calendar', page: 'desk' },
   { hash: '#/analizler', label: 'Analizler', icon: 'chart', page: 'analytics' },
@@ -178,7 +181,7 @@ const BRAND_GROUPS = [['yonetim', 'Marka yönetimi'], ['uretim', 'İçerik üret
 const GROUP_KEY = 'ium.nav.closed';
 function closedGroups() { try { return JSON.parse(localStorage.getItem(GROUP_KEY) || '[]'); } catch { return []; } }
 
-const CENTER_TITLES = { center: 'Genel bakış', brands: 'Markalar', calendar: 'İçerik Takvimi', tasks: 'Görevler', notes: 'Notlar', analytics: 'Analizler', settings: 'Ayarlar', errors: 'Hata günlüğü', elementsAdmin: 'Öğe kütüphanesi', licenses: 'Lisanslar', desk: 'Ajanda', trash: 'Çöp kutusu', newBrand: 'Yeni marka', ai: 'Yapay zekâ' };
+const CENTER_TITLES = { center: 'Genel bakış', coordinator: 'Koordinatör', brands: 'Markalar', calendar: 'İçerik Takvimi', tasks: 'Görevler', notes: 'Notlar', analytics: 'Analizler', settings: 'Ayarlar', errors: 'Hata günlüğü', elementsAdmin: 'Öğe kütüphanesi', licenses: 'Lisanslar', desk: 'Ajanda', trash: 'Çöp kutusu', newBrand: 'Yeni marka', ai: 'Yapay zekâ' };
 
 export function parseRoute(hash = location.hash || '#/') {
   let m;
@@ -304,6 +307,7 @@ export function renderChrome() {
         ${brand ? '<option value="__center">← Yönetim Merkezi</option>' : ''}
       </select>` : ''}
     <button type="button" class="btn btn-ghost btn-sm icon-btn theme-btn" id="theme-toggle" aria-label="Tema değiştir"></button>
+    ${coordinatorButton()}
     <button type="button" class="btn btn-ghost btn-sm kbd-btn" id="palette-open" title="Komut paleti (Ctrl+K)">${icon('search')}<span>Ara / komut</span><kbd>Ctrl K</kbd></button>
     <span id="bell-slot"></span>
     ${aiPill}`;
@@ -315,6 +319,7 @@ export function renderChrome() {
     slot.querySelector('#bell').addEventListener('click', () => openSummary(summary));
   });
   document.getElementById('palette-open').addEventListener('click', openPalette);
+  coordinatorOnRoute();
   document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
   applyTheme();
   const sw = document.getElementById('brand-switch');
@@ -382,6 +387,7 @@ export async function route() {
       return;
     }
     if (r.page === 'center') { await renderCenter(view); maybeStartTour(); }
+    else if (r.page === 'coordinator') renderCoordinator(view);
     else if (r.page === 'brands') await renderBrands(view);
     else if (r.page === 'newBrand') await renderOnboard(view);
     else if (r.page === 'calendar') await renderCalendar(view, {});
@@ -429,6 +435,7 @@ async function start() {
   // Gözlemci geri çağrısı mikro görevdir: alan, kullanıcı (ya da test) ona yazmadan önce sarılır; yazarken taşınıp odak kaybolmaz.
   if (dictationSupported) { new MutationObserver(() => enhanceMics(document)).observe(document.body, { childList: true, subtree: true }); }
   await route();
+  initCoordinator();
   showDailyOnce();
   startNotifier();
 }

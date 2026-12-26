@@ -1109,6 +1109,24 @@ const MIGRATIONS = [
   BEGIN
     UPDATE contents SET scheduled_at = COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', NEW.scheduled_at, CASE WHEN NEW.scheduled_at GLOB '*T*[+-][0-9][0-9]:[0-9][0-9]' THEN '+0 hours' ELSE '-3 hours' END), scheduled_at) WHERE id = NEW.id;
   END;
+  `,
+  // Koordinatör: yarım kalan komutlar, cevap bekleyen sorular ve komut geçmişi. Görev ve içerik burada tutulmaz; yalnız ne istendiği ve ne yapıldığı.
+  `
+  CREATE TABLE coordinator_commands (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    brand_id TEXT REFERENCES brands(id) ON DELETE CASCADE,
+    text TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'acik',
+    slots TEXT NOT NULL,
+    result TEXT,
+    summary TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    done_at TEXT
+  );
+  CREATE INDEX idx_coordinator_open ON coordinator_commands(owner_id, status, created_at);
+  CREATE INDEX idx_coordinator_done ON coordinator_commands(owner_id, done_at);
   `
 ];
 

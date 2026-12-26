@@ -10,6 +10,7 @@ import { deskCounts } from '../stats.js';
 import { isTaskLate, localDay } from '../rules.js';
 import { contentModal, taskModal, noteModal } from './forms.js';
 import { mountDesk } from './approvalDesk.js';
+import { mountDaily } from '../coordinator.js';
 import { teamStrip, teamNote, scoutNote } from '../office.js';
 
 export async function renderCenter(view) {
@@ -42,6 +43,7 @@ export async function renderCenter(view) {
           <button class="btn btn-primary" data-act="plan">${icon('plus')}İçerik planla</button>
         </div></header>
       <section class="card cx-stats" id="cx-stats" aria-label="Bütün markaların durumu"></section>
+      <section class="card kd-day" id="kd-day" aria-label="Koordinatör özeti"></section>
       <section class="cx-team" id="cx-team" aria-label="Dijital ekibin"></section>
       <div class="cx-grid"><section class="card apdesk" id="apdesk" aria-label="Markalar"></section>
         <section class="card cx-side" id="cx-side" aria-label="Yayın planı"></section></div>` : `
@@ -84,6 +86,7 @@ export async function renderCenter(view) {
     const side = () => { view.querySelector('#cx-side').innerHTML = weekPlan(d.week.days) + nextUp(d.upcoming); };
     side();
     team(view.querySelector('#cx-team'));
+    mountDaily(view.querySelector('#kd-day'));
     mountDesk(deskBox, view.querySelector('#cx-stats'), d, {
       refresh: () => renderCenter(view),
       onChange: async () => {

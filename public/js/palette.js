@@ -4,6 +4,7 @@ import { api } from './api.js';
 import { esc, icon, toast } from './ui.js';
 import { state, activeBrand, go, route, CENTER_NAV, BRAND_NAV } from './app.js';
 import { contentModal, taskModal, noteModal } from './views/forms.js';
+import { openCoordinator } from './coordinator.js';
 
 const norm = s => String(s || '').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
 
@@ -15,6 +16,7 @@ export function commands() {
   const saved = () => { toast('Kaydedildi.'); route(); };
   if (state.brands.length) {
     act('plan', brand ? `İçerik planla (${brand.name})` : 'İçerik planla', 'calendar', () => contentModal({ brandId: brand && brand.id, onSaved: saved }), 'takvim yayin gonderi ekle yeni');
+    act('coordinator', 'Koordinatör\'e komut yaz', 'tasks', openCoordinator, 'panel gorev tasi ertele bitti');
     act('task', 'Görev ekle', 'tasks', () => taskModal({ brandId: brand && brand.id, onSaved: saved }), 'yapilacak is yeni');
   }
   act('note', 'Not al', 'notes', async () => {

@@ -1,7 +1,8 @@
 // Sunucu API istemcisi: tüm istekler buradan geçer, hatalar tek biçimde fırlatılır.
 import { askAi } from './aiPermit.js';
-import { STAGES } from './rules.js';
+import { STAGES, localDay } from './rules.js';
 import { startOfDay, startOfWeek } from './ui.js';
+const here = () => ({ day: localDay(), tz: -new Date().getTimezoneOffset() });
 export class ApiError extends Error {
   constructor(status, code, message) {
     super(message);
@@ -312,6 +313,14 @@ export const api = {
   // Yönetim Merkezi: yalnız ekranda gereken sayılar ve satırlar; hafta ve gün kullanıcının yerel saatiyle başlar
   center: () => { const day = startOfDay(new Date()); return request('GET', `/api/center?week=${startOfWeek(day).toISOString()}&day=${day.toISOString()}&tz=${-day.getTimezoneOffset()}`); },
   centerJobs: (brandId, kind = '') => request('GET', `/api/center/jobs?brandId=${encodeURIComponent(brandId)}&kind=${kind}`),
+  // Koordinatör: gün ve saat dilimi kullanıcınındır
+  coordinator: (params = {}) => request('GET', '/api/coordinator?' + new URLSearchParams(Object.entries({ ...here(), ...params }).filter(([, v]) => v !== '')).toString()),
+  coordinatorCommand: body => request('POST', '/api/coordinator/commands', { ...here(), ...body }),
+  coordinatorAnswer: (id, body) => request('POST', `/api/coordinator/commands/${id}/answer`, { ...here(), ...body }),
+  coordinatorEdit: (id, body) => request('PATCH', `/api/coordinator/commands/${id}`, { ...here(), ...body }),
+  coordinatorApply: (id, body) => request('POST', `/api/coordinator/commands/${id}/apply`, { ...here(), ...body }),
+  coordinatorUndo: id => request('POST', `/api/coordinator/commands/${id}/undo`),
+  coordinatorCancel: id => request('DELETE', `/api/coordinator/commands/${id}`),
   brandSummaries: () => request('GET', '/api/brand-summaries'),
   // 8.9: sunucu tekrarlanan alanları "lookup" ile bir kez gönderir; burada her içeriğe geri eklenir
   dashboard: brandId => request('GET', '/api/dashboard' + (brandId ? '?brandId=' + encodeURIComponent(brandId) : '')).then(d => {
