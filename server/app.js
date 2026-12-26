@@ -528,7 +528,9 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   // Koordinatör: komut → soru → önizleme → onay → geri al. Kurallarla çalışır, yapay zekâ çağırmaz.
   // Yönetim Merkezi'nde bu bulgular marka tablosunda, görev sayılarında ya da Tasarımcı'da zaten görünür; orada ikinci kez listelenmez
   const SHOWN_IN_CENTER = ['onay_bekliyor', 'geciken_icerik', 'plan_bos', 'geciken_gorev', 'tasarimsiz'];
-  api.get('/coordinator', (req, res) => res.json(coordinator.overview({ brandId: String(req.query.brandId || ''), day: String(req.query.day || ''), tz: req.query.tz, audit: ['1', 'ofis'].includes(req.query.audit), skip: req.query.audit === 'ofis' ? SHOWN_IN_CENTER : [], log: req.query.log === '1' })));
+  // Marka ana sayfası geciken ve onay bekleyen kayıtları tek tek, kimlik eksiğini de kendi kartında gösterir
+  const SHOWN_IN_BRAND = ['onay_bekliyor', 'geciken_icerik', 'geciken_gorev', 'kimlik_eksik'];
+  api.get('/coordinator', (req, res) => res.json(coordinator.overview({ brandId: String(req.query.brandId || ''), day: String(req.query.day || ''), tz: req.query.tz, audit: ['1', 'ofis', 'marka'].includes(req.query.audit), skip: { ofis: SHOWN_IN_CENTER, marka: SHOWN_IN_BRAND }[req.query.audit] || [], log: req.query.log === '1' })));
   api.get('/coordinator/day', (req, res) => res.json(coordinator.daySummary({ day: String(req.query.day || ''), tz: req.query.tz })));
   api.post('/coordinator/day', (req, res) => res.json(coordinator.closeDay(req.body || {})));
   api.post('/coordinator/commands', (req, res) => res.json(coordinator.command(req.body || {})));

@@ -1,10 +1,11 @@
-// U.6: AI Asistanı sağ altta açılır-kapanır pencere. Her marka sayfasında aynı sohbet: o markanın kimliği, hafızası ve
+// U.6: AI Asistanı sağ altta açılır-kapanır pencere; marka ana sayfasında istendiğinde sağ kenarda panel olarak açılır, kendiliğinden açılmaz. Her marka sayfasında aynı sohbet: o markanın kimliği, hafızası ve
 // içerikleriyle çalışır (sunucudaki asistan servisi ve sohbet geçmişi aynen kullanılır). Sayfa açıkken kullanılmaya devam eder.
 import { api } from './api.js';
 import { esc, icon, toast, errorNotice, busy as busyBtn } from './ui.js';
 import { state, refreshBrands, route, parseRoute } from './app.js';
 import { messageHtml, renderMessages } from './views/home.js';
 import { makeFloating } from './floatDock.js';
+import { closeCoordinator } from './coordinator.js';
 
 const CHIPS = [
   'Haftaya 5 Reels fikri üret',
@@ -20,11 +21,8 @@ let brand = null;
 let loadedFor = null;
 let loading = Promise.resolve(); // süren ya da biten geçmiş yüklemesi
 let sending = false;
-const HOME_KEY = 'ium.assistant.home'; // marka ana sayfasındaki panel kapatıldıysa '0'
-const homeClosed = () => { try { return localStorage.getItem(HOME_KEY) === '0'; } catch { return false; } };
-const homeDock = () => document.getElementById('ai-dock');
-// Aynı anda tek yazma alanı: ana sayfada panel yandayken ortadaki kutu, öbür durumlarda panelin kendi kutusu
-function inputEl() { const own = host.querySelector('#chat-input'); return own.offsetParent ? own : document.getElementById('home-ask') || own; }
+let onPage = null; // son çizilen sayfa
+const atHome = () => host.classList.contains('is-side');
 
 function isOpen() { return host && !host.querySelector('.ai-panel').hidden; }
 function setOpen(open, remember = true) {
@@ -66,7 +64,6 @@ function draw() {
       <div class="chat-foot">
         ${aiOff ? '<div class="notice"><div><strong>Yapay zekâ kapalı:</strong> yalnızca kayıtlardan cevaplanabilen sorular yanıtlanır.</div><a class="btn btn-sm" href="#/ai/izin">Değiştir</a></div>' : aiReady ? `<div class="chips">${CHIPS.map(c => `<button type="button" class="chip" data-chip="${esc(c)}">${esc(c)}</button>`).join('')}</div>`
           : '<div class="notice"><div><strong>Asistan kapalı:</strong> çalışması için bir yapay zekâ sağlayıcısı bağla.</div><a class="btn btn-sm" href="#/ai/modeller">Sağlayıcı bağla</a></div>'}
-        <button type="button" class="btn btn-sm ai-reply" data-ai-reply>${icon('edit')}Yanıt yaz</button>
         <form class="composer" id="composer">
           <textarea class="textarea" id="chat-input" rows="1" placeholder="${aiOff ? 'Örn: Bu hafta ne var?' : aiReady ? 'Örn: Bu marka için haftaya 5 fikir üret' : 'Önce AI bağlantısını kur'}" ${aiReady ? '' : 'disabled'} maxlength="4000"></textarea>
           <button class="btn btn-primary" type="submit" ${aiReady ? '' : 'disabled'} aria-label="Gönder">${icon('send')}</button>
@@ -95,16 +92,15 @@ async function fetchChat(id) {
 
 export async function askAssistant(text) {
   if (!host || !brand) return;
-  show();
+  openAssistant();
   await load();
   return send(text);
 }
-// Ana sayfada panel yerine yerleşerek açılır, başka sayfada sağ altta
-function show() { if (homeDock() && !host.classList.contains('docked')) { setHome(true); dockAssistant(homeDock()); } else if (!host.classList.contains('docked')) setOpen(true); }
-const setHome = on => { try { localStorage.setItem(HOME_KEY, on ? '1' : '0'); } catch { /* tercih kaydedilemezse sorun değil */ } };
-export function openAssistant() { show(); }
+// Sağ kenardaki Koordinatör panelinin yerine açılır; ana sayfada açık kalması öbür sayfaların tercihini değiştirmez
+export function openAssistant() { closeCoordinator({ focus: false }); setOpen(true, !atHome()); }
+function closeAssistant() { setOpen(false, !atHome()); host.querySelector('.ai-fab').focus(); }
 
-// Tam ekran: pencere sayfanın üzerinde büyür (gömülüyken de); tekrar basınca, arka plana tıklayınca ya da Esc ile eski yerine döner
+// Tam ekran: pencere sayfanın üzerinde büyür (yan paneldeyken de); tekrar basınca, arka plana tıklayınca ya da Esc ile eski yerine döner
 function toggleFull(force) {
   const on = force == null ? !host.classList.contains('ai-full') : force;
   host.classList.toggle('ai-full', on);
@@ -118,28 +114,11 @@ function toggleFull(force) {
   const i = host.querySelector('#chat-input'); if (i && !i.disabled) i.focus();
 }
 
-// Marka ana sayfasında pencere sağ kolona gömülür. Kullanıcı kapattıysa kolon kalkar, sağ alttaki düğme görünür
-export function dockAssistant(el) {
-  if (!host || !el || !el.isConnected) return; // geç biten ana sayfa çizimi: kullanıcı başka sayfaya geçmiş
-  const page = el.closest('.bgrid');
-  if (homeClosed()) {
-    if (host.classList.contains('docked')) { host.classList.remove('docked'); document.body.appendChild(host); }
-    if (page) page.classList.add('ai-closed');
-    return setOpen(false, false);
-  }
-  if (page) page.classList.remove('ai-closed');
-  el.appendChild(host);
-  host.classList.add('docked');
-  host.querySelector('.ai-panel').hidden = false;
-  host.classList.add('is-open');
-  load();
-}
-
 async function send(text) {
   const message = String(text || '').trim();
   if (!message || sending || !brand) return;
   const body = host.querySelector('#chat-body');
-  const input = inputEl();
+  const input = host.querySelector('#chat-input');
   const btn = input.closest('form').querySelector('[type=submit]');
   const b = brand;
   sending = true; btn.disabled = true; input.value = ''; input.style.height = '';
@@ -148,8 +127,6 @@ async function send(text) {
   body.insertAdjacentHTML('beforeend', messageHtml({ role: 'user', content: message }, b));
   body.insertAdjacentHTML('beforeend', '<div class="msg msg-assistant msg-typing" id="typing">Düşünüyorum… <button type="button" class="btn btn-sm btn-ghost" id="chat-stop" title="Asistanı durdur">Durdur</button></div>');
   body.scrollTop = body.scrollHeight;
-  // Tek kolonlu ekranda panel aşağıda kalır: yanıt görünsün
-  if (host.classList.contains('docked') && !host.classList.contains('ai-full') && matchMedia('(max-width: 1180px)').matches) host.scrollIntoView({ block: 'end' });
   const ac = new AbortController();
   body.querySelector('#chat-stop').addEventListener('click', () => ac.abort());
   try {
@@ -180,14 +157,9 @@ export function mountAssistant(current, { page } = {}) {
     host.className = 'ai-widget';
     document.body.appendChild(host);
     host.addEventListener('click', async e => {
-      if (e.target.closest('.ai-fab')) return homeDock() && !isOpen() ? show() : setOpen(!isOpen());
-      if (e.target.closest('[data-ai-reply]')) { const i = inputEl(); i.scrollIntoView({ block: 'center' }); return i.focus(); }
+      if (e.target.closest('.ai-fab')) return isOpen() ? closeAssistant() : openAssistant();
       if (e.target.closest('[data-ai-full]') || e.target.classList.contains('ai-backdrop')) return toggleFull();
-      if (e.target.closest('[data-ai-close]')) {
-        if (!host.classList.contains('docked')) return setOpen(false);
-        if (host.classList.contains('ai-full')) return toggleFull(false);
-        setHome(false); dockAssistant(homeDock()); return host.querySelector('.ai-fab').focus();
-      }
+      if (e.target.closest('[data-ai-close]')) { if (host.classList.contains('ai-full')) toggleFull(false); return closeAssistant(); }
       const chip = e.target.closest('[data-chip]');
       if (chip) return send(chip.dataset.chip);
       const nc = e.target.closest('[data-action="new-chat"]');
@@ -200,22 +172,19 @@ export function mountAssistant(current, { page } = {}) {
     host.addEventListener('keydown', e => {
       if (e.target.id === 'chat-input' && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(e.target.value); }
       if (e.key === 'Escape' && host.classList.contains('ai-full')) return toggleFull(false);
-      if (e.key === 'Escape' && isOpen() && !host.classList.contains('docked')) setOpen(false);
+      if (e.key === 'Escape' && isOpen()) closeAssistant();
     });
     host.addEventListener('input', e => { if (e.target.id === 'chat-input') { e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px'; } });
   }
   host.hidden = false;
   if (host.classList.contains('ai-full')) toggleFull(false);
-  // Ana sayfadan ayrılınca (gömülü pencere sayfayla birlikte silinmiş olabilir) sağ alttaki yerine döner
-  if (!host.isConnected || host.classList.contains('docked')) { host.classList.remove('docked'); document.body.appendChild(host); if (page !== 'home') setOpen(isOpenPref(), false); }
+  const home = page === 'home';
+  const moved = onPage !== page; onPage = page;
+  host.classList.toggle('is-side', home);
   const changed = !brand || brand.id !== current.id || brand.mascotUrl !== current.mascotUrl || (brand.colors || {}).primary !== (current.colors || {}).primary;
   brand = current;
   if (changed) draw();
-  // Açık/kapalı tercihi hatırlanır; hiç seçilmediyse marka ana sayfasında açık başlar
-  let pref = null;
-  try { pref = localStorage.getItem(OPEN_KEY); } catch { /* yok */ }
-  // Telefonda kendiliğinden açılmaz (ekranı kaplamasın)
-  const auto = pref === null && page === 'home' && !(window.matchMedia && window.matchMedia('(max-width: 760px)').matches);
-  if (changed) setOpen(pref === '1' || auto, false);
-  else if (auto && !isOpen()) setOpen(true, false);
+  // Ana sayfa her zaman kapalı başlar (sayfa yenilenirken açık sohbet kapanmaz); öbür sayfalarda son tercih geçerlidir
+  if (changed || (moved && home)) setOpen(!home && isOpenPref(), false);
+  else if (moved && !home && isOpen() !== isOpenPref()) setOpen(isOpenPref(), false);
 }

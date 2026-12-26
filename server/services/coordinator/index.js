@@ -312,7 +312,7 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
       if (audit) {
         const list = insights.list(scope ? { brandId: scope[0] } : {}).filter(i => !skip.includes(i.kind));
         const n = k => list.filter(i => i.priority === k).length;
-        out.audit = { uyari: n('yuksek'), oneri: n('orta'), bilgi: n('dusuk'), items: list.slice(0, LIST).map(i => ({ level: LEVEL[i.priority], title: i.title, text: i.text, brandName: i.brandName, action: i.action })) };
+        out.audit = { uyari: n('yuksek'), oneri: n('orta'), bilgi: n('dusuk'), items: list.slice(0, LIST).map(i => ({ level: LEVEL[i.priority], title: i.title, text: i.text, brandName: i.brandName, action: i.action, kind: i.kind, date: i.date, contentIds: i.contentIds || [] })) };
       }
       if (log) out.history = history(today, offset, scope);
       return out;

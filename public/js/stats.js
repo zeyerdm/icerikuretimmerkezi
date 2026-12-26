@@ -1,7 +1,7 @@
 // Yönetim merkezi ve analizlerin ortak hesapları. Girdi: /api/dashboard yanıtı (gerçek kayıtlar).
 // Günler ve haftalar kullanıcının yerel saatine göre hesaplanır.
 import { startOfDay, startOfWeek, addDays, TR_MONTHS, TR_DAYS_SHORT, SERIES_COLORS } from './ui.js';
-import { isLate, isTaskLate, localDay, weeklyGoal, STAGES } from './rules.js';
+import { isLate, isTaskLate, localDay, weeklyGoal, inNext7, STAGES } from './rules.js';
 
 export const DONE = c => c.done;
 const inRange = (iso, from, to) => { if (!iso) return false; const t = new Date(iso).getTime(); return t >= from.getTime() && t < to.getTime(); };
@@ -108,6 +108,19 @@ export function attention(contents, now) {
   };
   return contents.map(c => ({ c, ...rank(c) })).filter(x => x.tone).sort((a, b) => a.o - b.o || Date.parse(a.c.scheduledAt || 0) - Date.parse(b.c.scheduledAt || 0));
 }
+// Marka ana sayfasındaki "Öncelikli işler": geciken ve onay bekleyen kayıtlar tek tek, kalanı Koordinatör'ün denetim bulguları
+const AUDIT_RANK = { uyari: 1, oneri: 3, bilgi: 4 };
+export function priorities({ contents, tasks, audit }, now) {
+  return [
+    ...attention(contents, now).filter(x => x.tone !== 'today').map(x => ({ rank: x.tone === 'late' ? 0 : 2, kind: x.tone === 'late' ? 'gec' : 'onay', tone: x.tone, title: x.c.title, text: x.why, c: x.c })),
+    ...tasks.filter(t => t.late).map(t => ({ rank: 0, kind: 'gorev', tone: 'late', title: t.title, text: `Görev · ${dayLabel(`${t.dueDate}T12:00`)} · gecikti`, task: t })),
+    ...audit.map(i => ({ rank: AUDIT_RANK[i.level], kind: i.kind, tone: i.level, title: i.title, text: i.text, date: i.date, href: i.action && i.action.href, label: i.action && i.action.label,
+      c: i.contentIds.length === 1 ? contents.find(c => c.id === i.contentIds[0]) : null }))
+  ].sort((a, b) => a.rank - b.rank);
+}
+// Önümüzdeki 7 günde yayınlanacaklar (bugün dahil), en yakın önce
+export const comingWeek = (contents, now) => contents.filter(c => c.scheduledAt && c.status !== 'yayinlandi' && new Date(c.scheduledAt) >= now && inNext7(c.scheduledAt, startOfDay(now)))
+  .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
 export const isWaiting = c => c.status === 'onay';
 // Marka tablosu: haftalık plan, bekleyen işler ve durum; en acil marka üstte. Sayılar sunucudan hazır gelir (GET /api/center).
 export function brandRows(d) {
