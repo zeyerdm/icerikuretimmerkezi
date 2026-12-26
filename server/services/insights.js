@@ -4,7 +4,7 @@
 // Kritik hiçbir işlem burada yapılmaz; yalnız öneri verilir.
 import { specialDays } from './specialDays.js';
 import { badRequest, parseJson } from '../lib/http.js';
-import { CONTENT_TYPES, engagementRate } from './workspace.js';
+import { CONTENT_TYPES, engagementRate, doneSql } from './workspace.js';
 import { isDone, isLate, stageOf, weeklyGoal, inNext7, serverDay, serverDayStart } from '../../public/js/rules.js';
 
 export const INSIGHT_KINDS = {
@@ -18,6 +18,7 @@ const NEEDS_DESIGN = ['post', 'carousel', 'story', 'reklam', 'grafik', 'linkedin
 const norm = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
 const names = list => list.slice(0, 3).map(r => r.title).join(', ') + (list.length > 3 ? ` ve ${list.length - 3} içerik daha` : '');
 const DAY = 86400000;
+const WAIT_MAX = 10; // marka başına tek tek gösterilen onay uyarısı
 const pct = v => String(Math.round(v * 10) / 10).replace('.', ',');
 const isoDay = d => new Date(d).toISOString().slice(0, 10);
 // Haftanın pazartesisi (dönem anahtarı)
@@ -26,18 +27,24 @@ const weekKey = t => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUT
 export function createInsightService({ db, brands, settings, strategy = null, setup = null }) {
   const dismissed = () => { try { const v = JSON.parse(settings.get('insights.dismissed') || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 
+  // Yalnız kuralların baktığı kayıtlar okunur: bitmemişler ile son 90 günün ve ilerisinin planı (eski tamamlanmış arşiv okunmaz)
+  const readRows = db.prepare(`SELECT id, title, type, status, scheduled_at, created_at, updated_at, metrics, pillar_id, idea_id, post_id, reels_id, prompt_id, completed_at, done_by, design_changed FROM contents
+      WHERE brand_id = :b AND (NOT ${doneSql()} OR created_at >= :d30 OR scheduled_at >= :d90 OR design_changed = 1)`);
+
   function forBrand(b, t) {
     const out = [];
     const add = (o) => out.push(Object.assign({ brandId: b.id, brandName: b.name, brandColor: (b.colors && b.colors.primary) || '' }, o));
     const base = `#/m/${b.id}`;
-    const rows = db.prepare('SELECT id, title, type, status, scheduled_at, created_at, updated_at, metrics, pillar_id, idea_id, post_id, reels_id, prompt_id, completed_at, done_by, design_changed FROM contents WHERE brand_id = ?').all(b.id)
-      .map(r => Object.assign(r, { done: isDone(r.status, r.completed_at), scheduledAt: r.scheduled_at }));
+    const ago = n => new Date(t - n * DAY).toISOString();
+    const d30 = ago(30); const d90 = ago(90);
+    const rows = readRows.all({ b: b.id, d30, d90 }).map(r => Object.assign(r, { done: isDone(r.status, r.completed_at), scheduledAt: r.scheduled_at, late: false }));
+    rows.forEach(r => { r.late = isLate(r, t); });
     const today0 = serverDayStart(t);
     const now = new Date(t).toISOString();
     const in7 = new Date(t + 7 * DAY).toISOString();
     // 1) Önümüzdeki 7 gün: aylık hedef varsa haftalık paya göre, yoksa son 30 günde üretim olduğu hâlde hiç plan yoksa
     const next7 = rows.filter(r => inNext7(r.scheduled_at, today0)).length;
-    const recent30 = rows.filter(r => r.created_at >= new Date(t - 30 * DAY).toISOString()).length;
+    const recent30 = rows.filter(r => r.created_at >= d30).length;
     const weekly = weeklyGoal(b.monthlyGoal);
     if ((weekly && next7 < weekly) || (!weekly && recent30 > 0 && next7 === 0)) {
       add({ key: `plan_bos:${b.id}:${weekKey(t)}`, kind: 'plan_bos', priority: next7 === 0 ? 'yuksek' : 'orta', date: isoDay(t),
@@ -45,14 +52,18 @@ export function createInsightService({ db, brands, settings, strategy = null, se
         text: weekly ? `Aylık hedefe göre haftada ${weekly} içerik gerekiyor; ${weekly - next7} eksik.` : 'Son 30 günde üretim var ama önümüzdeki hafta için takvimde içerik yok.',
         action: { label: 'Haftayı planla', href: `${base}/takvim` } });
     }
-    // 2) Onay bekleyen içerik (2 günden eski: yüksek)
-    for (const r of rows.filter(x => x.status === 'onay')) {
+    // 2) Onay bekleyen içerik (2 günden eski: yüksek). En uzun bekleyenler tek tek, kalanı tek uyarıda
+    const wait = rows.filter(x => x.status === 'onay').sort((x, y) => x.updated_at.localeCompare(y.updated_at));
+    const rest = wait.splice(WAIT_MAX);
+    if (rest.length) add({ key: `onay_bekliyor:${b.id}:${rest.length}`, kind: 'onay_bekliyor', priority: t - Date.parse(rest[0].updated_at) > 2 * DAY ? 'yuksek' : 'orta', date: isoDay(rest[0].updated_at), title: `${rest.length} içerik daha onay bekliyor`,
+      text: names(rest) + '.', action: { label: 'Takvimi aç', href: `${base}/takvim` } });
+    for (const r of wait) {
       const old = t - Date.parse(r.updated_at) > 2 * DAY;
       add({ key: `onay_bekliyor:${r.id}`, kind: 'onay_bekliyor', priority: old ? 'yuksek' : 'orta', date: isoDay(r.updated_at), title: `Onay bekliyor: ${r.title}`,
         text: old ? '2 günden uzun süredir onay bekliyor; müşteriye hatırlat ya da durumu güncelle.' : 'Onaya gönderildi.', action: { label: 'İçeriği aç', href: `${base}/takvim` } });
     }
     // 3) Tarihi geçmiş, bitmemiş içerik (marka başına tek uyarı)
-    const late = rows.filter(r => isLate(r, t));
+    const late = rows.filter(r => r.late);
     if (late.length) add({ key: `geciken_icerik:${b.id}:${isoDay(t)}`, kind: 'geciken_icerik', priority: 'yuksek', date: isoDay(t), title: `${late.length} içeriğin tarihi geçti`,
       text: names(late) + '. Üretimi tamamla ya da yeni tarih ver.', action: { label: 'Takvimi aç', href: `${base}/takvim` } });
     // 4) Geciken görev
@@ -61,7 +72,7 @@ export function createInsightService({ db, brands, settings, strategy = null, se
       text: tasks.slice(0, 3).map(x => x.title).join(', '), action: { label: 'Görevleri aç', href: '#/gorevler' } });
     // 4b) Onaylandı ama üretimi bitmedi: tasarımın son hâli indirilmemiş ya da tasarımsız içerikte "Üretim tamam" denmemiş (tarihi geçenler 3'te)
     const open = rows.filter(r => !r.done);
-    const waiting = open.filter(r => !isLate(r, t)).map(r => Object.assign(r, { stage: stageOf({ status: r.status, completedAt: r.completed_at, hasDesign: Boolean(r.post_id), reopened: r.done_by === 'degisti' }) })).filter(r => r.stage);
+    const waiting = open.filter(r => !r.late).map(r => Object.assign(r, { stage: stageOf({ status: r.status, completedAt: r.completed_at, hasDesign: Boolean(r.post_id), reopened: r.done_by === 'degisti' }) })).filter(r => r.stage);
     if (waiting.length) {
       const n = k => waiting.filter(r => r.stage === k).length;
       add({ key: `uretim_bekliyor:${b.id}:${waiting.length}`, kind: 'uretim_bekliyor', priority: n('guncelle') ? 'yuksek' : 'orta', date: isoDay(t), title: `${waiting.length} onaylı içeriğin üretimi bitmedi`,
@@ -73,7 +84,7 @@ export function createInsightService({ db, brands, settings, strategy = null, se
     if (changed.length) add({ key: `onay_sonrasi:${b.id}:${changed.map(r => r.id.slice(0, 6)).sort().join('').slice(0, 60)}`, kind: 'onay_sonrasi', priority: 'orta', date: isoDay(t), title: `${changed.length} tasarım onaydan sonra değişti`,
       text: names(changed) + '. Onay duruyor; yeni hâlini gözden geçir.', action: changed.length === 1 && changed[0].post_id ? { label: 'Tasarımı aç', href: `${base}/post/${changed[0].post_id}` } : { label: 'Takvimi aç', href: `${base}/takvim` } });
     // 4d) Önümüzdeki 7 günde planlı ama tasarımı olmayan içerik (yarına kadar olanlar yüksek öncelikli)
-    const bare = open.filter(r => inNext7(r.scheduled_at, today0) && !isLate(r, t) && r.status !== 'tamamlandi' && NEEDS_DESIGN.includes(r.type) && !r.post_id && !r.reels_id && !r.prompt_id);
+    const bare = open.filter(r => !r.late && inNext7(r.scheduled_at, today0) && r.status !== 'tamamlandi' && NEEDS_DESIGN.includes(r.type) && !r.post_id && !r.reels_id && !r.prompt_id);
     if (bare.length) add({ key: `tasarimsiz:${b.id}:${bare.length}:${weekKey(t)}`, kind: 'tasarimsiz', priority: bare.some(r => Date.parse(r.scheduled_at) < today0 + 2 * DAY) ? 'yuksek' : 'orta', date: isoDay(t), title: `Bu hafta ${bare.length} içeriğin tasarımı yok`,
       text: names(bare) + '. Tasarımı Post stüdyosunda hazırla ya da var olanı içeriğe bağla.', action: { label: 'Takvimi aç', href: `${base}/takvim` } });
     // 4e) Çift plan: bitmemiş iki kayıt aynı fikirden ya da aynı gün aynı başlıkla
@@ -86,12 +97,12 @@ export function createInsightService({ db, brands, settings, strategy = null, se
     if (twins.length) add({ key: `cift_plan:${b.id}:${twins.length}:${weekKey(t)}`, kind: 'cift_plan', priority: 'orta', date: isoDay(t), title: `${twins.length} içerik iki kez planlanmış olabilir`,
       text: names(twins) + '. Aynı fikir ya da aynı gün aynı başlık; fazlaysa birini sil.', action: { label: 'Takvimi aç', href: `${base}/takvim` } });
     // 5) Üretim düştü: son 14 gün, önceki 14 günün yarısından az (önceki en az 4)
-    const c = (from, to) => rows.filter(r => r.created_at >= new Date(t - from * DAY).toISOString() && r.created_at < new Date(t - to * DAY).toISOString()).length;
+    const c = (from, to) => { const x = ago(from); const y = ago(to); return rows.filter(r => r.created_at >= x && r.created_at < y).length; };
     const last14 = c(14, 0); const prev14 = c(28, 14);
     if (prev14 >= 4 && last14 <= prev14 / 2) add({ key: `uretim_dustu:${b.id}:${weekKey(t)}`, kind: 'uretim_dustu', priority: 'orta', date: isoDay(t),
       title: 'Üretim sıklığı düştü', text: `Son 14 günde ${last14} içerik (önceki 14 günde ${prev14}).`, action: { label: 'Fikir havuzunu aç', href: `${base}/fikirler` } });
     // 6) Tek tip içerik: son 30 günde en az 6 içeriğin %80'i aynı tür
-    const m30 = rows.filter(r => r.created_at >= new Date(t - 30 * DAY).toISOString());
+    const m30 = rows.filter(r => r.created_at >= d30);
     if (m30.length >= 6) {
       const by = {}; m30.forEach(r => { by[r.type] = (by[r.type] || 0) + 1; });
       const [top, n] = Object.entries(by).sort((x, y) => y[1] - x[1])[0];
@@ -111,8 +122,8 @@ export function createInsightService({ db, brands, settings, strategy = null, se
       }
     }
     // 6c) Ayın hedefi geride: ayın 20'sinden sonra kendiliğinden ölçülen hedeflerin yarısına ulaşılmadıysa
-    if (strategy && new Date(t).getUTCDate() >= 20) {
-      const month = isoDay(t).slice(0, 7);
+    const month = isoDay(t).slice(0, 7);
+    if (strategy && new Date(t).getUTCDate() >= 20 && db.prepare('SELECT 1 FROM brand_goals WHERE brand_id = ? AND month = ? LIMIT 1').get(b.id, month)) {
       const behind = strategy.progress(b.id, month).goals.filter(g => g.auto && g.percent != null && g.percent < 50);
       if (behind.length) add({ key: `hedef_geride:${b.id}:${month}`, kind: 'hedef_geride', priority: 'orta', date: isoDay(t), title: 'Ayın hedefi geride',
         text: behind.map(g => `${g.label}: %${g.percent}`).join(' · ') + ' (paylaşım sonuçları girilen içeriklere göre).', action: { label: 'Aylık rapor', href: `${base}/rapor` } });
@@ -136,7 +147,6 @@ export function createInsightService({ db, brands, settings, strategy = null, se
     //     dönemde en az 2 ölçüm)
     const rated = rows.filter(r => r.metrics && r.scheduled_at && r.scheduled_at < now).map(r => ({ ...r, rate: engagementRate(parseJson(r.metrics, null)) })).filter(r => r.rate != null);
     const avg = list => (list.length ? list.reduce((n, r) => n + r.rate, 0) / list.length : null);
-    const d30 = new Date(t - 30 * DAY).toISOString(); const d90 = new Date(t - 90 * DAY).toISOString();
     for (const type of [...new Set(rated.map(r => r.type))]) {
       const recent = rated.filter(r => r.type === type && r.scheduled_at >= d30);
       const before = rated.filter(r => r.type === type && r.scheduled_at < d30 && r.scheduled_at >= d90);
@@ -152,7 +162,8 @@ export function createInsightService({ db, brands, settings, strategy = null, se
       const by = {};
       rated.filter(r => r.scheduled_at >= d90).forEach(r => { (by[r.type] = by[r.type] || []).push(r); });
       const bestTypes = Object.entries(by).filter(([, l]) => l.length >= 2).map(([k, l]) => [k, avg(l)]).sort((x, y) => y[1] - x[1]).slice(0, 2);
-      const recent28 = rows.filter(r => r.scheduled_at && r.scheduled_at >= new Date(t - 28 * DAY).toISOString() && r.scheduled_at < now).length;
+      const d28 = ago(28);
+      const recent28 = rows.filter(r => r.scheduled_at && r.scheduled_at >= d28 && r.scheduled_at < now).length;
       const count = weekly || Math.max(1, Math.round(recent28 / 4));
       const pil = db.prepare('SELECT id, name, share FROM brand_pillars WHERE brand_id = ? AND share > 0').all(b.id);
       const p30 = rows.filter(r => r.pillar_id && (r.scheduled_at || r.created_at) >= d30);

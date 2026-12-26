@@ -28,7 +28,7 @@ export function brandCard(b) {
 
 export async function renderBrands(view) {
   view.innerHTML = skeletonPage({ cards: 3, height: 236 });
-  const d = await api.dashboard();
+  const d = await api.brandSummaries();
   view.innerHTML = `
     ${pageHead({
       title: 'Markalar',

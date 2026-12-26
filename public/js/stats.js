@@ -1,7 +1,7 @@
 // Yönetim merkezi ve analizlerin ortak hesapları. Girdi: /api/dashboard yanıtı (gerçek kayıtlar).
 // Günler ve haftalar kullanıcının yerel saatine göre hesaplanır.
 import { startOfDay, startOfWeek, addDays, TR_MONTHS, TR_DAYS_SHORT, SERIES_COLORS } from './ui.js';
-import { isLate, isTaskLate, localDay, inNext7, STAGES } from './rules.js';
+import { isLate, isTaskLate, localDay, weeklyGoal, STAGES } from './rules.js';
 
 export const DONE = c => c.done;
 const inRange = (iso, from, to) => { if (!iso) return false; const t = new Date(iso).getTime(); return t >= from.getTime() && t < to.getTime(); };
@@ -22,29 +22,6 @@ export function counts(d) {
     planned: d.contents.filter(c => !c.done && c.scheduledAt && new Date(c.scheduledAt) >= new Date()).length,
     openTasks: d.tasks.filter(t => !t.done).length,
     overdueTasks: d.tasks.filter(t => isTaskLate(t, localDay())).length
-  };
-}
-
-// Bu hafta (pazartesi-pazar): her gün planlanan/oluşturulan ve tamamlanan içerik sayısı
-export function thisWeek(d, now = new Date()) {
-  const start = startOfWeek(now);
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const from = addDays(start, i);
-    const to = addDays(start, i + 1);
-    return {
-      label: TR_DAYS_SHORT[i], date: from,
-      created: d.contents.filter(c => inRange(c.createdAt, from, to)).length + d.ideas.filter(x => inRange(x.createdAt, from, to)).length,
-      completed: d.contents.filter(c => inRange(c.completedAt, from, to)).length,
-      scheduled: d.contents.filter(c => inRange(c.scheduledAt, from, to)).length
-    };
-  });
-  const end = addDays(start, 7);
-  return {
-    start, days,
-    created: days.reduce((n, x) => n + x.created, 0),
-    completed: days.reduce((n, x) => n + x.completed, 0),
-    scheduled: d.contents.filter(c => inRange(c.scheduledAt, start, end)).length,
-    scheduledPending: d.contents.filter(c => !c.done && inRange(c.scheduledAt, start, end)).length
   };
 }
 
@@ -131,18 +108,17 @@ export function attention(contents, now) {
   };
   return contents.map(c => ({ c, ...rank(c) })).filter(x => x.tone).sort((a, b) => a.o - b.o || Date.parse(a.c.scheduledAt || 0) - Date.parse(b.c.scheduledAt || 0));
 }
-// Onay masası: bütün markaların geciken ve onay bekleyen içerikleri; en sonda gelecek haftası boş markalar
-export function deskItems(d, now = new Date()) {
-  const items = attention(d.contents, now).filter(x => x.tone !== 'today')
-    .map(({ c, why, tone }) => ({ kind: tone, c, why: tone === 'wait' && c.scheduledAt ? `${why} · ${dayLabel(c.scheduledAt)}` : why, brandId: c.brandId, brandName: c.brandName, brandColor: c.brandColor }));
-  const from = addDays(startOfWeek(now), 7);
-  const to = addDays(from, 7);
-  const gaps = d.brands.filter(b => !d.contents.some(c => c.brandId === b.id && inRange(c.scheduledAt, from, to)))
-    .map(b => ({ kind: 'gap', c: null, why: `${dayLabel(from)} haftasında planlı içerik yok`, brandId: b.id, brandName: b.name, brandColor: (b.colors && b.colors.primary) || null }));
-  return [...items, ...gaps];
+export const isWaiting = c => c.status === 'onay';
+// Marka tablosu: haftalık plan, bekleyen işler ve durum; en acil marka üstte. Sayılar sunucudan hazır gelir (GET /api/center).
+export function brandRows(d) {
+  const RANK = { late: 0, wait: 1, gap: 2, ok: 3 };
+  return d.brands.map(b => ({ b, goal: weeklyGoal(b.monthlyGoal), status: b.late ? 'late' : b.total ? 'wait' : b.gap ? 'gap' : 'ok' }))
+    .sort((x, y) => RANK[x.status] - RANK[y.status] || y.b.late - x.b.late || y.b.total - x.b.total || x.b.name.localeCompare(y.b.name, 'tr'));
 }
-
-// Önümüzdeki 7 gün planlı içerikler (bugün dahil, saat sırasıyla)
-export function upcoming(d, now = new Date()) {
-  return d.contents.filter(c => inNext7(c.scheduledAt, startOfDay(now))).sort((a, b) => new Date(a.scheduledAt) - new Date(b.scheduledAt));
+// Üstteki sayılar: bir içerik hem gecikmiş hem onayda olabilir; toplam iş sayısı her içeriği bir kez sayar
+export function deskCounts(d) {
+  const sum = k => d.brands.reduce((n, b) => n + b[k], 0);
+  return { brands: d.brands.length, jobs: sum('total'), late: sum('late'), wait: sum('wait'), gap: d.brands.filter(b => b.gap).length };
 }
+// Satırdaki açıklama: neden bekliyor (sunucunun saatine göre)
+export const jobsOf = (list, now) => attention(list, new Date(now)).map(({ c, why, tone }) => ({ kind: tone, c, why: tone === 'wait' && c.scheduledAt ? `${why} · ${dayLabel(c.scheduledAt)}` : why }));

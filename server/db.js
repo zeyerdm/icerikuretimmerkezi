@@ -1095,6 +1095,20 @@ const MIGRATIONS = [
   BEGIN
     UPDATE contents SET recheck = 1 WHERE post_id = NEW.id AND status = 'tamamlandi';
   END;
+  `,
+  // Yayın saati hep UTC tutulur ki sayımı veritabanı yapabilsin. Saat dilimi yazılmamış kayıt Türkiye saatidir (LinkedIn fırsatları böyle kaydediyordu).
+  `
+  CREATE INDEX idx_contents_status ON contents(brand_id, status, scheduled_at);
+  UPDATE contents SET scheduled_at = COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', scheduled_at, CASE WHEN scheduled_at GLOB '*T*[+-][0-9][0-9]:[0-9][0-9]' THEN '+0 hours' ELSE '-3 hours' END), scheduled_at)
+    WHERE scheduled_at <> '' AND scheduled_at NOT LIKE '%Z';
+  CREATE TRIGGER trg_contents_utc_new AFTER INSERT ON contents WHEN NEW.scheduled_at <> '' AND NEW.scheduled_at NOT LIKE '%Z'
+  BEGIN
+    UPDATE contents SET scheduled_at = COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', NEW.scheduled_at, CASE WHEN NEW.scheduled_at GLOB '*T*[+-][0-9][0-9]:[0-9][0-9]' THEN '+0 hours' ELSE '-3 hours' END), scheduled_at) WHERE id = NEW.id;
+  END;
+  CREATE TRIGGER trg_contents_utc AFTER UPDATE OF scheduled_at ON contents WHEN NEW.scheduled_at <> '' AND NEW.scheduled_at NOT LIKE '%Z'
+  BEGIN
+    UPDATE contents SET scheduled_at = COALESCE(strftime('%Y-%m-%dT%H:%M:%fZ', NEW.scheduled_at, CASE WHEN NEW.scheduled_at GLOB '*T*[+-][0-9][0-9]:[0-9][0-9]' THEN '+0 hours' ELSE '-3 hours' END), scheduled_at) WHERE id = NEW.id;
+  END;
   `
 ];
 

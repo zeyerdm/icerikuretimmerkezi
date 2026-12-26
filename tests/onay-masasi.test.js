@@ -22,7 +22,7 @@ test('pano verisi: bitmemiş içerikte tasarımın kimliği gider, bitmişte git
   } finally { await s.stop(); }
 });
 
-test('arayüz: onay masasında bütün markalar; onayla, geri al, düzelt, tarih ver, paylaşıldı, haftayı planla; ofis gizlenir', { skip: !chromium && 'Playwright yok' }, async () => {
+test('arayüz: marka tablosu; süz, ara, önizle, onayla, geri al, düzelt, tarih ver, paylaşıldı, haftayı planla; ekip gizlenir', { skip: !chromium && 'Playwright yok' }, async () => {
   const s = await startServer();
   const browser = await chromium.launch();
   try {
@@ -33,7 +33,8 @@ test('arayüz: onay masasında bütün markalar; onayla, geri al, düzelt, tarih
     const late2 = await add(a, 'Paylaşılmış iş', -2 * DAY, 'hazirlaniyor');
     const { data: { post } } = await s.request('POST', `/api/brands/${b.id}/posts`, { blank: true, title: 'Tasarımlı onay' });
     const wait = (await s.request('POST', `/api/brands/${b.id}/posts/${post.id}/schedule`, { scheduledAt: iso(20 * DAY) })).data.content;
-    await s.request('PATCH', `/api/contents/${wait.id}`, { status: 'onay' });
+    await s.request('PATCH', `/api/contents/${wait.id}`, { status: 'onay', caption: 'Onaylanacak açıklama' });
+    await s.request('PATCH', `/api/brands/${a.id}`, { monthlyGoal: 20 });
     const half = await add(b, 'Yarım listeli', 21 * DAY, 'onay');
     const list = (await s.request('GET', `/api/contents/${half.id}`)).data.content.checklist.map((x, i) => ({ ...x, done: i === 0 }));
     await s.request('PATCH', `/api/contents/${half.id}`, { checklist: list });
@@ -47,29 +48,60 @@ test('arayüz: onay masasında bütün markalar; onayla, geri al, düzelt, tarih
     await page.goto(`${s.base}/#/`);
     const row = t => page.locator('.dk-row', { hasText: t });
     await row('Geciken taslak').waitFor();
-    // Gecikenler, onay bekleyenler, gelecek haftası boş markalar
-    const titles = await page.locator('.dk-title').allInnerTexts();
-    assert.deepEqual(titles.slice(0, 4), ['Geciken taslak', 'Paylaşılmış iş', titles[2], titles[3]]);
-    assert.ok(titles.includes('Ada: gelecek hafta boş') && titles.includes('Bora: gelecek hafta boş'));
-    assert.equal(await page.locator('#w-count').innerText(), '6');
+    const brand = t => page.locator('.bt-row', { hasText: t });
+    // En acil marka üstte; az markada işi olan satırlar açık
+    assert.deepEqual(await page.locator('.bt-toggle b').allInnerTexts(), ['Ada', 'Bora']);
+    assert.equal(await page.locator('.dk-row').count(), 4);
+    assert.match(await brand('Ada').locator('.bt-pill').innerText(), /Gecikiyor/);
+    assert.match(await brand('Bora').locator('.bt-pill').innerText(), /Onay bekliyor/);
+    assert.match(await brand('Ada').locator('.bt-plan').innerText(), /^\d+\/5/, 'aylık 20 hedef: haftada 5');
+    assert.match(await brand('Bora').locator('.bt-plan').innerText(), /planlı/, 'hedef yoksa yalnız sayı');
+    const stat = async k => Number(await page.locator(`.cx-stat[data-kind="${k}"] b`).innerText());
+    assert.deepEqual([await stat(''), await stat('wait'), await stat('late'), await stat('gap')], [2, 2, 2, 2]);
+    assert.equal(await page.locator('#w-count').innerText(), '4');
     await page.waitForFunction(() => { const c = document.querySelector('.dk-thumb canvas'); return c && c.width > 20; });
 
-    // Marka ve tür seçimi
-    await page.locator('.dk-brand', { hasText: 'Bora' }).click();
+    // Satır kapanır, açılır
+    await page.locator('.bt-toggle', { hasText: 'Ada' }).click();
     assert.equal(await row('Geciken taslak').count(), 0);
-    await page.locator('[data-kind="wait"]').click();
+    await page.locator('.bt-toggle', { hasText: 'Ada' }).press('Enter');
+    await row('Geciken taslak').waitFor();
+    // Sayılar tabloyu süzer; Tümü kaldırır; arama büyük-küçük harfe takılmaz
+    await page.locator('.cx-stat.wait').click();
+    assert.equal(await brand('Ada').count(), 0);
     assert.equal(await page.locator('.dk-row').count(), 2);
-    // Kendi masana tıklayınca hepsi döner; ekip çalışmış gibi görünmez
-    await page.locator('[data-team="sen"]').click();
-    assert.equal(await page.locator('.dk-row').count(), 6);
-    await page.locator('[data-team="yazar"]').press('Enter');
-    assert.match(await page.locator('.dk-note').innerText(), /dinleniyor/);
+    await page.locator('#bt-chips .chip', { hasText: 'Tümü' }).click();
+    assert.equal(await page.locator('.dk-row').count(), 4);
+    await page.locator('#bt-q').fill('BOR');
+    assert.deepEqual(await page.locator('.bt-toggle b').allInnerTexts(), ['Bora']);
+    await page.locator('#bt-q').fill('yokböyle');
+    await page.locator('.dk-empty', { hasText: 'bulunamadı' }).waitFor();
+    await page.locator('#bt-q').fill('');
+    // Sütuna göre sıralama
+    await page.locator('[data-sort="name"]').click(); await page.locator('[data-sort="name"]').click();
+    assert.deepEqual(await page.locator('.bt-toggle b').allInnerTexts(), ['Bora', 'Ada']);
+    await page.locator('[data-sort="name"]').click();
+    // Ekip çalışmış gibi görünmez
+    assert.deepEqual(await page.locator('.tm em').allInnerTexts(), ['Dinleniyor', 'Dinleniyor', 'Dinleniyor']);
+    await page.locator('[data-team="yazar"]').click();
+    await page.locator('.tm-note', { hasText: 'dinleniyor' }).waitFor();
+
+    // Önizleme: tasarım ve açıklama metni görülür, buradan da onaylanır
+    await row('Tasarımlı onay').getByRole('button', { name: /^Önizle/ }).click();
+    await page.waitForFunction(() => { const c = document.querySelector('.dk-slides canvas'); return c && c.width > 300; });
+    assert.match(await page.locator('.dk-caption').innerText(), /Onaylanacak açıklama/);
+    await page.locator('.modal [type=submit]').click();
+    await row('Tasarımlı onay').waitFor({ state: 'detached' });
+    await page.locator('.modal').waitFor({ state: 'detached' });
+    assert.equal((await status(wait.id)).status, 'tamamlandi');
+    await page.locator('[data-dk="undo"]').click();
+    await row('Tasarımlı onay').waitFor();
 
     // Onay: kullanılmamış listede soru yok; geri alınabilir
     await row('Tasarımlı onay').getByRole('button', { name: /^Onayla/ }).click();
     await row('Tasarımlı onay').waitFor({ state: 'detached' });
     assert.equal((await status(wait.id)).status, 'tamamlandi');
-    assert.equal(await page.locator('#w-count').innerText(), '5');
+    assert.equal(await page.locator('#w-count').innerText(), '3');
     assert.deepEqual(asked, []);
     await page.locator('[data-dk="undo"]').click();
     await row('Tasarımlı onay').waitFor();
@@ -98,14 +130,18 @@ test('arayüz: onay masasında bütün markalar; onayla, geri al, düzelt, tarih
     assert.equal((await status(late2.id)).status, 'yayinlandi');
 
     // Boş hafta: hazır plan penceresi o markayla açılır
-    await row('Bora: gelecek hafta boş').getByRole('button', { name: 'Haftayı planla' }).click();
+    await brand('Bora').getByRole('button', { name: /^Haftayı planla/ }).click();
     await page.locator('.modal', { hasText: 'Haftalık plan' }).waitFor(); await page.keyboard.press('Escape');
 
-    // Ofis gizlenir ve tercih hatırlanır
-    await page.locator('[data-dk="scene"]').click();
-    assert.equal(await page.locator('.of-scene').count(), 0);
-    await page.reload(); await page.locator('.dk-row').first().waitFor();
-    assert.equal(await page.locator('.of-scene').count(), 0);
+    // Kart görünümü ve gizlenen ekip hatırlanır
+    await page.locator('[data-view="1"]').click();
+    await page.locator('.tm-toggle').click();
+    assert.equal(await page.locator('.tm').count(), 0);
+    await page.reload(); await page.locator('.bt-row').first().waitFor();
+    assert.equal(await page.locator('.tm').count(), 0);
+    assert.equal(await page.locator('.apdesk.as-cards').count(), 1);
+    await page.locator('.tm-toggle', { hasText: 'Ekibi göster' }).click();
+    assert.equal(await page.locator('.tm').count(), 3);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await s.stop(); }
 });
@@ -122,6 +158,32 @@ test('arayüz: bekleyen iş yokken masa temiz görünür; simge küçük kalır,
       await page.locator('.dk-empty', { hasText: 'Masan temiz' }).waitFor({ timeout: 8000 });
       assert.match(await page.locator('#w-head').innerText(), /Masan temiz/);
       assert.ok((await page.locator('.dk-empty svg').boundingBox()).width <= 24, `${width}: simge küçük`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}: yatay taşma yok`);
+      await page.close();
+    }
+  } finally { await browser.close(); await s.stop(); }
+});
+
+test('arayüz: çok markada yalnız en acil marka açık gelir, liste onar onar uzar; telefonda taşma yok', { skip: !chromium && 'Playwright yok' }, async () => {
+  const s = await startServer();
+  const browser = await chromium.launch();
+  try {
+    const ids = [];
+    for (let i = 1; i <= 14; i++) ids.push((await s.request('POST', '/api/brands', { name: `Marka ${String(i).padStart(2, '0')}` })).data.brand.id);
+    await s.request('POST', '/api/contents', { brandId: ids[13], title: 'Onayda', type: 'post', status: 'onay', scheduledAt: iso(3 * DAY) });
+    await s.request('POST', '/api/contents', { brandId: ids[8], title: 'Gecikti', type: 'post', status: 'onay', scheduledAt: iso(-2 * DAY) });
+    for (const [width, height] of [[1400, 900], [390, 844]]) {
+      const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(8000);
+      await page.goto(`${s.base}/#/`);
+      await page.locator('.bt-row').first().waitFor();
+      assert.deepEqual((await page.locator('.bt-toggle b').allInnerTexts()).slice(0, 2), ['Marka 09', 'Marka 14']);
+      assert.equal(await page.locator('.bt-row.open').count(), 1);
+      assert.equal(await page.locator('.bt-row').count(), 10);
+      await page.getByRole('button', { name: '4 marka daha göster' }).click();
+      assert.equal(await page.locator('.bt-row').count(), 14);
+      // Gecikmiş ve onaydaki iş iki sayıda da görünür, toplamda bir kez sayılır
+      assert.equal(await page.locator('.cx-stat.wait b').innerText(), '2');
+      assert.equal(await page.locator('#w-count').innerText(), '2');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}: yatay taşma yok`);
       await page.close();
     }

@@ -124,9 +124,9 @@ test('arayüz: Fikirci gerçek taramayı gösterir; fikir tutulur, düzenlenir, 
     await page.waitForFunction(() => /Bugün 1 fikir buldu/.test((document.querySelector('[data-team="fikirci"]') || {}).innerText || ''));
     assert.ok(await seat.locator('img').evaluate(async i => { await i.decode(); return i.naturalWidth > 0; }));
     await seat.press('Enter');
-    assert.match(await page.locator('.dk-note').innerText(), /1 kaynağa baktı, 1 fikir buldu, 1 başlığı eledi/);
+    assert.match(await page.locator('.tm-note').innerText(), /1 kaynağa baktı, 1 fikir buldu, 1 başlığı eledi/);
     await shot('f1');
-    await page.locator('[data-dk="ideas"]').click();
+    await page.locator('[data-ideas]').click();
     const card = page.locator('.idea-card');
     await card.locator('[data-keep]').waitFor();
     assert.equal(await card.count(), 1);

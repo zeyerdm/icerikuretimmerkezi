@@ -31,7 +31,7 @@ test('T.19 / T.27 komut paleti: Ctrl+K ve Esc, Türkçe karaktersiz arama, Enter
   const { browser, page, problems } = await open(srv);
   try {
     await page.goto(srv.base + '/#/');
-    await page.locator('.ops .welcome').waitFor();
+    await page.locator('.ops #w-head').waitFor();
     await page.keyboard.press('Control+k');
     const q = page.locator('#palette-q');
     await q.waitFor();
@@ -118,7 +118,7 @@ test('T.20 ilham rafı: yapıştırılan link/metin markaya kaydedilir, yazı al
   try {
     // Marka dışında: kayıt yok, uyarı
     await page.goto(srv.base + '/#/');
-    await page.locator('.ops .welcome').waitFor();
+    await page.locator('.ops #w-head').waitFor();
     await paste(page, 'https://ornek.com/x');
     await page.locator('.toast', { hasText: 'önce bir markanın çalışma alanına gir' }).waitFor();
     assert.equal((await srv.request('GET', '/api/notes')).data.notes.length, 0);
@@ -481,7 +481,7 @@ test('T.24 sol menü ve Yönetim Merkezi: kaydırınca menü yerinde ve tam boy,
     await page.goto(srv.base + '/#/');
     await page.locator('.w-side .wc.c1').waitFor();
     assert.equal(await page.locator('.w-side .wc.c1 b').innerText(), '12', 'bu hafta 12 içerik üretildi');
-    assert.equal(await page.locator('.ops .tone-sky .col-group').count(), 7, 'haftalık grafikte 7 gün');
+    assert.equal(await page.locator('.cx-bars a').count(), 7, 'haftalık yayın planında 7 gün');
 
     // Eski adresler yeni çalışma alanına yönlenir
     await page.goto(srv.base + `/#/marka/${a.id}`);
@@ -500,7 +500,7 @@ test('hızlı sayfa geçişi: önceki sayfanın geç biten çizimi yeni sayfanı
   const { browser, page, problems } = await open(srv);
   try {
     await page.goto(srv.base + '/#/');
-    await page.locator('.ops .welcome').waitFor();
+    await page.locator('.ops #w-head').waitFor();
     // Fikirler sayfasının verisi 1,5 sn gecikir; bu sırada Notlar'a geçilir
     await page.route(`**/api/brands/${a.id}/ideas*`, async r => { await new Promise(x => setTimeout(x, 1500)); await r.continue(); });
     await page.evaluate(id => { location.hash = `#/m/${id}/fikirler`; }, a.id);
