@@ -20,6 +20,13 @@ export const STAGES = {
 export const stageOf = ({ status, completedAt, hasDesign, reopened }) =>
   (status !== 'tamamlandi' || isDone(status, completedAt) ? '' : !hasDesign ? 'uretim' : reopened ? 'guncelle' : 'indir');
 
+// Prompt türleri dört amaca ayrılır. Görsel prompt bir hazırlıktır: içeriğin tasarımı sayılmaz.
+// Reels senaryosu ve video promptu ise içeriğin üretim planıdır; o içeriğe ayrıca tasarım beklenmez.
+export const PROMPT_ROLES = { senaryo: 'Reels senaryosu', gorsel: 'Görsel prompt', video: 'Video promptu', metin: 'Metin promptu' };
+const ROLE_OF = { reels: 'senaryo', gorsel: 'gorsel', post: 'gorsel', reklam: 'gorsel', urun: 'gorsel', video: 'video', maskot: 'video' };
+export const promptRole = kind => (kind ? ROLE_OF[kind] || 'metin' : '');
+export const SCRIPT_KINDS = Object.keys(ROLE_OF).filter(k => ROLE_OF[k] !== 'gorsel');
+
 // Gecikme: yayın saati geçmiş ve üretimi bitmemiş. Tamamlanan içerik yayın doğrulanmasa da gecikmiş sayılmaz.
 export const isLate = (c, now = Date.now()) => Boolean(!c.done && c.scheduledAt && Date.parse(c.scheduledAt) < +now);
 // Görev, son günü bittikten sonra gecikir. today: YYYY-AA-GG

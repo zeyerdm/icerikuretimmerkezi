@@ -1,11 +1,14 @@
 // Plan ve tasarım bağı: takvimde planlanan içerik ile Post stüdyosundaki tasarım tek kayıtta buluşur.
 // Bağlama kullanıcı isteğiyle yapılır; aynı fikirden gelenler öne alınır. Çift kayıtlar kendiliğinden silinmez, birleştirme önerilir.
+import { SCRIPT_KINDS } from '../../public/js/rules.js';
 import { badRequest, notFound, HttpError, newId, now, parseJson } from '../lib/http.js';
 
 // Tasarımla hazırlanan türler (Reels senaryosu ve çekim işleri burada yer almaz)
 const DESIGN_TYPES = ['post', 'carousel', 'story', 'reklam', 'grafik', 'linkedin', 'linkedin_belge', 'youtube'];
 const OPEN = "c.status NOT IN ('tamamlandi', 'yayinlandi')";
-const FREE = 'c.post_id IS NULL AND c.reels_id IS NULL AND c.prompt_id IS NULL';
+// Görsel prompt bağlı içerik de tasarım bekler; yalnız senaryo ve video promptu tasarımın yerine geçer
+const SCRIPT = `c.prompt_id IN (SELECT id FROM prompts WHERE kind IN (${SCRIPT_KINDS.map(k => `'${k}'`).join(', ')}))`;
+const FREE = `c.post_id IS NULL AND c.reels_id IS NULL AND (c.prompt_id IS NULL OR NOT ${SCRIPT})`;
 const STUB = 'Post stüdyosundan oluşturuldu.'; // stüdyodan "Takvime ekle" ile açılan kaydın notu
 const norm = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
 
@@ -22,6 +25,7 @@ export function createPlanLinks({ db, brands, workspace, trash }) {
     if (c.brandId !== brandId) throw notFound('İçerik bulunamadı.');
     return db.prepare('SELECT * FROM contents WHERE id = ?').get(c.id);
   };
+  const hasScript = c => Boolean(c.reels_id || db.prepare(`SELECT 1 FROM contents c WHERE c.id = ? AND ${SCRIPT}`).get(c.id));
   const isDone = c => c.status === 'tamamlandi' || c.status === 'yayinlandi';
   const log = (id, note, ref) => db.prepare("INSERT INTO content_events (id, content_id, at, kind, note, ref) VALUES (?, ?, ?, 'tasarim', ?, ?)").run(newId(), id, now(), String(note).slice(0, 300), ref);
   const same = (idea, title, c) => (idea && c.idea_id === idea ? 'fikir' : norm(title) && norm(title) === norm(c.title) ? 'baslik' : '');
@@ -60,7 +64,7 @@ export function createPlanLinks({ db, brands, workspace, trash }) {
         if (twin) out.duplicate = { planId: twin.id, postId: p.id, plan: brief(twin), other: brief(row) };
         return out;
       }
-      if (row.reels_id || row.prompt_id || !DESIGN_TYPES.includes(row.type)) return out;
+      if (hasScript(row) || !DESIGN_TYPES.includes(row.type)) return out;
       out.designable = true;
       const used = new Set(linked.map(x => x.post_id));
       out.designs = posts.filter(p => !used.has(p.id)).map(p => ({ id: p.id, title: p.title, updatedAt: p.updated_at, match: same(ideaOf(p), p.title, row) }))
@@ -81,7 +85,7 @@ export function createPlanLinks({ db, brands, workspace, trash }) {
       if (c.post_id === p.id) return { content: workspace.getContent(c.id), trashId: null };
       if (isDone(c)) throw badRequest('Tamamlanmış içeriğe tasarım bağlanamaz.');
       if (c.post_id) throw new HttpError(409, 'CONFLICT', 'Bu içeriğe zaten başka bir tasarım bağlı.');
-      if (c.reels_id || c.prompt_id) throw badRequest('Bu içerik bir Reels senaryosuna bağlı.');
+      if (hasScript(c)) throw badRequest('Bu içerik bir Reels senaryosuna bağlı.');
       const others = db.prepare('SELECT * FROM contents c WHERE c.post_id = ?').all(p.id);
       const open = others.filter(x => !isDone(x));
       if (others.length && !merge) throw new HttpError(409, 'CONFLICT', 'Bu tasarım takvimde başka bir içeriğe bağlı.');
@@ -94,8 +98,8 @@ export function createPlanLinks({ db, brands, workspace, trash }) {
         const pick = k => c[k] || (o && o[k]) || '';
         const idea = c.idea_id || (o && o.idea_id) || (ideaOf(p) && db.prepare('SELECT id FROM ideas WHERE id = ? AND brand_id = ?').get(ideaOf(p), b.id) ? ideaOf(p) : null);
         // Yayın metni: önce planda yazılan, sonra öbür kayıttaki, sonra tasarımdaki
-        db.prepare('UPDATE contents SET post_id = ?, idea_id = ?, status = ?, caption = ?, hashtags = ?, first_comment = ?, checklist = ?, notes = ?, scheduled_at = ?, updated_at = ? WHERE id = ?')
-          .run(p.id, idea, status, pick('caption') || String(data.caption || '').slice(0, 2200), pick('hashtags') || tags, pick('first_comment'), pick('checklist'),
+        db.prepare('UPDATE contents SET post_id = ?, prompt_id = ?, idea_id = ?, status = ?, caption = ?, hashtags = ?, first_comment = ?, checklist = ?, notes = ?, scheduled_at = ?, updated_at = ? WHERE id = ?')
+          .run(p.id, c.prompt_id || (o && o.prompt_id) || null, idea, status, pick('caption') || String(data.caption || '').slice(0, 2200), pick('hashtags') || tags, pick('first_comment'), pick('checklist'),
             c.notes || (o && o.notes !== STUB && o.notes) || '', c.scheduled_at || (o && o.scheduled_at) || null, now(), c.id);
         log(c.id, o ? `Tasarım bağlandı, çift kayıt birleştirildi: ${o.title}` : `Tasarım bağlandı: ${p.title}`, p.id);
         const trashId = o ? trash.capture('content', o.id, () => workspace.deleteContent(o.id)) : null;

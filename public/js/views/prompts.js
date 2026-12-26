@@ -7,6 +7,7 @@ import { downloadBlob, safeName, titleBlob } from '../titlePng.js';
 import { settingsModal as reelsSettingsModal } from './reels.js';
 import { state, go } from '../app.js';
 import { aiModels, modelSelect, busyTimer, streamBusy, aiNote, bindCostHint } from '../aiPicker.js';
+import { promptTemplateForm } from './promptTemplate.js';
 import { imageBox, templateBox } from './imageGen.js';
 import { feedbackButtons, handleFeedbackClick } from '../feedback.js';
 import { RULE_EXAMPLES } from '../ruleExamples.js';
@@ -32,7 +33,8 @@ export async function renderPrompts(view, brand, sub) {
   const aiReady = models.ov.providers.some(p => p.configured);
   const meta = state.meta.prompts;
   let kind = 'reels'; // Prompt stüdyosunun ana odağı: Google Flow için Reels senaryosu
-  const kindList = Object.entries(meta.kinds).sort(([a], [b]) => (b === 'reels') - (a === 'reels'));
+  // Türler amaca göre öbeklenir: Reels senaryosu, görsel prompt, video promptu, metin promptu
+  const kindGroups = Object.entries(meta.roles).map(([r, label]) => [label, Object.entries(meta.kinds).filter(([, v]) => v.role === r)]);
   let filter = '';
   let q = '';
   let picked = null;      // havuzdan çekilen fikir
@@ -51,11 +53,12 @@ export async function renderPrompts(view, brand, sub) {
         </div></details>`
   })}
     <section class="card mb-4">
-      <div class="tabs mb-3" role="tablist" aria-label="Prompt stüdyosu"><button type="button" role="tab" class="active" aria-selected="true" data-ps-tab="yeni">Yeni prompt</button><button type="button" role="tab" aria-selected="false" data-ps-tab="hizli">Hızlı görsel</button></div>
+      <div class="tabs mb-3" role="tablist" aria-label="Prompt stüdyosu"><button type="button" role="tab" class="active" aria-selected="true" data-ps-tab="yeni">Yeni prompt</button><button type="button" role="tab" aria-selected="false" data-ps-tab="sablon">Şablondan <span class="muted xsmall">yapay zekâsız</span></button><button type="button" role="tab" aria-selected="false" data-ps-tab="hizli">Hızlı görsel</button></div>
       <div id="ps-pane-hizli" hidden><p class="small muted mb-2">İki soruyla tek parça AI görseli: prompt yazılır, Prompt stüdyosuna kaydedilir ve görsel üretilir. Görsel kütüphaneye "AI görseli" olarak düşer; Post stüdyosunda Yüklemeler ya da Zemin panelinden kullanabilirsin.</p><div id="ps-tpl"></div></div>
+      <div id="ps-pane-sablon" hidden></div>
       <div id="ps-pane-yeni">
       <div class="ps-step">Ne için prompt?</div>
-      <div class="chips mb-3" role="radiogroup" aria-label="Prompt türü">${kindList.map(([k, v]) => `<button type="button" class="chip ${k === kind ? 'active' : ''}" role="radio" aria-checked="${k === kind}" data-kind="${k}">${esc(v.label)}</button>`).join('')}</div>
+      <div class="ps-kinds mb-3" role="radiogroup" aria-label="Prompt türü">${kindGroups.map(([label, list]) => `<div class="ps-kind-group" role="presentation"><span class="xsmall muted">${esc(label)}</span><div class="chips">${list.map(([k, v]) => `<button type="button" class="chip ${k === kind ? 'active' : ''}" role="radio" aria-checked="${k === kind}" data-kind="${k}">${esc(v.label)}</button>`).join('')}</div></div>`).join('')}</div>
       ${aiReady ? `
         <div class="ps-compose">
           <div class="ps-compose-top"><span class="small muted grow" id="ps-hint"></span>
@@ -77,18 +80,27 @@ export async function renderPrompts(view, brand, sub) {
             <select class="select w-auto" id="bs-v" aria-label="Varyasyon sayısı">${[1, 2, 3].map(n => `<option value="${n}" ${n === 2 ? 'selected' : ''}>× ${n} varyasyon</option>`).join('')}</select>
             <button class="btn" data-brainstorm>${icon('grid')}Beyin fırtınası</button></div></details>
         <div id="ps-bs" class="mt-4"></div>`
-      : '<div class="notice"><div><strong>AI bağlı değil.</strong> Prompt üretmek ve geliştirmek için bir sağlayıcı bağla; o zamana kadar kendi prompt\'larını elle kaydedebilirsin.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>'}
+      : '<div class="notice"><div><strong>AI bağlı değil.</strong> Prompt üretmek ve geliştirmek için bir sağlayıcı bağla; o zamana kadar <b>Şablondan</b> sekmesi görsel promptu yapay zekâsız hazırlar, kendi prompt\'larını da elle kaydedebilirsin.</div><a class="btn btn-sm" href="#/ai/modeller">AI bağla</a></div>'}
       </div>
     </section>
     <section class="card mb-4" id="ps-batch" hidden aria-live="polite"></section>
     <section class="card">
       <div class="card-head"><h3>Kayıtlı prompt'lar</h3>
         <input class="input w-auto" type="search" id="ps-q" placeholder="Ara" aria-label="Prompt ara"></div>
-      <div class="chips mb-3" aria-label="Türe göre filtre"><button type="button" class="chip active" data-filter="">Tümü</button>${Object.entries(meta.kinds).map(([k, v]) => `<button type="button" class="chip" data-filter="${k}">${esc(v.label)}</button>`).join('')}</div>
+      <div class="chips mb-3" aria-label="Türe göre filtre"><button type="button" class="chip active" data-filter="">Tümü</button>${Object.entries(meta.roles).map(([k, v]) => `<button type="button" class="chip" data-filter="${k}">${esc(v)}</button>`).join('')}</div>
       <div id="ps-list"></div>
     </section>`;
   // Hızlı görsel (eski adıyla hazır görsel şablonları): "Yeni prompt" kartında ikinci sekme
   templateBox(view.querySelector('#ps-tpl'), brand, () => loadList());
+
+  // Sekmeler: Yeni prompt, Şablondan (ilk açılışta kurulur), Hızlı görsel
+  let tplReady = false;
+  function openTab(name, seed) {
+    view.querySelectorAll('[data-ps-tab]').forEach(b => { const on = b.dataset.psTab === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); view.querySelector(`#ps-pane-${b.dataset.psTab}`).hidden = !on; });
+    if (name !== 'sablon' || (tplReady && !seed)) return;
+    tplReady = true;
+    promptTemplateForm(view.querySelector('#ps-pane-sablon'), brand, { seed, onSaved: p => go(`${base(brand)}/${p.id}`) });
+  }
 
   // Kural şablonları: seçili türün şablonları; varsayılan olan önceden seçili
   let ruleList = [];
@@ -204,7 +216,7 @@ export async function renderPrompts(view, brand, sub) {
 
   async function loadList() {
     const box = view.querySelector('#ps-list');
-    const { prompts } = await api.prompts(brand.id, { kind: filter, q });
+    const { prompts } = await api.prompts(brand.id, { role: filter, q });
     if (!box.isConnected) return;
     box.innerHTML = prompts.length ? `<ul class="pool-list">${prompts.map(p => `
       <li class="pool-item">
@@ -267,7 +279,7 @@ export async function renderPrompts(view, brand, sub) {
   };
   view.onclick = async e => {
     const pst = e.target.closest('[data-ps-tab]');
-    if (pst) { const hz = pst.dataset.psTab === 'hizli'; view.querySelectorAll('[data-ps-tab]').forEach(b => { b.classList.toggle('active', b === pst); b.setAttribute('aria-selected', String(b === pst)); }); view.querySelector('#ps-pane-hizli').hidden = !hz; view.querySelector('#ps-pane-yeni').hidden = hz; return; }
+    if (pst) return openTab(pst.dataset.psTab);
     if (e.target.closest('.menu-dd-list button')) { const d = e.target.closest('details'); if (d) d.open = false; }
     if (e.target.closest('[data-rules]')) return rulesModal(brand, meta, kind, loadRules);
     if (e.target.closest('[data-reels-settings]')) return reelsSettingsModal(brand, state.meta.reels);
@@ -443,6 +455,11 @@ export async function renderPrompts(view, brand, sub) {
       });
     }
   };
+  // Yapay zekâ bağlı değilken çalışan sekme önde açılır
+  if (!aiReady && !state.visualFor && !state.ideaHandoff) openTab('sablon');
+  // İçerik penceresinden "Görsel prompt hazırla"
+  const vf = state.visualFor; state.visualFor = null;
+  if (vf && vf.brandId === brand.id) openTab('sablon', { contentId: vf.contentId, topic: vf.title });
   // İçerik fikirlerinden "Prompt üret": fikir seçili gelir, tür fikrin türünden (Reels fikri → Reels senaryosu)
   const hand = state.ideaHandoff;
   if (hand && hand.to === 'prompt' && hand.brandId === brand.id) {
@@ -453,7 +470,7 @@ export async function renderPrompts(view, brand, sub) {
       if (chip) chip.click();
       showPicked(hand.idea);
       view.querySelector('#ps-brief').focus();
-    }
+    } else openTab('sablon', { topic: hand.idea.title });
   }
 }
 
@@ -517,7 +534,7 @@ async function renderDetail(view, brand, id, models) {
           <a class="ed-top-btn" href="${base(brand)}" title="Prompt'lar">${icon('back')}<span>Prompt'lar</span></a>
           <div class="ed-menu"><button type="button" class="ed-top-btn" data-menu="dosya" aria-haspopup="true">Dosya</button>
             <div class="ed-drop" data-drop="dosya" hidden>
-              <div class="ed-drop-head"><b>${esc(p.title)}</b><span class="xsmall">${esc(p.kindLabel)} prompt'u${p.brief ? ` · İstek: ${esc(p.brief.slice(0, 80))}` : ''}</span></div>
+              <div class="ed-drop-head"><b>${esc(p.title)}</b><span class="xsmall">${esc(p.roleLabel)}${p.role === 'senaryo' ? '' : ` · ${esc(p.kindLabel)}`}${p.brief ? ` · İstek: ${esc(p.brief.slice(0, 80))}` : ''}</span></div>
               <button type="button" data-fav>${p.favorite ? '★ Favorilerden çıkar' : '☆ Favorilere ekle'}</button>
               <button type="button" data-example>${p.example ? '✓ Marka örneğinden çıkar' : '👍 Marka örneği yap (sonraki üretimlere örnek olur)'}</button>
               <button type="button" data-recipe-save>📌 Tariflere kaydet (başka markalarda kullan)</button>
@@ -580,7 +597,7 @@ async function renderDetail(view, brand, id, models) {
                 ${ver.v.brief ? `<p class="small muted mb-2">İstek: ${esc(ver.v.brief)}</p>` : ''}<pre class="cmp-text" style="white-space:pre-wrap;">${esc(ver.v.text)}</pre></section>` : ''}
               <section class="card">
                 <div class="field"><label for="pp-title">Başlık</label><input class="input" id="pp-title" maxlength="80" value="${esc(p.title)}"></div>
-                ${p.english && p.lang === 'tr' ? `<div class="notice mt-3"><div><strong>Prompt Türkçe.</strong> Oku, gerekirse düzelt; hazır olunca üretim aracı için İngilizceye çevir (Türkçesi aşağıda saklanır).</div><button class="btn btn-sm btn-primary" type="button" data-translate>İngilizceye çevir</button></div>` : ''}
+                ${p.english && p.lang === 'tr' ? `<div class="notice mt-3"><div><strong>Prompt Türkçe.</strong> ${aiReady ? 'Oku, gerekirse düzelt; hazır olunca üretim aracı için yapay zekâyla İngilizceye çevirebilirsin (Türkçesi aşağıda saklanır).' : 'Türkçe anlayan görsel araçlarında bu hâliyle kullanabilirsin.'}</div>${aiReady ? '<button class="btn btn-sm btn-primary" type="button" data-translate>İngilizceye çevir</button>' : ''}</div>` : ''}
                 <div class="field mt-3"><label for="pp-text">${p.english ? (p.lang === 'tr' ? 'Prompt (Türkçe)' : 'Prompt (İngilizce, üretim aracına bu verilir)') : 'Prompt'}</label>
                   ${p.scenes && p.scenes.length ? `<div class="scene-list" id="pp-scenes">${p.scenes.map((s, i) => `${insertSlot(i)}<article class="scene-card" data-scene="${i}">
                       <div class="row"><b>Sahne ${i + 1}</b><input class="input input-sm" data-scene-title="${i}" maxlength="80" value="${esc(s.title)}" aria-label="Sahne ${i + 1} adı">${p.quality && p.quality.scenes && p.quality.scenes[i] ? `<span class="q-badge ${p.quality.scenes[i].ok ? 'ok' : 'bad'}" title="${esc(p.quality.scenes[i].missing.join(', '))}">%${p.quality.scenes[i].score}</span>` : ''}</div>
@@ -612,7 +629,7 @@ async function renderDetail(view, brand, id, models) {
             </div>
           </main>
         </div>
-        <footer class="ed-bottom"><span class="small muted">${esc(p.kindLabel)}${p.rule ? ` · Kural şablonu: ${esc(p.rule.name)}` : ''} · ${p.text.length} karakter · ${p.versions.length} sürüm</span><span class="spacer"></span>${feedbackButtons(p.feedback, 'prompt', p.id)}${p.example ? '<span class="small">👍 Marka örneği</span> ' : ''}${p.favorite ? '<span class="small">★ Favori</span>' : ''}</footer>
+        <footer class="ed-bottom"><span class="small muted">${esc(p.roleLabel)}${p.role === 'senaryo' ? '' : ` · ${esc(p.kindLabel)}`}${p.rule ? ` · Kural şablonu: ${esc(p.rule.name)}` : ''} · ${p.text.length} karakter · ${p.versions.length} sürüm</span><span class="spacer"></span>${feedbackButtons(p.feedback, 'prompt', p.id)}${p.example ? '<span class="small">👍 Marka örneği</span> ' : ''}${p.favorite ? '<span class="small">★ Favori</span>' : ''}</footer>
       </div>`;
     document.body.classList.add('editor-mode');
     if (IMAGE_KINDS[p.kind]) imageBox(view.querySelector('#pp-image'), brand, { getPrompt: () => val('#pp-text'), promptId: p.id, aspect: IMAGE_KINDS[p.kind], mentionTarget: () => view.querySelector('#pp-text') });

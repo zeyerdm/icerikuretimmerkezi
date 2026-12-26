@@ -5,7 +5,7 @@
 import { specialDays } from './specialDays.js';
 import { badRequest, parseJson } from '../lib/http.js';
 import { CONTENT_TYPES, engagementRate, doneSql } from './workspace.js';
-import { isDone, isLate, stageOf, weeklyGoal, inNext7, serverDay, serverDayStart } from '../../public/js/rules.js';
+import { isDone, isLate, stageOf, weeklyGoal, inNext7, serverDay, serverDayStart, SCRIPT_KINDS } from '../../public/js/rules.js';
 
 export const INSIGHT_KINDS = {
   plan_bos: 'Plan boşluğu', onay_bekliyor: 'Onay bekleyen içerik', geciken_icerik: 'Tarihi geçen içerik',
@@ -28,7 +28,7 @@ export function createInsightService({ db, brands, settings, strategy = null, se
   const dismissed = () => { try { const v = JSON.parse(settings.get('insights.dismissed') || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 
   // Yalnız kuralların baktığı kayıtlar okunur: bitmemişler ile son 90 günün ve ilerisinin planı (eski tamamlanmış arşiv okunmaz)
-  const readRows = db.prepare(`SELECT id, title, type, status, scheduled_at, created_at, updated_at, metrics, pillar_id, idea_id, post_id, reels_id, prompt_id, completed_at, done_by, design_changed FROM contents
+  const readRows = db.prepare(`SELECT id, title, type, status, scheduled_at, created_at, updated_at, metrics, pillar_id, idea_id, post_id, reels_id, (SELECT kind FROM prompts WHERE prompts.id = contents.prompt_id) AS prompt_kind, completed_at, done_by, design_changed FROM contents
       WHERE brand_id = :b AND (NOT ${doneSql()} OR created_at >= :d30 OR scheduled_at >= :d90 OR design_changed = 1)`);
 
   function forBrand(b, t) {
@@ -84,7 +84,7 @@ export function createInsightService({ db, brands, settings, strategy = null, se
     if (changed.length) add({ key: `onay_sonrasi:${b.id}:${changed.map(r => r.id.slice(0, 6)).sort().join('').slice(0, 60)}`, kind: 'onay_sonrasi', priority: 'orta', date: isoDay(t), title: `${changed.length} tasarım onaydan sonra değişti`,
       text: names(changed) + '. Onay duruyor; yeni hâlini gözden geçir.', action: changed.length === 1 && changed[0].post_id ? { label: 'Tasarımı aç', href: `${base}/post/${changed[0].post_id}` } : { label: 'Takvimi aç', href: `${base}/takvim` } });
     // 4d) Önümüzdeki 7 günde planlı ama tasarımı olmayan içerik (yarına kadar olanlar yüksek öncelikli)
-    const bare = open.filter(r => !r.late && inNext7(r.scheduled_at, today0) && r.status !== 'tamamlandi' && NEEDS_DESIGN.includes(r.type) && !r.post_id && !r.reels_id && !r.prompt_id);
+    const bare = open.filter(r => !r.late && inNext7(r.scheduled_at, today0) && r.status !== 'tamamlandi' && NEEDS_DESIGN.includes(r.type) && !r.post_id && !r.reels_id && !SCRIPT_KINDS.includes(r.prompt_kind));
     if (bare.length) add({ key: `tasarimsiz:${b.id}:${bare.length}:${weekKey(t)}`, kind: 'tasarimsiz', priority: bare.some(r => Date.parse(r.scheduled_at) < today0 + 2 * DAY) ? 'yuksek' : 'orta', date: isoDay(t), title: `Bu hafta ${bare.length} içeriğin tasarımı yok`,
       text: names(bare) + '. Tasarımı Post stüdyosunda hazırla ya da var olanı içeriğe bağla.', action: { label: 'Takvimi aç', href: `${base}/takvim` } });
     // 4e) Çift plan: bitmemiş iki kayıt aynı fikirden ya da aynı gün aynı başlıkla

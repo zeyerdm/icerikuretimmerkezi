@@ -11,6 +11,8 @@ import { polish, LIMITS as REELS_LIMITS, planPrompt, normalizeScenario, checkQua
 import { RULE_EXAMPLES } from '../../public/js/ruleExamples.js';
 import { perfTopReels } from './perf.js';
 import { REASONS as FEEDBACK_REASONS } from './feedback.js';
+import { buildVisualPrompt, templateMeta } from './promptTemplates.js';
+import { PROMPT_ROLES, promptRole, SCRIPT_KINDS } from '../../public/js/rules.js';
 import { toolsFor, validTool, toolInstruction, toolOutput, ASPECTS } from './promptTools.js';
 
 export const PROMPT_KINDS = {
@@ -18,11 +20,14 @@ export const PROMPT_KINDS = {
   video: { label: 'Video', english: true, hint: 'Veo, Flow, Sora, Runway, Kling gibi video üreticiler için' },
   reels: { label: 'Reels', english: false, hint: 'Google Flow için saniye saniye, sahne sahne Reels senaryosu' },
   metin: { label: 'Metin', english: false, hint: 'Açıklama, blog, e-posta gibi metinleri yazdırmak için' },
-  reklam: { label: 'Reklam', english: true, hint: 'Reklam görseli ya da kısa reklam videosu için' },
+  reklam: { label: 'Reklam', english: true, hint: 'Reklam görseli için; reklam videosunda Video türünü seç' },
   urun: { label: 'Ürün fotoğrafı', english: true, hint: 'Stüdyo, yaşam tarzı ya da katalog ürün çekimi için' },
   maskot: { label: 'Maskot animasyonu', english: true, hint: 'Markanın maskotunu hareket ettiren video için' },
   post: { label: 'Post tasarımı', english: true, hint: 'Instagram post / carousel tasarımı üretmek için' }
 };
+
+// LinkedIn fırsatından açılan taslak gibi listede olmayan türler metin promptu sayılır
+const kindOf = k => PROMPT_KINDS[k] || PROMPT_KINDS.metin;
 
 // Geliştirme işlemleri: her biri yeni bir sürüm oluşturur; "secili" yalnızca seçilen bölümü değiştirir.
 export const IMPROVE_ACTIONS = {
@@ -207,10 +212,11 @@ function toRule(r) {
 
 function toPrompt(row) {
   return {
-    id: row.id, brandId: row.brand_id, kind: row.kind, kindLabel: (PROMPT_KINDS[row.kind] || {}).label || row.kind,
-    english: Boolean((PROMPT_KINDS[row.kind] || {}).english),
+    id: row.id, brandId: row.brand_id, kind: row.kind, kindLabel: kindOf(row.kind).label,
+    role: promptRole(row.kind), roleLabel: PROMPT_ROLES[promptRole(row.kind)],
+    english: Boolean(kindOf(row.kind).english),
     title: row.title, brief: row.brief, text: row.text, textTr: row.text_tr, favorite: Boolean(row.favorite), example: Boolean(row.is_example), model: row.model,
-    lang: (PROMPT_KINDS[row.kind] || {}).english ? (row.lang || 'en') : 'tr',
+    lang: kindOf(row.kind).english ? (row.lang || 'en') : 'tr',
     tool: row.tool || '', aspect: row.aspect || '', ruleId: row.rule_id || '',
     scenes: (() => { try { return sceneList(JSON.parse(row.scenes || '[]')); } catch { return []; } })(),
     plan: row.plan ? parseJson(row.plan, null) : null,
@@ -231,6 +237,14 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
     if (!r) throw notFound('Prompt bulunamadı.');
     return r;
   }
+  // Görsel prompt bağlanabilecek içerik: senaryosu yok, bitmemiş, türü görselle hazırlanıyor
+  function visualTarget(brandId, contentId) {
+    const c = workspace.getContent(contentId);
+    if (c.brandId !== brandId) throw notFound('İçerik bulunamadı.');
+    if (c.reelsId || SCRIPT_KINDS.includes(c.promptKind) || c.type === 'reels') throw badRequest('Bu içerik bir senaryoyla hazırlanıyor; görsel prompt bağlanmaz.');
+    if (c.approved) throw badRequest('Onaylanmış içeriğe görsel prompt bağlanmaz.');
+    return c;
+  }
   function saveVersion(r, note) {
     db.prepare('INSERT INTO prompt_versions (id, prompt_id, note, model, brief, text, text_tr, lang, scenes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(newId(), r.id, note, r.model || '', r.brief || '', r.text, r.text_tr || '', r.lang || 'en', r.scenes || '[]', now());
@@ -242,7 +256,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
     // 7.7: marka adı / istenmeyen isimler de denetlenir
     return { banned: parseJson(m.banned_words, []) || [], brandName: m.name, noBrandName: Boolean(idt.noBrandName), forbidNames: idt.forbidNames || [], allowText: Boolean(idt.allowText) };
   };
-  const qLang = r => (PROMPT_KINDS[r.kind] && PROMPT_KINDS[r.kind].english ? (r.lang || 'en') : 'tr');
+  const qLang = r => (kindOf(r.kind).english ? (r.lang || 'en') : 'tr');
   // Sahneli prompt'ta her sahne ayrı denetlenir; genel sonuç en zayıf sahnedir
   const sceneQuality = (kind, scenes, lang, opts) => {
     const qs = scenes.map(s => checkPrompt(kind, s.text, lang, opts));
@@ -300,7 +314,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
   };
   // Şablonlu kurallar: genel kemik ve "ekranda yazı yok" kuralı yerine kullanıcının şablonu geçerlidir
   function ruleRules(kind, rule, sceneCount = 0) {
-    const k = PROMPT_KINDS[kind];
+    const k = kindOf(kind);
     return [
       `PROMPT TÜRÜ: ${k.label} (${k.hint}).`,
       `KULLANICININ KURAL ŞABLONU ("${rule.name}"): Prompt'u AŞAĞIDAKİ ŞABLONU BİREBİR KULLANARAK yaz. Bu şablon diğer bütün biçim kurallarından önce gelir.`,
@@ -347,7 +361,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       planIssues: r.plan ? (() => { const pl = parseJson(r.plan, null); return pl ? planIssues(pl, toPrompt(r).scenes, reelsCheckOpts(r.brand_id)) : []; })() : [],
       feedback: fbOf(r.brand_id, 'prompt', r.id),
       // 7.10: hedef araca göre kopyalanacak çıktı (yalnız İngilizce hâlde)
-      toolOutput: PROMPT_KINDS[r.kind].english && (r.lang || 'en') === 'en' ? toolOutput(r.kind, r.tool, r.text, r.aspect) : null,
+      toolOutput: kindOf(r.kind).english && (r.lang || 'en') === 'en' ? toolOutput(r.kind, r.tool, r.text, r.aspect) : null,
       modelLabel: r.model ? ai.labelOf(r.model) : '',
       versions: db.prepare('SELECT id, note, model, created_at FROM prompt_versions WHERE prompt_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 40').all(r.id)
         .map(v => ({ id: v.id, note: v.note, model: v.model, modelLabel: v.model ? ai.labelOf(v.model) : '', createdAt: v.created_at }))
@@ -390,7 +404,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
   }
   // lang: 'tr' → İngilizce türler de önce Türkçe yazılır (7.5); 'en' → İngilizce + Türkçesi
   function rules(kind, lang = 'en', tool = '') {
-    const k = PROMPT_KINDS[kind];
+    const k = kindOf(kind);
     return [
       `PROMPT TÜRÜ: ${k.label} (${k.hint}).`,
       k.english && lang === 'en'
@@ -408,7 +422,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
   const SHAPE = JSON.stringify({ title: 'Kısa Türkçe başlık (en çok 60 karakter)', prompt: 'Prompt metni', promptTr: 'Türkçesi (gerekiyorsa)' });
 
   function clean(o, kind, fallbackTitle, lang = 'en') {
-    const english = PROMPT_KINDS[kind].english && lang === 'en';
+    const english = kindOf(kind).english && lang === 'en';
     const textOut = String((o && o.prompt) || '').trim().slice(0, MAX_TEXT);
     if (!textOut) throw badRequest('Model boş prompt döndürdü; tekrar dene ya da başka model seç.');
     return {
@@ -419,15 +433,18 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
   }
 
   return {
-    kinds: Object.fromEntries(Object.entries(PROMPT_KINDS).map(([k, v]) => [k, { label: v.label, english: v.english, hint: v.hint, tools: Object.fromEntries(Object.entries(toolsFor(k)).map(([t, d]) => [t, d.label])) }])),
+    kinds: Object.fromEntries(Object.entries(PROMPT_KINDS).map(([k, v]) => [k, { label: v.label, role: promptRole(k), english: v.english, hint: v.hint, tools: Object.fromEntries(Object.entries(toolsFor(k)).map(([t, d]) => [t, d.label])) }])),
+    roles: PROMPT_ROLES,
+    templates: templateMeta(),
     statuses: REELS_STATUSES,
     aspects: ASPECTS,
     actions: Object.fromEntries(Object.entries(IMPROVE_ACTIONS).map(([k, v]) => [k, v.label])),
 
-    list(brandId, { kind = null, q = '' } = {}) {
+    list(brandId, { kind = null, role = null, q = '' } = {}) {
       const b = brands.get(brandId);
       let rows = db.prepare('SELECT * FROM prompts WHERE brand_id = ? ORDER BY favorite DESC, updated_at DESC').all(b.id);
       if (kind && PROMPT_KINDS[kind]) rows = rows.filter(r => r.kind === kind);
+      if (role && PROMPT_ROLES[role]) rows = rows.filter(r => promptRole(r.kind) === role);
       const needle = String(q || '').trim().toLocaleLowerCase('tr-TR');
       if (needle) rows = rows.filter(r => [r.title, r.text, r.text_tr, r.brief].join(' ').toLocaleLowerCase('tr-TR').includes(needle));
       return rows.map(toPrompt);
@@ -439,7 +456,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       const b = brands.get(brandId);
       const k = oneOf(kind, Object.keys(PROMPT_KINDS), 'Prompt türü');
       const want = text(brief, { field: 'İstek', max: 2000, required: true });
-      const lg = PROMPT_KINDS[k].english && lang === 'en' ? 'en' : 'tr';
+      const lg = kindOf(k).english && lang === 'en' ? 'en' : 'tr';
       const prompt = ['PROMPT STUDIO', `Sen '${b.name}' markası için profesyonel prompt yazarısın.`, '', context(b, k), '', rules(k, lg, validTool(k, tool) ? tool : ''), '',
         `İSTEK (kullanıcının kısa tarifi):\n${want}`, '', 'Sadece şu JSON biçiminde yanıt ver:', SHAPE].join('\n');
       return { prompt, kind: k, lang: lg, label: PROMPT_KINDS[k].label };
@@ -453,7 +470,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       const k = oneOf(kind, Object.keys(PROMPT_KINDS), 'Prompt türü');
       const want = text(brief, { field: 'İstek', max: 2000, required: true });
       const rule = pickRule(b.id, k, String(ruleId || ''));
-      const lg = rule ? (PROMPT_KINDS[k].english && rule.lang === 'en' ? 'en' : 'tr') : PROMPT_KINDS[k].english && lang === 'en' ? 'en' : 'tr';
+      const lg = rule ? (kindOf(k).english && rule.lang === 'en' ? 'en' : 'tr') : kindOf(k).english && lang === 'en' ? 'en' : 'tr';
       const tl = validTool(k, tool) ? tool : '';
       const nScenes = Math.round(Number(sceneCount) || 0);
       // Reels: onaylanan senaryo planı varsa sahne sayısı ve içerik plandan gelir
@@ -584,9 +601,9 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       const r = row(b.id, id);
       if (!workspace) throw badRequest('Takvim kullanılamıyor.');
       const pl = toPrompt(r);
-      const content = workspace.createContent({ brandId: b.id, title: r.title, type: r.kind === 'reels' ? 'reels' : 'post', status: r.status === 'paylasildi' ? 'yayinlandi' : 'hazirlaniyor', scheduledAt, notes: 'Prompt stüdyosu senaryosundan oluşturuldu.', caption: String(pl.caption || '').slice(0, 2200), hashtags: pl.hashtags || [] });
+      const content = workspace.createContent({ brandId: b.id, title: r.title, type: r.kind === 'reels' ? 'reels' : r.kind === 'reklam' ? 'reklam' : 'post', status: r.status === 'paylasildi' ? 'yayinlandi' : 'hazirlaniyor', scheduledAt, notes: r.kind === 'reels' ? 'Prompt stüdyosu senaryosundan oluşturuldu.' : 'Prompt stüdyosundan oluşturuldu.', caption: String(pl.caption || '').slice(0, 2200), hashtags: pl.hashtags || [] });
       db.prepare('UPDATE contents SET prompt_id = ? WHERE id = ?').run(r.id, content.id);
-      return Object.assign(content, { promptId: r.id });
+      return workspace.getContent(content.id);
     },
 
     // Beyin fırtınası: tek istekten birkaç konsept × varyasyon (kaydedilmez; beğenilen elle kaydedilir)
@@ -600,7 +617,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
         `İSTEK: ${want}`, '', `GÖREV: Bu istek için birbirinden belirgin biçimde farklı ${nc} konsept öner (farklı fikir, kurgu ya da görsel dil). Her konsept için ${nv} varyasyon prompt yaz (aynı konseptin farklı kompozisyon/ışık/an/ton denemeleri).`,
         '', 'Sadece şu JSON biçiminde yanıt ver:', JSON.stringify({ concepts: [{ name: 'Konsept adı', idea: 'Tek cümle fikir', variations: [{ prompt: 'Prompt', promptTr: 'Türkçesi (gerekiyorsa)' }] }] })].join('\n');
       const r = await ai.run({ task: 'yazim', brandId: b.id, prompt, json: true, modelRef, temperature: 1 });
-      const english = PROMPT_KINDS[k].english;
+      const english = kindOf(k).english;
       // Boş varyasyon/konsept önce atılır, sonra sayı sınırı uygulanır (boş gelen biri istenen sayıyı düşürmesin)
       const list = (Array.isArray(r.output && r.output.concepts) ? r.output.concepts : []).map(c => ({
         name: polish(c && c.name).slice(0, 80) || 'Konsept', idea: polish(c && c.idea).slice(0, 300),
@@ -623,6 +640,34 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       return { prompt: c.text, promptTr: c.textTr, ai: meta(r) };
     },
 
+    // Şablondan görsel prompt (yapay zekâ kullanılmaz). Önizleme kaydetmez; kaydedince istenirse takvimdeki içeriğe bağlanır
+    templatePreview(brandId, body = {}) {
+      const b = brands.get(brandId);
+      const p = buildVisualPrompt(b, identity ? identity.get(b.id) : {}, body);
+      const quality = checkPrompt(p.kind, p.text, 'tr', qualityOpts(b.id));
+      return Object.assign(p, { kindLabel: PROMPT_KINDS[p.kind].label, quality });
+    },
+    createFromTemplate(brandId, body = {}) {
+      const b = brands.get(brandId);
+      const p = this.templatePreview(b.id, body);
+      const c = body.contentId ? visualTarget(b.id, body.contentId) : null;
+      const id = newId(); const t = now();
+      return transaction(db, () => {
+        db.prepare("INSERT INTO prompts (id, brand_id, kind, title, brief, text, lang, aspect, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'tr', ?, ?, ?)").run(id, b.id, p.kind, p.title, p.brief, p.text, p.aspect, t, t);
+        saveVersion(row(b.id, id), 'Şablondan hazırlandı');
+        if (c) db.prepare('UPDATE contents SET prompt_id = ?, updated_at = ? WHERE id = ?').run(id, t, c.id);
+        return detail(row(b.id, id));
+      });
+    },
+    // Görsel promptun içerikle bağını kaldırır; prompt stüdyoda kalır
+    unlinkContent(brandId, id) {
+      const b = brands.get(brandId); const c = workspace.getContent(id);
+      if (c.brandId !== b.id) throw notFound('İçerik bulunamadı.');
+      if (!c.promptId || SCRIPT_KINDS.includes(c.promptKind)) throw badRequest('Bu içeriğe bağlı görsel prompt yok.');
+      db.prepare('UPDATE contents SET prompt_id = NULL, updated_at = ? WHERE id = ?').run(now(), c.id);
+      return workspace.getContent(c.id);
+    },
+
     // Elle yazılmış prompt'u kaydetme (AI gerekmez)
     createManual(brandId, body = {}) {
       const b = brands.get(brandId);
@@ -631,7 +676,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       const id = newId();
       const ts = now();
       // 7.13: karşılaştırmadan kaydedilen Türkçe prompt Türkçe olarak işaretlenir (sonra çevrilebilir)
-      const lg = PROMPT_KINDS[k].english && body.lang === 'tr' ? 'tr' : 'en';
+      const lg = kindOf(k).english && body.lang === 'tr' ? 'tr' : 'en';
       db.prepare('INSERT INTO prompts (id, brand_id, kind, title, brief, text, text_tr, lang, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(id, b.id, k, text(body.title, { field: 'Başlık', max: 80 }) || t.slice(0, 50), text(body.brief, { field: 'İstek', max: 2000 }) || '', t, text(body.textTr, { field: 'Türkçesi', max: MAX_TEXT }) || '', lg, ts, ts);
       const created = row(b.id, id);
@@ -665,7 +710,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
         const sc = sceneList(body.scenes);
         if (!sc.length) throw badRequest('En az bir sahne olmalı.');
         scenesJson = JSON.stringify(sc);
-        next.text = joinScenes(sc, PROMPT_KINDS[r.kind].english ? (r.lang || 'en') : 'tr');
+        next.text = joinScenes(sc, kindOf(r.kind).english ? (r.lang || 'en') : 'tr');
         // Planlı Reels'te sahne elle silinirse plan da kısalır (süre, replik ve ilk kare sahneyle birlikte gider)
         const pl = r.plan ? parseJson(r.plan, null) : null;
         if (pl && Array.isArray(pl.scenes) && pl.scenes.length > sc.length) db.prepare('UPDATE prompts SET plan = ? WHERE id = ?').run(JSON.stringify(Object.assign({}, pl, { scenes: pl.scenes.slice(0, sc.length) })), r.id);
@@ -885,7 +930,7 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
         db.prepare('UPDATE prompts SET scenes_en = ? WHERE id = ?').run(JSON.stringify(en), r.id);
         return Object.assign(detail(row(b.id, r.id)), { ai: meta(out) });
       }
-      if (!PROMPT_KINDS[r.kind].english) throw badRequest('Bu tür Türkçe kullanılır; çeviri gerekmez.');
+      if (!kindOf(r.kind).english) throw badRequest('Bu tür Türkçe kullanılır; çeviri gerekmez.');
       if ((r.lang || 'en') === 'en') throw badRequest('Prompt zaten İngilizce.');
       const tail = SKELETONS[r.kind] && SKELETONS[r.kind].sections.includes('negative') ? `Türkçe kapanışı tam olarak şu İngilizce ifadeyle değiştir: "${NEGATIVE_TAIL}"` : '';
       const trScenes = toPrompt(r).scenes;
@@ -919,8 +964,8 @@ export function createPromptService({ db, ai, brands, reels, workspace = null, i
       const r = row(b.id, id);
       const k = r.kind;
       if (toPrompt(r).scenes.length) throw badRequest('Sahneli prompt\'ta sahne kartlarındaki işlemleri kullan (uzat, değiştir, bir sahne daha).');
-      const lg = PROMPT_KINDS[k].english ? (r.lang || 'en') : 'tr';
-      const english = PROMPT_KINDS[k].english && lg === 'en';
+      const lg = kindOf(k).english ? (r.lang || 'en') : 'tr';
+      const english = kindOf(k).english && lg === 'en';
       let ask;
       let note;
       let newBrief = r.brief;

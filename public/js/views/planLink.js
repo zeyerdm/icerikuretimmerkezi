@@ -17,12 +17,18 @@ export async function wireDesignLink(box, content, { close, refresh }) {
   const own = content.postId;
   box.innerHTML = `
     ${d ? `<div class="notice mb-4"><div><b>Bu iş takvimde iki kez görünüyor.</b><br>Plan: ${esc(d.plan.title)} (${esc(when(d.plan.scheduledAt))})<br>Tasarımın kaydı: ${esc(d.other.title)} (${esc(when(d.other.scheduledAt))})</div><button type="button" class="btn btn-sm" data-pl-merge>Birleştir</button></div>` : ''}
-    ${r.designable && !own ? `<div class="notice notice-info mb-4"><div>Bu içeriğin tasarımı henüz yok.</div>${r.designs.length ? '<button type="button" class="btn btn-sm" data-pl-pick>Var olanı bağla</button>' : ''}<button type="button" class="btn btn-sm btn-primary" data-pl-make>Tasarla</button></div>` : ''}`;
+    ${r.designable && !own ? `<div class="notice notice-info mb-4"><div>Bu içeriğin tasarımı henüz yok.</div>${r.designs.length ? '<button type="button" class="btn btn-sm" data-pl-pick>Var olanı bağla</button>' : ''}<button type="button" class="btn btn-sm btn-primary" data-pl-make>Tasarla</button>${content.promptId ? '' : '<button type="button" class="btn btn-sm btn-ghost" data-pl-visual title="Yapay zekâ kullanılmaz">Görsel prompt hazırla</button>'}</div>` : ''}`;
   box.onclick = async e => {
     if (e.target.closest('[data-pl-make]')) {
       state.planFor = { brandId: content.brandId, contentId: content.id, title: content.title, scheduledAt: content.scheduledAt, known: null };
       close();
       location.hash = `#/m/${content.brandId}/post`;
+      return;
+    }
+    if (e.target.closest('[data-pl-visual]')) {
+      state.visualFor = { brandId: content.brandId, contentId: content.id, title: content.title };
+      close();
+      location.hash = `#/m/${content.brandId}/prompt`;
       return;
     }
     if (e.target.closest('[data-pl-pick]')) {
