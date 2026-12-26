@@ -30,18 +30,18 @@ test('T.38 tanıtım turu: ilk açılışta bir kez, ileri/geri/geç, Esc, Ayarl
     await page.goto(srv.base + '/#/');
     const tip = page.locator('.tour-tip');
     await tip.waitFor();
-    assert.match(await tip.innerText(), /1 \/ 7/);
+    assert.match(await tip.innerText(), /1 \/ 8/);
     assert.equal(await tip.getByRole('button', { name: 'Geri' }).count(), 0);
     await tip.getByRole('button', { name: 'İleri' }).click();
-    await page.locator('.tour-tip', { hasText: '2 / 7' }).waitFor();
+    await page.locator('.tour-tip', { hasText: '2 / 8' }).waitFor();
     await tip.getByRole('button', { name: 'Geri' }).click();
-    await page.locator('.tour-tip', { hasText: '1 / 7' }).waitFor();
+    await page.locator('.tour-tip', { hasText: '1 / 8' }).waitFor();
     // Spot ışığı vurgulanan öğenin üstünde
     await page.waitForTimeout(400); // spot geçiş animasyonu
     const [spot, nav] = await Promise.all([page.locator('.tour-spot').boundingBox(), page.locator('.sidebar .nav').boundingBox()]);
     assert.ok(spot.x <= nav.x && spot.y <= nav.y && spot.x + spot.width >= nav.x + nav.width);
-    for (let i = 0; i < 6; i++) await tip.getByRole('button', { name: 'İleri' }).click();
-    await page.locator('.tour-tip', { hasText: '7 / 7' }).waitFor();
+    for (let i = 0; i < 7; i++) await tip.getByRole('button', { name: 'İleri' }).click();
+    await page.locator('.tour-tip', { hasText: '8 / 8' }).waitFor();
     await tip.getByRole('button', { name: 'Bitir' }).click();
     await page.locator('.tour').waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(() => localStorage.getItem('ium.tour.done')), '1');
@@ -55,7 +55,7 @@ test('T.38 tanıtım turu: ilk açılışta bir kez, ileri/geri/geç, Esc, Ayarl
     // Ayarlar'dan yeniden başlat; Esc kapatır
     await page.goto(srv.base + '/#/ayarlar');
     await page.getByRole('button', { name: 'Tanıtım turunu yeniden başlat' }).click();
-    await page.locator('.tour-tip', { hasText: '1 / 7' }).waitFor();
+    await page.locator('.tour-tip', { hasText: '1 / 8' }).waitFor();
     await page.keyboard.press('Escape');
     await page.locator('.tour').waitFor({ state: 'detached' });
 
@@ -63,7 +63,7 @@ test('T.38 tanıtım turu: ilk açılışta bir kez, ileri/geri/geç, Esc, Ayarl
     await page.keyboard.press('Control+k');
     await page.keyboard.type('tanitim turu');
     await page.keyboard.press('Enter');
-    await page.locator('.tour-tip', { hasText: '1 / 7' }).waitFor();
+    await page.locator('.tour-tip', { hasText: '1 / 8' }).waitFor();
     await page.getByRole('button', { name: 'Turu geç' }).click();
     await page.locator('.tour').waitFor({ state: 'detached' });
     assert.deepEqual(problems, []);

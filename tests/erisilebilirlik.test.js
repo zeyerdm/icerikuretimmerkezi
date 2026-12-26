@@ -29,7 +29,7 @@ test('8.17 bütün sayfalar ve sık pencereler WCAG 2.1 AA taramasından geçer'
     await s.request('POST', '/api/brands/demo');
     const b = (await s.request('GET', '/api/brands')).data.brands[0];
     const y = (await s.request('POST', '/api/brands', { name: 'Sarı marka', colors: { primary: '#f6c90e' } })).data.brand;
-    const pages = ['#/', '#/markalar', '#/ajanda', '#/analizler', '#/ai', '#/ai/modeller', '#/ai/harcama', '#/ayarlar', '#/cop', '#/marka/yeni',
+    const pages = ['#/', '#/koordinator', '#/markalar', '#/ajanda', '#/analizler', '#/ai', '#/ai/modeller', '#/ai/harcama', '#/ayarlar', '#/cop', '#/marka/yeni',
       ...['', '/kimlik', '/kimlik/profil', '/kimlik/gorsel', '/kimlik/ses', '/kimlik/prompt', '/kimlik/maskot', '/kimlik/kurulum/yapi', '/fikirler', '/reels', '/post', '/prompt', '/takvim', '/arsiv', '/kampanya', '/youtube', '/rakipler', '/analiz', '/rapor', '/kutuphane', '/video'].map(p => `#/m/${b.id}${p}`),
       `#/m/${y.id}`, `#/m/${y.id}/fikirler`];
     const page = await (await browser.newContext({ bypassCSP: true, viewport: { width: 1280, height: 800 } })).newPage();
@@ -41,6 +41,7 @@ test('8.17 bütün sayfalar ve sık pencereler WCAG 2.1 AA taramasından geçer'
     }
     const modals = {
       'İçerik planla': async () => { await page.goto(`${s.base}/#/m/${b.id}/takvim`); await page.waitForLoadState('networkidle'); await page.locator('[data-new]').first().click(); },
+      'Koordinatör paneli': async () => { await page.goto(`${s.base}/#/m/${b.id}`); await page.waitForLoadState('networkidle'); await page.locator('#kd-open').click(); await page.locator('.kd-panel textarea').fill('iki prompt hazırla'); await page.keyboard.press('Enter'); await page.locator('.kd-card').waitFor(); },
       'Komut paleti': async () => { await page.goto(`${s.base}/#/`); await page.waitForLoadState('networkidle'); await page.keyboard.press('Control+k'); },
       'Hızlı menü': async () => { await page.goto(`${s.base}/#/m/${b.id}`); await page.waitForLoadState('networkidle'); await page.keyboard.press('Alt+q'); }
     };

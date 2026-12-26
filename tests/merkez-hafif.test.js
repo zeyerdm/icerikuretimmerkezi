@@ -90,7 +90,7 @@ test('yayın saati hep UTC saklanır: saat dilimi yazılmamış kayıt Türkiye 
   const add = (db, id, at) => db.prepare("INSERT INTO contents (id, brand_id, title, type, status, scheduled_at, created_at, updated_at) VALUES (?, 'b', 't', 'post', 'taslak', ?, 'x', 'x')").run(id, at);
   const get = (db, id) => db.prepare('SELECT scheduled_at FROM contents WHERE id = ?').get(id).scheduled_at;
   let db = openDb(f); db.exec('PRAGMA foreign_keys = OFF');
-  db.exec('DROP TRIGGER trg_contents_utc_new; DROP TRIGGER trg_contents_utc; DROP INDEX idx_contents_status; PRAGMA user_version = 68');
+  db.exec('DROP TRIGGER trg_contents_utc_new; DROP TRIGGER trg_contents_utc; DROP INDEX idx_contents_status; DROP TABLE coordinator_commands; PRAGMA user_version = 68');
   add(db, 'eski', '2026-12-10T09:00'); add(db, 'tamam', '2026-12-10T06:00:00.000Z'); add(db, 'tarihsiz', null); db.close();
   db = openDb(f); db.exec('PRAGMA foreign_keys = OFF');
   assert.deepEqual(['eski', 'tamam', 'tarihsiz'].map(x => get(db, x)), ['2026-12-10T06:00:00.000Z', '2026-12-10T06:00:00.000Z', null]);

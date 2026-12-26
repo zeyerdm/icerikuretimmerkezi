@@ -69,6 +69,7 @@ import { createLinkedinStudioService } from './services/linkedinStudio.js';
 import { createLinkedinIntelService } from './services/linkedinIntel.js';
 import { createInsightService } from './services/insights.js';
 import { createCenterService } from './services/center.js';
+import { createCoordinatorService } from './services/coordinator/index.js';
 import { usageCtx, scopeFromPath, costCtx } from './lib/usageCtx.js';
 import { createStrategyService, GOAL_KINDS, PURPOSES, PLATFORMS } from './services/strategy.js';
 import { createRemoteAccess, loginPage } from './services/remote.js';
@@ -204,6 +205,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const strategy = createStrategyService({ db });
   const center = createCenterService({ db, ownerId, brands, workspace });
   const insights = createInsightService({ db, brands, settings, strategy, setup: brandSetup });
+  const coordinator = createCoordinatorService({ db, ownerId, brands, workspace, ideas, insights, trash });
   const linkedin = createLinkedinService({ db, ai, brands, posts, prompts, workspace, ideas });
   const linkedinStudio = createLinkedinStudioService({ db, ai, brands, posts, prompts, workspace, siteReader, ideas });
   const linkedinIntel = createLinkedinIntelService({ db, brands, siteReader, ai });
@@ -518,6 +520,15 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   // Yönetim Merkezi yalnız ekranda gerekeni alır (sayılar, sıradaki işler); hafta ve gün sınırlarını tarayıcı kendi saatine göre bildirir
   api.get('/center', (req, res) => res.json(center.overview({ week: String(req.query.week || ''), day: String(req.query.day || ''), tz: req.query.tz })));
   api.get('/center/jobs', (req, res) => res.json({ jobs: center.jobs({ brandId: String(req.query.brandId || ''), kind: String(req.query.kind || '') }) }));
+
+  // Koordinatör: komut → soru → önizleme → onay → geri al. Kurallarla çalışır, yapay zekâ çağırmaz.
+  api.get('/coordinator', (req, res) => res.json(coordinator.overview({ brandId: String(req.query.brandId || ''), day: String(req.query.day || ''), tz: req.query.tz, audit: req.query.audit === '1', log: req.query.log === '1' })));
+  api.post('/coordinator/commands', (req, res) => res.json(coordinator.command(req.body || {})));
+  api.post('/coordinator/commands/:id/answer', (req, res) => res.json(coordinator.answer(req.params.id, req.body || {})));
+  api.patch('/coordinator/commands/:id', (req, res) => res.json(coordinator.edit(req.params.id, req.body || {})));
+  api.post('/coordinator/commands/:id/apply', (req, res) => res.json(coordinator.apply(req.params.id, req.body || {})));
+  api.post('/coordinator/commands/:id/undo', (req, res) => res.json(coordinator.undo(req.params.id)));
+  api.delete('/coordinator/commands/:id', (req, res) => { coordinator.cancel(req.params.id); res.status(204).end(); });
 
   // Analizler ve rapor ham kayıtlarla çalışır; günlere/haftalara bölme kullanıcının saat dilimine göre arayüzde yapılır.
   // brandId verilirse yalnızca o markanın verisi döner (marka analizleri).
