@@ -6,6 +6,7 @@ import { newId, now, text, notFound, parseJson, HEX } from '../lib/http.js';
 import { POST_KINDS, POST_FORMATS, TEMPLATE_BG_SRC, cleanData } from './posts.js';
 import { BUILTIN_TEMPLATES, isBuiltin } from './builtinTemplates.js';
 import { badRequest } from '../lib/http.js';
+import { SCENES, mixHex, scenePalette, sceneSvg } from './sceneArt.js';
 
 // Zemin görseli: markanın dosyası başka markaya taşınmaz, uygulamayla gelen şablon zemini korunur
 const keepBg = s => (s.bgImage && TEMPLATE_BG_SRC.test(String(s.bgImage.src)) ? { bgImage: s.bgImage } : {});
@@ -62,7 +63,11 @@ const ratioOf = (x, y) => (HEX.test(x || '') && HEX.test(y || '') ? (Math.max(lu
 // Yazının zeminini belirleyen şekil: saydam kutu ve ışıma (tamamı yarı saydam gradyan) zemin sayılmaz
 const solid = x => (x.opacity == null || x.opacity >= 50) && !(x.gradient && (x.gradient.stops || []).every(st => st.a != null && st.a < 50));
 // Simge rengi için şablonların kendi paleti (marka rengi boşsa)
-const SUB = { 'secondary:0': '#2f5d62', 'secondary:1': '#f2b880' };
+const SUB = { primary: '#c8553d', 'secondary:0': '#2f5d62', 'secondary:1': '#f2b880', 'bg:0': '#fdf6ee', dark: '#1f2a30' };
+const near = (a, b) => HEX.test(a || '') && HEX.test(b || '') && [1, 3, 5].reduce((s, i) => s + Math.abs(parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)), 0) < 60;
+
+// Nokta şeklin içinde mi (dairede köşeler sayılmaz)
+const covers = (x, cx, cy) => (x.shape === 'circle' ? ((cx - x.x - x.w / 2) / (x.w / 2)) ** 2 + ((cy - x.y - x.h / 2) / (x.h / 2)) ** 2 <= 1 : cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
 
 const PH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 15.5l-5-5-8 9"/></svg>';
 export function createSharedTemplateService({ db, ownerId, brands, assets }) {
@@ -115,12 +120,30 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
     const used = new Map(cand.map(a => [a.id, 0]));
     if (cand.length > 1) for (const r of db.prepare('SELECT data FROM posts WHERE brand_id = ?').all(b.id)) for (const a of cand) if (String(r.data).includes(a.id)) used.set(a.id, used.get(a.id) + 1);
     const stockPool = cand.map((a, i) => [a, i]).sort((x, y) => used.get(x[0].id) - used.get(y[0].id) || x[1] - y[1]).map(x => x[0]).slice(0, 12);
-    let stockAt = 0;
+    let stockAt = 0; let sceneAt = 0;
     // Yenilenen şablonlar (fresh): saydam ışıma yazı zemini sayılmaz, okunmayan vurgu yazının renginde kalır. Diğerlerinin görünümü değişmez.
-    const fresh = !!tpl.fresh; const role = (r, fb) => roleColor(b, r, fb, fresh); const ground = x => !fresh || solid(x);
+    // tones: tek renkli markada eksik renkler ana rengin tonlarından gelir (story ve seri)
+    const fresh = !!tpl.fresh; const tones = !!tpl.tones; 
+    // Tek renkli markada ikinci ve üçüncü renk, ana rengin koyusu ve açığı olur; kareler birbirinden ayrışır
+    const role = (r, fb) => {
+      const c = roleColor(b, r, fb, fresh); if (!tones || !['secondary:0', 'secondary:1', 'bg:0'].includes(r)) return c;
+      // Markanın zemini koyuysa açık kareler ve düğmeler için açık bir zemini, yoksa çok açık tonu kullanılır
+      if (r === 'bg:0') { if (!HEX.test(c || '') || lumOf(c) >= 0.6) return c; return ((b.colors && b.colors.backgrounds) || []).find(x => HEX.test(x || '') && lumOf(x) >= 0.6) || mixHex(role('secondary:1', SUB['secondary:1']), '#ffffff', 0.82); }
+      const p0 = roleColor(b, 'primary', SUB.primary, true); if (!HEX.test(p0 || '')) return c;
+      if (r === 'secondary:0') return near(c, p0) ? mixHex(p0, lumOf(p0) < 0.05 ? '#ffffff' : '#000000', lumOf(p0) < 0.05 ? 0.25 : 0.45) : c;
+      const s0 = roleColor(b, 'secondary:0', SUB['secondary:0'], true);
+      return near(c, p0) || near(c, s0) ? mixHex(HEX.test(s0 || '') && !near(s0, p0) ? s0 : p0, '#ffffff', 0.55) : c;
+    };
+    const ground = x => !fresh || solid(x);
+    const pal = scenePalette({ primary: role('primary', '#c8553d'), second: role('secondary:0', '#2f5d62'), third: role('secondary:1', '#f2b880'), dark: role('dark', '#1f2a30') });
+    // Orta tonlu zeminde (altın, hardal) beyaz yazı kaybolur: story ve seride beyaz ancak karşıtlığı yetiyorsa kullanılır
+    const readable = c => (tones && HEX.test(c || '') ? (ratioOf('#ffffff', c) >= 3 ? '#ffffff' : '#1b1f3b') : readableOn(c));
     const slides = tpl.slides.map(s => {
       const bg = s.bgRole ? role(s.bgRole, s.bg) : s.bg;
       const layers = [];
+      // Zemine karışan düğme, rozet ve süs markanın orada görünen başka bir rengine geçer; üstündeki yazı da o renge göre okunur
+      const swapped = []; const visible = floor => ['primary', 'secondary:0', 'secondary:1', 'bg:0'].map(r => role(r, SUB[r])).find(c => HEX.test(c || '') && ratioOf(c, floor) >= 1.5);
+      const track = o => { if (o.type === 'shape' || o.fit !== 'stretch' || o.w < 1080) swapped.push(o); };
       for (const l of s.layers) {
         // Markada maskot/logo yoksa: isteğe bağlı görsel atlanır, yerine şablonun kendi çizimi gelir
         if ((l.ifMissing && files[l.ifMissing]) || (l.ifHas && !files[l.ifHas]) || (l.optional && !files[l.imageRole])) continue;
@@ -128,12 +151,24 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
         if (o.colorRole) o.color = role(o.colorRole, o.color);
         // Süs, zeminle aynı renge düşerse (markanın tek rengi varsa) görünür bir tona çekilir
         const floor = o.on ? role(o.on, SUB[o.on] || bg) : bg;
+        if (tones && o.colorRole && ['shape', 'vector'].includes(o.type) && !o.fixed && !o.gradient && (o.opacity == null || o.opacity >= 50)) {
+          const cx = o.x + o.w / 2; const cy = o.y + o.h / 2;
+          const under = o.on || (o.deco && o.locked) ? null : [...layers].reverse().find(x => x.type === 'shape' && HEX.test(x.color || '') && solid(x) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
+          const back = under ? under.color : floor;
+          if (ratioOf(o.color, back) < 1.25) { const alt = visible(back); if (alt) { o.color = alt; track(o); } }
+        }
         if (o.deco && ratioOf(o.color, floor) < 1.25) {
           const lum = lumOf(floor);
-          o.color = lum > 0.8 ? '#1b1f3b' : '#ffffff'; o.opacity = Math.min(o.opacity || 100, lum > 0.8 ? 14 : lum > 0.45 ? 48 : 22); delete o.gradient;
+          const main = role('primary', ''); const tint = tones && lum > 0.8 && ratioOf(main, floor) >= 1.25 && HEX.test(main);
+          o.color = tint ? main : lum > 0.8 ? '#1b1f3b' : '#ffffff'; o.opacity = Math.min(o.opacity || 100, tint ? 40 : lum > 0.8 ? 14 : lum > 0.45 ? 48 : 22); delete o.gradient;
         }
         // Renkli şeklin üstündeki simge, o rengin üstünde okunan tonda çizilir
-        if (o.auto) o.color = readableOn(role(o.auto, SUB[o.auto] || '#1b1f3b'));
+        if (o.auto) {
+          const cx = o.x + (o.w || 0) / 2; const cy = o.y + (o.maxH || o.h || o.size || 40) / 2;
+          const top = swapped.length ? [...layers].reverse().find(x => (swapped.includes(x) || (x.type === 'shape' && solid(x))) && covers(x, cx, cy)) : null;
+          const sw = swapped.includes(top) ? top : null;
+          o.color = readable(sw ? sw.color : role(o.auto, SUB[o.auto] || '#1b1f3b'));
+        }
         if (o.highlightRole) o.highlight = role(o.highlightRole, o.highlight);
         if (o.bgColorRole) o.bgColor = role(o.bgColorRole, o.bgColor);
         if (o.strokeColorRole) o.strokeColor = role(o.strokeColorRole, o.strokeColor);
@@ -143,12 +178,12 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
           });
         }
         // Rolsüz beyaz/koyu yazı, altındaki yeni renkte (en üstteki şekil ya da slayt zemini) okunmaz kaldıysa okunur renge çekilir
-        if (o.type === 'text' && !o.colorRole && !o.bgColor && ['#ffffff', '#1b1f3b', '#000000'].includes(norm(o.color))) {
+        if (o.type === 'text' && !o.auto && !o.colorRole && !o.bgColor && ['#ffffff', '#1b1f3b', '#000000'].includes(norm(o.color))) {
           const cx = o.x + (o.w || 0) / 2;
           const cy = o.y + (o.size || 40) / 2;
           const under = [...layers].reverse().find(x => x.type === 'shape' && ground(x) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
           const behind = under ? under.color : bg;
-          const want = readableOn(behind);
+          const want = readable(behind);
           if ((norm(o.color) === '#ffffff') !== (want === '#ffffff')) o.color = want;
         }
         // Marka rengine boyanan yazı, altındaki renkte kayboluyorsa (açık zeminde açık renk gibi) okunur renge çekilir
@@ -156,7 +191,13 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
           const cx = o.x + (o.w || 0) / 2; const cy = o.y + (o.size || 40) / 2;
           const under = [...layers].reverse().find(x => x.type === 'shape' && HEX.test(x.color || '') && (x.opacity == null || x.opacity >= 50) && ground(x) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
           const behind = under ? under.color : bg;
-          if (HEX.test(behind || '')) { const a = lumOf(o.color); const c2 = lumOf(behind); if ((Math.max(a, c2) + 0.05) / (Math.min(a, c2) + 0.05) < 2.4) o.color = readableOn(behind); }
+          if (HEX.test(behind || '')) { const a = lumOf(o.color); const c2 = lumOf(behind); if ((Math.max(a, c2) + 0.05) / (Math.min(a, c2) + 0.05) < (tones ? 3 : 2.4)) o.color = readable(behind); }
+        }
+        // Şablonun kendi gri tonu, markanın zemininde okunmuyorsa okunur renge çekilir
+        if (tones && o.type === 'text' && !o.auto && !o.colorRole && !o.bgColor) {
+          const cx = o.x + (o.w || 0) / 2; const cy = o.y + (o.maxH || o.size || 40) / 2;
+          const under = [...layers].reverse().find(x => x.type === 'shape' && HEX.test(x.color || '') && solid(x) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
+          const behind = under ? under.color : bg; if (ratioOf(o.color, behind) < 3) o.color = readable(behind);
         }
         // Vurgulu kelime zeminde kayboluyorsa yazının kendi renginde kalır
         if (fresh && o.type === 'text' && o.highlight) {
@@ -164,6 +205,8 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
           const under = [...layers].reverse().find(x => x.type === 'shape' && HEX.test(x.color || '') && solid(x) && cx >= x.x && cx <= x.x + x.w && cy >= x.y && cy <= x.y + x.h);
           if (ratioOf(o.highlight, under ? under.color : bg) < 2.2) o.highlight = o.color;
         }
+        // Tek kalınlıklı afiş yazısının yerine markanın yazısı gelince başlık ince kalmasın
+        if (fresh && o.fontRole === 'heading' && f.heading && f.heading !== o.font && ['Anton', 'Bebas Neue', 'Archivo Black'].includes(o.font)) o.weight = 800;
         if (o.type === 'text' && o.fontRole) o.font = (o.fontRole === 'heading' ? f.heading : f.body) || o.font;
         if (o.type === 'text' && typeof o.text === 'string' && o.text.includes('{{BRAND}}')) {
           const brandLabel = o.upper ? String(b.name || '').toLocaleUpperCase('tr-TR') : String(b.name || '');
@@ -172,8 +215,11 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
         if (o.type === 'image') {
           const a = o.imageRole === 'image' && stockPool.length ? stockPool[stockAt++ % stockPool.length] : files[o.imageRole];
           if (a) { o.src = a.url; o.assetId = a.id; } else {
+            // Yenilenen şablonlarda fotoğraf yeri marka renginde bir çizimdir; kutu ve etiket kalır, düzenleyici fotoğrafı buraya koyar
+            const art = fresh && o.imageRole === 'image' ? sceneSvg(o.scene || SCENES[sceneAt++ % 4], o.w, o.h, pal, o) : null;
             // Yer tutucu şablondaki biçimi korur (daire, kemer köşesi)
-            layers.push({ id: o.id, type: 'shape', shape: o.circle ? 'circle' : 'rect', x: o.x, y: o.y, w: o.w, h: o.h, color: '#e5e7eb', radius: o.radius != null ? o.radius : 16, gradient: { type: 'linear', angle: 135, stops: [{ c: '#eef0f3', p: 0 }, { c: '#d5d9df', p: 100 }] } });
+            layers.push({ id: o.id, type: 'shape', shape: o.circle ? 'circle' : 'rect', x: o.x, y: o.y, w: o.w, h: o.h, color: art ? (o.w >= 1080 ? pal.deep : pal.sky) : '#e5e7eb', radius: o.radius != null ? o.radius : art ? 0 : 16, ...(art ? {} : { gradient: { type: 'linear', angle: 135, stops: [{ c: '#eef0f3', p: 0 }, { c: '#d5d9df', p: 100 }] } }) });
+            if (art) layers.push({ id: o.id + 'i', type: 'vector', svg: art, x: o.x, y: o.y, w: o.w, h: o.h, fit: 'stretch', locked: true, name: 'Örnek çizim' });
             const label = o.imageRole === 'logo' ? 'Logo alanı' : o.imageRole === 'mascot' ? 'Maskot alanı' : 'Görsel alanı';
             // Etiket ve simge kutunun ortasında durur; seri panosunda kutu birkaç kareye yayılıyorsa en çok yer kapladığı karede
             const FM = POST_FORMATS[tpl.format]; let bx = { x: o.x, y: o.y, w: o.w, h: o.h };
@@ -184,15 +230,15 @@ export function createSharedTemplateService({ db, ownerId, brands, assets }) {
                 if (x1 > x0 && y1 > y0 && (x1 - x0) * (y1 - y0) > best) { best = (x1 - x0) * (y1 - y0); bx = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
               }
             }
-            const lsize = FM && FM.cols ? 40 : 32;
-            const isz = Math.min(bx.w, bx.h) >= 240 ? Math.round(Math.max(56, Math.min(120, Math.min(bx.w, bx.h) * 0.2))) : 0;
-            const top = Math.round(bx.y + bx.h / 2 - (isz + (isz ? 14 : 0) + lsize) / 2);
+            const lsize = art ? 30 : FM && FM.cols ? 40 : 32;
+            const isz = art ? 0 : Math.min(bx.w, bx.h) >= 240 ? Math.round(Math.max(56, Math.min(120, Math.min(bx.w, bx.h) * 0.2))) : 0;
+            const top = Math.round(bx.y + bx.h * (!art ? 0.5 : bx.h > 1300 ? 0.28 : o.scene === 'kisi' ? 0.8 : 0.5) - (isz + (isz ? 14 : 0) + lsize) / 2);
             if (isz) layers.push({ id: o.id + 'i', type: 'vector', svg: PH_ICON, x: Math.round(bx.x + bx.w / 2 - isz / 2), y: top, w: isz, h: isz, color: '#9aa1ad', recolor: true });
-            layers.push({ id: o.id + 't', type: 'text', role: 'label', text: label, x: Math.round(bx.x), y: top + isz + (isz ? 14 : 0), w: Math.round(bx.w), size: lsize, color: '#6b7280', font: f.body || 'Inter', weight: 600, align: 'center' });
+            layers.push({ id: o.id + 't', type: 'text', role: 'label', text: label, x: Math.round(art ? bx.x + bx.w / 2 - Math.min(bx.w, lsize * 7.6) / 2 : bx.x), y: top + isz + (isz ? 14 : 0), w: Math.round(art ? Math.min(bx.w, lsize * 7.6) : bx.w), size: lsize, color: art ? '#1f2a30' : '#6b7280', font: f.body || 'Inter', weight: 600, align: 'center', ...(art ? { bgColor: '#ffffff', bgPad: 12 } : {}) });
             continue;
           }
         }
-        delete o.optional; delete o.ifMissing; delete o.ifHas; delete o.deco; delete o.on; delete o.auto;
+        delete o.optional; delete o.ifMissing; delete o.ifHas; delete o.deco; delete o.on; delete o.auto; delete o.scene;
         delete o.colorRole; delete o.fontRole; delete o.imageRole; delete o.highlightRole; delete o.bgColorRole; delete o.strokeColorRole;
         layers.push(o);
       }

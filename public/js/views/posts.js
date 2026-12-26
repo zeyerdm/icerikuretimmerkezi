@@ -1443,6 +1443,7 @@ async function renderEditor(view, brand, id, models) {
   let lastKey = ''; let lastAt = 0;
   function markDirty(fromHistory = false, key = '') {
     if (!fromHistory) {
+      if (slide()) syncPh(slide());
       const now = JSON.stringify(data);
       if (now !== lastSnap) {
         const merge = key && key === lastKey && Date.now() - lastAt < 1200 && undoStack.length;
@@ -1468,8 +1469,22 @@ async function renderEditor(view, brand, id, models) {
     c.style.height = `${Math.max(120, Math.round(F.h * k))}px`;
   }
 
+  // Fotoğraf yerindeki örnek çizim ve etiket kendi kutusuna bağlıdır: kutu taşınınca birlikte gider, silinince kalkar
+  function syncPh(s) {
+    const arts = s.layers.filter(l => l.type === 'vector' && l.name === 'Örnek çizim' && l.id.endsWith('i')); if (!arts.length) return;
+    const gone = new Set();
+    for (const a of arts) {
+      const key = a.id.slice(0, -1); const box = s.layers.find(l => l.id === key); const tag = s.layers.find(l => l.id === key + 't' && /alanı$/.test(l.text || ''));
+      if (!box) { gone.add(a.id); if (tag) gone.add(tag.id); continue; }
+      const was = { x: a.x, y: a.y, w: a.w, h: a.h }; // çizim, kutunun son bilinen yerindedir
+      if (tag && (was.x !== box.x || was.y !== box.y || was.w !== box.w || was.h !== box.h)) { tag.x = Math.round(tag.x + box.x + box.w / 2 - was.x - was.w / 2); tag.y = Math.round(tag.y + box.y + box.h / 2 - was.y - was.h / 2); }
+      Object.assign(a, { x: box.x, y: box.y, w: box.w, h: box.h, rot: box.rot || 0 });
+    }
+    if (gone.size) s.layers = s.layers.filter(l => !gone.has(l.id));
+  }
+
   async function redraw({ keepProps = false } = {}) {
-    const s = slide();
+    const s = slide(); syncPh(s);
     const t = tileInfo();
     // Tuval, görsel ve yazı tipleri yüklenmeden önce de boyutunu alır (yerleşim sıçramasın)
     const c0 = $('#stage');
@@ -1489,7 +1504,7 @@ async function renderEditor(view, brand, id, models) {
   const quick = () => {
     drawCtxBar();
     const c = $('#stage'); if (!c) return;
-    const s = slide(); const t = tileInfo(); const opts = () => ({ selectedId: crop ? null : multi || selected, skipId: crop && crop.id, handles: true, showHidden: true, guides, tile: t });
+    const s = slide(); syncPh(s); const t = tileInfo(); const opts = () => ({ selectedId: crop ? null : multi || selected, skipId: crop && crop.id, handles: true, showHidden: true, guides, tile: t });
     drawSlide(c, s, format(), opts()); drawCropView(c);
     if (s.layers.some(l => l.type === 'vector')) resolveImages(s).then(() => { const c2 = $('#stage'); if (c2 && slide() === s) { drawSlide(c2, s, format(), opts()); drawCropView(c2); } });
     // Kutu oranı değişen görselin akıllı odağı, sürükleme bitince bir kez hesaplanır

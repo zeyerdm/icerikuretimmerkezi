@@ -134,6 +134,12 @@ function drawRich(ctx, l, x0) {
 const lineCount = (ctx, l) => { if (Array.isArray(l.spans) && l.spans.length) return richLines(ctx, l).lines.length; setFont(ctx, l); return wrapLines(ctx, plain(shown(l)), l.w).length; };
 
 // Şablon kutusu (maxH): uzun metin kutuya sığana kadar yazı küçültülür (okunurluk sınırına kadar)
+// Tek kelime kutudan geniş mi (dar kutuda dev başlık): satıra bölünemeyen kelime için yazı küçülür
+function wordTooWide(ctx, l, size) {
+  setFont(ctx, Object.assign({}, l, { size }));
+  const raw = String(l.text || '').replace(/\*/g, ''); const t = l.upper ? raw.toLocaleUpperCase('tr-TR') : raw;
+  return t.split(/\s+/).some(w => ctx.measureText(w).width > l.w);
+}
 export function fitText(ctx, l) {
   if (l.type !== 'text' || !(l.maxH > 0)) return l;
   let size = l.size;
@@ -142,13 +148,13 @@ export function fitText(ctx, l) {
   const min = Math.max(12, Math.round(l.size * (l.vAlign ? 0.4 : 0.7)));
   for (;;) {
     const n = lineCount(ctx, Object.assign({}, l, { size }));
-    if (n * size * lh(l) <= l.maxH || size <= min) break;
+    if ((n * size * lh(l) <= l.maxH && !(l.vAlign && wordTooWide(ctx, l, size))) || size <= min) break;
     size = Math.max(min, size - 2);
   }
   // Kutunun ortasına / tabanına oturan yazı: kısa metinde boşluk altta değil üstte kalır
   const free = l.vAlign ? Math.max(0, l.maxH - lineCount(ctx, Object.assign({}, l, { size })) * size * lh(l)) : 0;
   if (!free) return size === l.size ? l : Object.assign({}, l, { size });
-  return Object.assign({}, l, { size, y: l.y + Math.round(l.vAlign === 'middle' ? free / 2 : free) });
+  return Object.assign({}, l, { size, y: l.y + Math.round(l.vAlign === 'middle' ? free / 2 : l.vAlign === 'top' ? 0 : free) });
 }
 
 // Yazının gerçek yüksekliği (sığdırma sonrası): taşma denetimi için

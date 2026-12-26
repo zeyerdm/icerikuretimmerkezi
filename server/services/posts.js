@@ -304,7 +304,7 @@ function cleanLayer(l) {
     }
     // Şablon kutusu yüksekliği: uzun metin bu yüksekliğe sığana kadar küçültülür
     if (Number(l.maxH) > 0) out.maxH = num(l.maxH, 20, 4000, 200);
-    if (out.maxH && ['middle', 'bottom'].includes(l.vAlign)) out.vAlign = l.vAlign; // yazı kutunun ortasında / tabanında durur
+    if (out.maxH && ['top', 'middle', 'bottom'].includes(l.vAlign)) out.vAlign = l.vAlign; // yazı kutunun ortasında / tabanında durur
     // Yazı efektleri: satır/harf aralığı, büyük harf, gölge, dış çizgi, arka kutu
     fx('lineHeight', 0.7, 3); fx('letterSpacing', -10, 60);
     if (l.upper) out.upper = true;
@@ -1237,7 +1237,11 @@ export function createPostService({ db, ai, brands, assets, workspace, sources =
         const cut = bd => (bd.layers || []).filter(l => {
           const lw = l.w || 0; const lh = l.h || (l.type === 'text' ? (l.size || 40) * 3 : 0);
           return l.x < (c + 1) * W && l.x + lw > c * W && l.y < (r + 1) * H && l.y + lh > r * H;
-        }).map(l => Object.assign({}, l, { id: `${String(l.id).slice(0, 12)}s${k}`, x: l.x - c * W, y: l.y - r * H }));
+        }).map(l => {
+          // Fotoğraf yerinin çizimi (kimlik + 'i') ve etiketi (+ 't') bölünen karede de kutusuna bağlı kalır
+          const m = /^(.+)([it])$/.exec(String(l.id)); const part = m && bd.layers.some(x => x.id === m[1]) ? m : [null, String(l.id), ''];
+          return Object.assign({}, l, { id: `${part[1].slice(0, 12)}s${k}${part[2]}`, x: l.x - c * W, y: l.y - r * H });
+        });
         const pages = boards.map((bd, i) => ({ bd, layers: cut(bd), i })).filter(x => x.i === 0 || x.layers.some(l => l.type === 'text' || l.type === 'image'));
         const cdata = { format: '4:5', slides: pages.map(x => Object.assign({}, x.bd, { layers: x.layers })), caption: '', hashtags: [], series: { boardId: p.id, index: k, row: r, col: c, rows: F.rows, cols: F.cols } };
         const title = `${p.title} · ${k}/${F.rows * F.cols}`;
