@@ -3,6 +3,7 @@
 // kullanılır; tam sayfa listeler panelin altındaki bağlantıyla açılır. Panel daraltılabilir; seçim hatırlanır.
 import { api } from '../api.js';
 import { esc, icon, toast, fmtDate, dateKey, addDays, timeAgo, busy } from '../ui.js';
+import { waitText, doneText } from '../rules.js';
 import { renderCalendar } from './calendar.js';
 import { taskModal, noteModal } from './forms.js';
 
@@ -55,7 +56,7 @@ async function workPanel(el) {
   };
   const taskRow = t => `<li class="aj-task${t.done ? ' done' : ''}">
       <button type="button" class="check-btn${t.done ? ' on' : ''}" data-done="${esc(t.id)}" aria-pressed="${t.done}" aria-label="${t.done ? 'Tamamlanmadı olarak işaretle' : 'Tamamlandı olarak işaretle'}: ${esc(t.title)}"></button>
-      <button type="button" class="aj-main" data-edit="${esc(t.id)}"><span class="aj-tt">${esc(t.title)}</span><span class="aj-meta">${brandTag(t)}${due(t)}${t.priority === 'yuksek' && !t.done ? '<span class="prio prio-yuksek">Yüksek</span>' : ''}</span></button></li>`;
+      <button type="button" class="aj-main" data-edit="${esc(t.id)}"><span class="aj-tt">${esc(t.title)}</span><span class="aj-meta">${brandTag(t)}${due(t)}${t.waiting ? `<span class="task-wait">${icon('lock')}${esc(waitText(t))}</span>` : ''}${t.priority === 'yuksek' && !t.done ? '<span class="prio prio-yuksek">Yüksek</span>' : ''}</span></button></li>`;
   const noteRow = n => `<li class="aj-task${n.pinned ? ' pinned' : ''}">
       <button type="button" class="aj-main" data-edit="${esc(n.id)}"><span class="aj-tt">${esc(n.title || n.body.split('\n')[0].slice(0, 60))}</span>${n.title ? `<span class="aj-body">${esc(n.body.slice(0, 140))}${n.body.length > 140 ? '…' : ''}</span>` : ''}<span class="aj-meta">${brandTag(n)}<span>${timeAgo(n.updatedAt)}</span></span></button>
       <button type="button" class="btn btn-ghost icon-btn btn-sm pin-btn ${n.pinned ? 'on' : ''}" data-pin="${esc(n.id)}" aria-pressed="${n.pinned}" aria-label="${n.pinned ? 'Sabitlemeyi kaldır' : 'Sabitle'}">${icon('pin')}</button></li>`;
@@ -120,7 +121,7 @@ async function workPanel(el) {
     const d = hit('[data-done]');
     if (d) {
       const x = tasks.find(y => y.id === d.dataset.done);
-      return guard(async () => { await api.updateTask(x.id, { status: x.done ? 'yapilacak' : 'tamamlandi' }); toast(x.done ? 'Görev yeniden açıldı.' : 'Görev tamamlandı.', 'success'); await refresh(); });
+      return guard(async () => { const r = await api.updateTask(x.id, { status: x.done ? 'yapilacak' : 'tamamlandi' }); toast(x.done ? 'Görev yeniden açıldı.' : doneText(r), 'success'); await refresh(); });
     }
     const p = hit('[data-pin]');
     if (p) { const n = notes.find(x => x.id === p.dataset.pin); return guard(async () => { await api.updateNote(n.id, { pinned: !n.pinned }); await refresh(); }); }

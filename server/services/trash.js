@@ -2,6 +2,7 @@
 // ilişkili kayıtlardaki bağlantılar (ör. takvimdeki içeriğin tasarım bağlantısı) da not edilir. 30 gün içinde geri alınabilir.
 // Görüntü alma ve silme aynı kayıt noktasında (SAVEPOINT) yapılır: silme reddedilirse (yetki, bulunamadı) çöpe de bir şey düşmez.
 import { newId, now, notFound, badRequest } from '../lib/http.js';
+import { makesCycle } from './taskDeps.js';
 
 export const TRASH_DAYS = 30;
 
@@ -9,7 +10,8 @@ export const TRASH_DAYS = 30;
 export const TRASH_KINDS = {
   idea: { table: 'ideas', label: 'Fikir', title: r => r.title, backrefs: [['contents', 'idea_id']] },
   note: { table: 'notes', label: 'Not', title: r => r.title || String(r.body || '').slice(0, 80) },
-  task: { table: 'tasks', label: 'Görev', title: r => r.title },
+  // Bağımlılık bağları iki yönde de saklanır; geri alırken öbür görev duruyorsa yeniden kurulur
+  task: { table: 'tasks', label: 'Görev', title: r => r.title, links: { table: 'task_deps', from: 'task_id', to: 'after_id', cycle: makesCycle } },
   content: { table: 'contents', label: 'Takvim içeriği', title: r => r.title, children: [['content_reviews', 'content_id'], ['content_events', 'content_id']], nullable: [['idea_id', 'ideas'], ['reels_id', 'reels'], ['post_id', 'posts'], ['pillar_id', 'brand_pillars']] },
   post: { table: 'posts', label: 'Tasarım', title: r => r.title, children: [['design_exports', 'post_id']], backrefs: [['contents', 'post_id']] },
   prompt: { table: 'prompts', label: 'Prompt', title: r => r.title, children: [['prompt_versions', 'prompt_id']] },
@@ -55,10 +57,11 @@ export function createTrashService(db, ownerId, hooks = {}) {
         if (row) {
           const children = (spec.children || []).map(([t, fk]) => ({ table: t, rows: db.prepare(`SELECT * FROM ${t} WHERE ${fk} = ?`).all(row.id) }));
           const backrefs = (spec.backrefs || []).map(([t, col]) => ({ table: t, col, ids: db.prepare(`SELECT id FROM ${t} WHERE ${col} = ?`).all(row.id).map(r => r.id) }));
+          const l = spec.links; const links = l ? db.prepare(`SELECT * FROM ${l.table} WHERE ${l.from} = ? OR ${l.to} = ?`).all(row.id, row.id) : [];
           trashId = newId();
           const brandId = row.brand_id && db.prepare('SELECT 1 FROM brands WHERE id = ?').get(row.brand_id) ? row.brand_id : null;
           db.prepare('INSERT INTO trash (id, owner_id, brand_id, kind, title, payload, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            .run(trashId, ownerId, brandId, kind, String(spec.title(row) || spec.label).slice(0, 200), JSON.stringify({ row, children, backrefs }), now());
+            .run(trashId, ownerId, brandId, kind, String(spec.title(row) || spec.label).slice(0, 200), JSON.stringify({ row, children, backrefs, ...(links.length ? { links } : {}) }), now());
         }
         remove();
         db.exec('RELEASE trash_capture');
@@ -82,7 +85,7 @@ export function createTrashService(db, ownerId, hooks = {}) {
       const t = db.prepare('SELECT * FROM trash WHERE id = ? AND owner_id = ?').get(String(trashId), ownerId);
       if (!t) throw notFound('Çöp kutusunda böyle bir kayıt yok (30 günü geçmiş olabilir).');
       const spec = TRASH_KINDS[t.kind];
-      const { row, children = [], backrefs = [] } = JSON.parse(t.payload);
+      const { row, children = [], backrefs = [], links = [] } = JSON.parse(t.payload);
       if (db.prepare(`SELECT 1 FROM ${spec.table} WHERE id = ?`).get(row.id)) throw badRequest('Bu kayıt zaten geri alınmış.');
       if (row.brand_id && !db.prepare('SELECT 1 FROM brands WHERE id = ?').get(row.brand_id)) throw badRequest('Kaydın markası silinmiş; geri alınamaz.');
       // Bağlı olduğu kayıt (ör. içerik fikri) bu arada silinmişse bağlantı boşaltılır
@@ -94,6 +97,8 @@ export function createTrashService(db, ownerId, hooks = {}) {
         insertRow(db, spec.table, row);
         children.forEach(c => c.rows.forEach(r => insertRow(db, c.table, r)));
         backrefs.forEach(br => br.ids.forEach(id => db.prepare(`UPDATE ${br.table} SET ${br.col} = ? WHERE id = ? AND ${br.col} IS NULL`).run(row.id, id)));
+        const has = db.prepare(`SELECT 1 FROM ${spec.table} WHERE id = ?`);
+        links.forEach(x => { const l = spec.links; if (has.get(x[l.from]) && has.get(x[l.to]) && !l.cycle(db, x[l.from], x[l.to])) insertRow(db, l.table, x); });
         db.prepare('DELETE FROM trash WHERE id = ?').run(t.id);
         db.exec('RELEASE trash_restore');
       } catch (err) {

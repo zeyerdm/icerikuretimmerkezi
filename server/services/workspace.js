@@ -6,6 +6,8 @@ import { markIdeaUsed } from './ideas.js';
 import { designVersion, exportState, versionFrom, EXPORT_KINDS } from './designExports.js';
 import { APPROVED, STAGES, isApproved, isDone, stageOf } from '../../public/js/rules.js';
 import { PURPOSES, PLATFORMS, platformOf } from './strategy.js';
+import { createTaskDeps } from './taskDeps.js';
+import { transaction } from '../db.js';
 
 export const CONTENT_TYPES = {
   post: 'Instagram post',
@@ -145,10 +147,13 @@ export function createWorkspaceService(db, ownerId, brands) {
     return u;
   };
 
-  const toTask = r => Object.assign({
+  const deps = createTaskDeps(db, ownerId);
+  // after: beklediği görevler; waiting: içlerinden biri hâlâ açık
+  const toTask = (r, links = deps.of(r.id)) => Object.assign({
     id: r.id, title: r.title, description: r.description, dueDate: r.due_date,
     priority: r.priority, priorityLabel: TASK_PRIORITIES[r.priority] || r.priority,
     status: r.status, statusLabel: TASK_STATUSES[r.status] || r.status, done: r.status === 'tamamlandi',
+    after: links.get(r.id) || [], waiting: r.status !== 'tamamlandi' && (links.get(r.id) || []).some(a => !a.done),
     completedAt: r.completed_at, createdAt: r.created_at, updatedAt: r.updated_at
   }, brandInfo(r));
 
@@ -488,15 +493,17 @@ export function createWorkspaceService(db, ownerId, brands) {
       if (brandId) { sql += ' AND t.brand_id = ?'; args.push(ownBrand(brandId).id); }
       if (status) { sql += ' AND t.status = ?'; args.push(oneOf(status, Object.keys(TASK_STATUSES), 'Durum')); }
       if (open) sql += " AND t.status != 'tamamlandi'";
-      // Açık görevler önce; son tarihi yakın olan ve önceliği yüksek olan üstte
+      // Açık görevler önce; son tarihi yakın olan üstte. Aynı günde elle verilen sıra, yoksa öncelik geçerli
       sql += ` ORDER BY (t.status = 'tamamlandi'), CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date,
-        CASE t.priority WHEN 'yuksek' THEN 0 WHEN 'orta' THEN 1 ELSE 2 END, t.created_at DESC`;
+        CASE WHEN t.position IS NULL THEN 1 ELSE 0 END, t.position, CASE t.priority WHEN 'yuksek' THEN 0 WHEN 'orta' THEN 1 ELSE 2 END, t.created_at DESC, t.rowid DESC`;
       if (limit) { sql += ' LIMIT ?'; args.push(limit); }
-      return db.prepare(sql).all(...args).map(toTask);
+      const links = deps.all();
+      return db.prepare(sql).all(...args).map(r => toTask(r, links));
     },
 
     createTask(body) {
       const t = now();
+      const after = body.after == null ? [] : deps.check(body.after);
       const status = body.status == null ? 'yapilacak' : oneOf(body.status, Object.keys(TASK_STATUSES), 'Durum');
       const row = {
         id: newId(), brand_id: optionalBrand(body.brandId),
@@ -509,6 +516,7 @@ export function createWorkspaceService(db, ownerId, brands) {
       db.prepare(`INSERT INTO tasks (id, owner_id, brand_id, title, description, due_date, priority, status, completed_at, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(row.id, ownerId, row.brand_id, row.title, row.description, row.due_date, row.priority, row.status, row.completed_at, t, t);
+      if (after.length) deps.set(row.id, after);
       brands.logActivity(row.brand_id, 'task.created', `Görev eklendi: ${row.title}`);
       return toTask(getTaskRow(row.id));
     },
@@ -523,12 +531,34 @@ export function createWorkspaceService(db, ownerId, brands) {
         priority: 'priority' in body ? oneOf(body.priority, Object.keys(TASK_PRIORITIES), 'Öncelik') : row.priority,
         status: 'status' in body ? oneOf(body.status, Object.keys(TASK_STATUSES), 'Durum') : row.status
       };
+      const after = 'after' in body ? deps.check(body.after, row.id) : null;
       const wasDone = row.status === 'tamamlandi';
       const isDone = next.status === 'tamamlandi';
       next.completed_at = isDone ? (wasDone ? row.completed_at : now()) : null;
-      db.prepare('UPDATE tasks SET brand_id = ?, title = ?, description = ?, due_date = ?, priority = ?, status = ?, completed_at = ?, updated_at = ? WHERE id = ? AND owner_id = ?')
-        .run(next.brand_id, next.title, next.description, next.due_date, next.priority, next.status, next.completed_at, now(), row.id, ownerId);
+      db.prepare('UPDATE tasks SET brand_id = ?, title = ?, description = ?, due_date = ?, priority = ?, status = ?, completed_at = ?, position = ?, updated_at = ? WHERE id = ? AND owner_id = ?')
+        .run(next.brand_id, next.title, next.description, next.due_date, next.priority, next.status, next.completed_at, next.due_date === row.due_date ? row.position : null, now(), row.id, ownerId);
+      if (after) deps.set(row.id, after);
       if (!wasDone && isDone) brands.logActivity(next.brand_id, 'task.completed', `Görev tamamlandı: ${next.title}`);
+      return toTask(getTaskRow(row.id));
+    },
+
+    // Bu görev bitince sırası gelenler: başka açık görev beklemeyenler
+    readyAfter(id) {
+      return deps.waiters(id).map(x => toTask(getTaskRow(x))).filter(t => !t.done && !t.waiting).map(t => ({ id: t.id, title: t.title }));
+    },
+
+    // Komutla açılan görevlerin bağları, hepsi eklendikten sonra kurulur
+    linkTask(id, after) { const row = getTaskRow(id); deps.set(row.id, deps.check(after, row.id)); },
+
+    // Aynı güne ait açık görevler arasında sıra: before ya da after ile verilen görevin yanına konur
+    moveTask(id, { before, after } = {}) {
+      const row = getTaskRow(id); const target = getTaskRow(before || after || '');
+      if (row.id === target.id || row.status === 'tamamlandi' || target.status === 'tamamlandi') throw badRequest('Yalnız açık görevler sıralanır.');
+      if (row.due_date !== target.due_date) throw badRequest('Sıra yalnız aynı günün görevleri arasında değişir; gün için son tarihi değiştir.');
+      const day = this.listTasks({ open: true }).filter(t => t.dueDate === row.due_date && t.id !== row.id).map(t => t.id);
+      day.splice(day.indexOf(target.id) + (before ? 0 : 1), 0, row.id);
+      const set = db.prepare('UPDATE tasks SET position = ? WHERE id = ?');
+      transaction(db, () => day.forEach((x, i) => set.run(i + 1, x)));
       return toTask(getTaskRow(row.id));
     },
 

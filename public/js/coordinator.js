@@ -2,11 +2,13 @@
 // Komut yaz → eksikse soru → önizleme → onay. Onaydan önce hiçbir görev değişmez; yapay zekâ çağrılmaz.
 import { api } from './api.js';
 import { esc, icon, toast, busy, errorNotice, timeStr } from './ui.js';
-import { localDay } from './rules.js';
+import { localDay, doneText } from './rules.js';
 import { state, parseRoute, route } from './app.js';
 
 const CHANGED = 'ium:koordinator';
 const LEVELS = { uyari: ['alert', 'Uyarı'], oneri: ['idea', 'Öneri'], bilgi: ['eye', 'Bilgi'] };
+const HINT = 'Örn: Kalan işleri yarına taşı';
+const planHint = () => 'Pazartesi:\n- ' + (state.brands[0] ? `${state.brands[0].name} için ` : '') + 'metni yaz, sonra görseli tasarla\n- Teklifi gönder\n\nSalı:\n- Müşteriyi ara';
 const PRIORITIES = { yuksek: 'Yüksek', orta: 'Orta', dusuk: 'Düşük' };
 const brandSelect = (value, { all = 'Bütün markalar', attr = '', label = 'Marka' } = {}) => `<select class="select" ${attr} aria-label="${label}"><option value="">${all}</option>${state.brands.map(b => `<option value="${esc(b.id)}" ${b.id === value ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>`;
 
@@ -27,20 +29,22 @@ function questionBody(q, picked) {
 }
 
 const previewBody = p => `<h3 class="kd-q" tabindex="-1">Önizleme: ${esc(p.title)}</h3>
-  <ol class="kd-rows">${p.rows.map(r => `<li><b>${esc(r.title)}</b><span class="small muted">${esc(r.detail)}</span>${r.warn ? `<span class="kd-warn">${icon('alert')}${esc(r.warn)}</span>` : ''}</li>`).join('')}</ol>
+  <ol class="kd-rows">${p.rows.map(r => `<li><b>${esc(r.title)}</b><span class="small muted">${esc(r.detail)}</span>${r.waits ? `<span class="kd-waits">${icon('lock')}${esc(r.waits)}</span>` : ''}${r.warn ? `<span class="kd-warn">${icon('alert')}${esc(r.warn)}</span>` : ''}</li>`).join('')}</ol>
   <p class="xsmall muted">${p.notes.map(esc).join(' ')}</p>
   <div class="kd-acts"><button type="button" class="btn btn-sm btn-primary" data-k="apply">${icon('check')}${esc(p.apply)}</button>${p.editable ? `<button type="button" class="btn btn-sm" data-k="edit">${icon('edit')}Düzenle</button>` : ''}</div>`;
 
-const editBody = p => `<form data-f="edit"><h3 class="kd-q" tabindex="-1">Görevleri düzenle</h3>${p.rows.map((r, i) => `<fieldset class="kd-edit"><legend class="sr-only">${i + 1}. görev</legend>
+// Bağı olmayan satır işaretlenirse hemen önceki görevi bekler; olan bağ aynen korunur
+const afterBox = (r, i) => (i ? `<label class="kd-after"><input type="checkbox" name="after" ${r.after.length ? 'checked' : ''}> ${r.after.length ? esc(r.waits.replace(/ görevi bekler.*/, ' görevi beklesin')) : 'Önceki görev bitmeden başlamasın'}</label>` : '');
+const editBody = p => `<form data-f="edit"><h3 class="kd-q" tabindex="-1">Görevleri düzenle</h3>${p.rows.map((r, i) => `<fieldset class="kd-edit" data-row="${i}" data-after="${r.after.join()}"><legend class="sr-only">${i + 1}. görev</legend>
     <input class="input" name="title" value="${esc(r.title)}" maxlength="200" required aria-label="Görev adı"><button type="button" class="btn btn-sm btn-ghost icon-btn" data-k="drop" aria-label="${esc(r.title)} görevini listeden çıkar">${icon('x')}</button>
     ${brandSelect(r.brandId, { all: 'Markasız', attr: 'name="brandId"' })}<input class="input" type="date" name="date" value="${esc(r.date || '')}" min="${localDay()}" aria-label="Son gün">
-    <select class="select" name="priority" aria-label="Öncelik">${Object.entries(PRIORITIES).map(([k, v]) => `<option value="${k}" ${k === r.priority ? 'selected' : ''}>${v}</option>`).join('')}</select></fieldset>`).join('')}
+    <select class="select" name="priority" aria-label="Öncelik">${Object.entries(PRIORITIES).map(([k, v]) => `<option value="${k}" ${k === r.priority ? 'selected' : ''}>${v}</option>`).join('')}</select>${afterBox(r, i)}</fieldset>`).join('')}
   <div class="kd-acts"><button class="btn btn-sm btn-primary">Kaydet</button><button type="button" class="btn btn-sm" data-k="edit-off">Vazgeç</button></div></form>`;
 
 function replyHtml(r) {
   if (!r) return '';
   const close = `<button type="button" class="btn btn-sm btn-ghost icon-btn" data-k="reply-off" aria-label="Cevabı kapat">${icon('x')}</button>`;
-  if (r.kind === 'sonuc') return `<div class="kd-reply ok"><div class="kd-reply-top"><p>${icon('check')}<b>${esc(r.text)}</b></p><button type="button" class="btn btn-sm" data-undo="${esc(r.id)}">Geri al</button>${close}</div></div>`;
+  if (r.kind === 'sonuc') return `<div class="kd-reply ok"><div class="kd-reply-top"><p>${icon('check')}<b>${esc(r.text)}</b>${r.ready && r.ready.length ? ` Sırası gelen: ${esc(r.ready.slice(0, 3).join(', '))}` : ''}</p><button type="button" class="btn btn-sm" data-undo="${esc(r.id)}">Geri al</button>${close}</div></div>`;
   if (r.kind === 'liste') {
     return `<div class="kd-reply"><div class="kd-reply-top"><p><b>${esc(r.title)}</b></p>${close}</div>${r.items.length ? `<ul class="kd-found" tabindex="0" aria-label="${esc(r.title)}">${r.items.map(i => `<li>${i.level ? `<span class="kd-lv ${esc(i.level)}">${LEVELS[i.level][1]}</span>` : ''}<a href="${esc(i.href || '#/gorevler')}">${esc(i.title)}</a>${i.detail ? `<span class="small ${i.late ? 'kd-late' : 'muted'}">${esc(i.detail)}</span>` : ''}</li>`).join('')}</ul>` : ''}${r.more ? `<p class="small muted">ve ${r.more} kayıt daha</p>` : ''}</div>`;
   }
@@ -48,15 +52,17 @@ function replyHtml(r) {
     ${r.examples ? `<p class="small muted">Şunları yazabilirsin:</p><div class="kd-ex">${r.examples.map(x => `<button type="button" class="kd-chip" data-example="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}</div>`;
 }
 
-const taskRow = (t, i) => `<li><span class="kd-no">${i + 1}</span><div><b>${esc(t.title)}</b><span class="small muted">${esc([t.brandName || 'Markasız', t.when].filter(Boolean).join(' · '))}</span></div>
-  <span class="kd-pill ${t.late ? 'late' : t.status === 'devam' ? 'run' : ''}">${t.late ? 'Gecikti' : t.status === 'devam' ? 'Devam ediyor' : 'Hazır'}</span><button type="button" class="btn btn-sm" data-done="${esc(t.id)}" aria-label="Bitti: ${esc(t.title)}">Bitti</button></li>`;
+// Numara yalnız sırası gelmiş görevde; bekleyen görev, beklediği görevin altında içeriden başlar
+const moves = t => (t.up || t.down ? `<span class="kd-move">${[['up', 'chevronUp', 'yukarı'], ['down', 'chevronDown', 'aşağı']].map(([k, ic, w]) => `<button type="button" class="btn btn-sm btn-ghost icon-btn" data-move="${esc(t.id)}" data-dir="${k}" data-to="${esc(t[k] || '')}" ${t[k] ? '' : 'disabled'} aria-label="${esc(t.title)}: ${w} al" title="Aynı gün içinde ${w} al">${icon(ic)}</button>`).join('')}</span>` : '');
+const taskRow = (t, page) => `<li ${t.depth ? `class="kd-sub" style="--d:${t.depth}"` : ''}><span class="kd-no">${t.no || icon('lock')}</span><div><b>${esc(t.title)}</b><span class="small muted">${esc([t.brandName || 'Markasız', t.when, t.waits].filter(Boolean).join(' · '))}</span></div>${page ? moves(t) : ''}
+  <span class="kd-pill ${t.late ? 'late' : t.status === 'devam' ? 'run' : ''}">${t.late ? 'Gecikti' : t.waiting ? 'Bekliyor' : t.status === 'devam' ? 'Devam ediyor' : 'Hazır'}</span>${t.waiting ? '' : `<button type="button" class="btn btn-sm" data-done="${esc(t.id)}" aria-label="Bitti: ${esc(t.title)}">Bitti</button>`}</li>`;
 const auditCount = a => [[a.uyari, 'uyarı'], [a.oneri, 'öneri'], [a.bilgi, 'bilgi']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(', ');
 const auditRow = i => `<li><span class="kd-lv ${esc(i.level)}">${icon(LEVELS[i.level][0])}${LEVELS[i.level][1]}</span><div><b>${esc(i.title)}</b><span class="small muted">${esc(i.brandName)} · ${esc(i.text)}</span></div>${i.action ? `<a class="btn btn-sm" href="${esc(i.action.href)}">${esc(i.action.label)}</a>` : ''}</li>`;
 
 // --- Ortak davranış. mode: 'panel' (dar) ya da 'page' (çalışma alanı) ---
 export function mountCoordinator(box, { mode, brandId = '', onClose = null }) {
   const page = mode === 'page';
-  const s = { brandId, pageBrand: brandId, data: null, error: null, reply: null, active: '', later: new Set(), picked: [], editing: false, more: false, last: '' };
+  const s = { brandId, pageBrand: brandId, data: null, error: null, reply: null, active: '', later: new Set(), picked: [], editing: false, more: false, last: '', plan: false };
   let seq = 0; let first = true;
 
   async function load() {
@@ -73,9 +79,9 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null }) {
       ${body}<div class="kd-card-foot"><span class="xsmall muted" title="${esc(c.text)}">“${esc(c.text)}”</span>${c.problem ? '' : '<button type="button" class="link small" data-k="later">Sonraya bırak</button>'}<button type="button" class="link small" data-k="cancel">Komuttan vazgeç</button></div></div>`;
   }
   const composer = () => `<form class="kd-form" data-f="command"><label for="kd-in-${mode}">${page ? 'Ne yapılacak?' : 'Yapılacak işi yaz'}</label>
-    <div><textarea class="textarea" id="kd-in-${mode}" name="text" rows="1" maxlength="2000" placeholder="Örn: Kalan işleri yarına taşı" autocomplete="off"></textarea><button class="btn btn-primary ${page ? '' : 'icon-btn'}" aria-label="Komutu gönder">${icon('send')}${page ? 'Gönder' : ''}</button></div></form>`;
+    <div><textarea class="textarea" id="kd-in-${mode}" name="text" rows="1" maxlength="6000" placeholder="${HINT}" autocomplete="off"></textarea><button class="btn btn-primary ${page ? '' : 'icon-btn'}" aria-label="Komutu gönder">${icon('send')}${page ? 'Gönder' : ''}</button></div>${page ? `<p class="kd-planbar small"><button type="button" class="link small" data-k="plan" aria-pressed="false">${icon('calendar')}<span>Haftalık plan yapıştır</span></button><span class="muted" data-z="plan-hint" hidden>Gün adını başlık yap, her işi ayrı satıra yaz.</span></p>` : ''}</form>`;
   const note = `<p class="kd-free xsmall">${icon('lock')}Koordinatör yapay zekâ kullanmaz, token harcamaz.</p>`;
-  const taskList = (n, empty) => { const d = s.data; const list = d.tasks.slice(0, n); return list.length ? `<ol class="kd-list">${list.map(taskRow).join('')}</ol>` : `<p class="small muted">${empty}</p>`; };
+  const taskList = (n, empty) => { const list = (page ? s.data.tasks : s.data.tasks.filter(t => !t.waiting)).slice(0, n); return list.length ? `<ol class="kd-list">${list.map(t => taskRow(t, page)).join('')}</ol>` : `<p class="small muted">${empty}</p>`; };
 
   function panelHtml() {
     const d = s.data; const c = shown(); const waiting = d.commands.length;
@@ -87,7 +93,7 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null }) {
     const d = s.data; const c = shown(); const rest = d.commands.filter(x => x !== c); const total = d.audit.uyari + d.audit.oneri + d.audit.bilgi;
     const max = s.more ? 20 : 6;
     return { work: `${replyHtml(s.reply)}${c ? card(c) : ''}`, grid: `<div class="kd-col">
-        <section class="card"><div class="kd-t"><h2>Görev sırası</h2><span class="small muted">${d.taskCount} açık${d.lateCount ? `, ${d.lateCount} gecikti` : ''}</span></div>${taskList(50, 'Açık görev yok. Yukarıya yazarak ekleyebilirsin.')}${d.taskCount > d.tasks.length ? '<a class="link small" href="#/gorevler">Tüm görevler ›</a>' : ''}</section>
+        <section class="card"><div class="kd-t"><h2>Görev sırası</h2><span class="small muted">${d.taskCount} açık${d.lateCount ? `, ${d.lateCount} gecikti` : ''}${d.waitCount ? `, ${d.waitCount} bekliyor` : ''}</span></div>${taskList(50, 'Açık görev yok. Yukarıya yazarak ekleyebilirsin.')}${d.taskCount > d.tasks.length ? '<a class="link small" href="#/gorevler">Tüm görevler ›</a>' : ''}</section>
         <section class="card"><div class="kd-t"><h2>Bugün tamamlananlar</h2><span class="small muted">${d.history.length}</span></div>${d.history.length ? `<ul class="kd-list kd-log">${d.history.map(h => `<li class="${h.undone ? 'undone' : ''}"><time class="small muted" datetime="${esc(h.at)}">${timeStr(h.at)}</time><div><b>${esc(h.title)}</b><span class="small muted">${esc(h.kind === 'komut' ? [h.brandNames.slice(0, 3).join(', '), `“${h.detail}”`].filter(Boolean).join(' · ') : h.detail)}</span></div>${h.canUndo ? `<button type="button" class="btn btn-sm" data-undo="${esc(h.id)}" aria-label="Geri al: ${esc(h.title)}">Geri al</button>` : ''}</li>`).join('')}</ul>` : '<p class="small muted">Bugün henüz tamamlanan işlem yok.</p>'}</section>
       </div><div class="kd-col">
         <section class="card kd-wait"><div class="kd-t"><h2>Seni bekleyenler</h2><span class="small muted">${rest.length}</span></div>${rest.length ? `<ul class="kd-list">${rest.map(x => `<li><div><b>${esc(x.problem || (x.question ? x.question.text : x.preview.title))}</b><span class="small muted">“${esc(x.text)}”</span></div><button type="button" class="btn btn-sm" data-open="${esc(x.id)}">${x.question ? 'Cevapla' : 'Aç'}</button></li>`).join('')}</ul>` : `<p class="small muted">${c ? 'Başka bekleyen soru yok.' : 'Cevap ya da onay bekleyen komut yok.'}</p>`}</section>
@@ -128,8 +134,15 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null }) {
   async function send(text, extra = {}) {
     const input = box.querySelector('textarea');
     const r = await api.coordinatorCommand({ text, brandId: s.brandId, ...extra });
-    s.last = text; input.value = ''; input.style.height = '';
+    s.last = text; input.value = ''; input.style.height = ''; setPlan(false);
     if (r.command) { s.reply = null; put(r.command); } else { s.reply = r.reply; draw(); const p = box.querySelector('.kd-reply'); if (p) p.scrollIntoView({ block: 'nearest' }); }
+  }
+  // Plan kutusu: çok satırlı alan, Enter yeni satır açar
+  function setPlan(on) {
+    s.plan = on; const b = box.querySelector('[data-k="plan"]'); if (!b) return;
+    b.setAttribute('aria-pressed', String(on)); b.querySelector('span').textContent = on ? 'Tek satırlık komuta dön' : 'Haftalık plan yapıştır'; z('plan-hint').hidden = !on;
+    box.querySelector('.kd-form').classList.toggle('plan', on); box.querySelector('.kd-form label').textContent = on ? 'Haftalık planın' : 'Ne yapılacak?';
+    const t = box.querySelector('textarea'); t.placeholder = on ? planHint() : HINT; if (on) t.style.height = '';
   }
   const current = el => { const id = el.closest('[data-cmd]').dataset.cmd; return s.data.commands.find(c => c.id === id); };
   const answer = async (c, value) => put((await api.coordinatorAnswer(c.id, { question: c.question.id, value })).command);
@@ -140,15 +153,22 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null }) {
   box.addEventListener('submit', e => {
     const f = e.target.closest('[data-f]'); if (!f) return; e.preventDefault();
     const btn = e.submitter || f.querySelector('button:not([type="button"])');
-    if (f.dataset.f === 'command') { const v = f.text.value.trim(); if (!v) return f.text.focus(); return s.data && run(btn, () => send(v)); }
+    if (f.dataset.f === 'command') { const v = f.text.value.trim(); if (!v) return f.text.focus(); return s.data && run(btn, () => send(v, s.plan ? { plan: true } : {})); }
     const c = current(f);
     if (f.dataset.f === 'date') return run(btn, () => answer(c, f.d.value));
     if (f.dataset.f === 'one') return run(btn, () => answer(c, f.o.value));
-    const items = [...f.querySelectorAll('fieldset')].map(x => Object.fromEntries(['title', 'brandId', 'date', 'priority'].map(k => [k, x.querySelector(`[name="${k}"]`).value])));
+    // Listeden çıkarılan satırlardan sonra bağlar yeni sıraya göre yazılır
+    const rows = [...f.querySelectorAll('fieldset')]; const at = new Map(rows.map((x, i) => [x.dataset.row, i]));
+    const items = rows.map((x, i) => {
+      const on = x.querySelector('[name="after"]'); const old = x.dataset.after ? x.dataset.after.split(',').filter(n => at.has(n)).map(n => at.get(n)) : [];
+      return { ...Object.fromEntries(['title', 'brandId', 'date', 'priority'].map(k => [k, x.querySelector(`[name="${k}"]`).value])), after: !on || !on.checked || !i ? [] : x.dataset.after ? old : [i - 1] };
+    });
     return run(btn, async () => put((await api.coordinatorEdit(c.id, { items })).command));
   });
-  box.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.matches('[data-f="command"] textarea')) { e.preventDefault(); e.target.form.requestSubmit(); } });
-  box.addEventListener('input', e => { if (e.target.matches('[data-f="command"] textarea')) { e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight + 2, 160)}px`; } });
+  box.addEventListener('keydown', e => { if (e.key === 'Enter' && !s.plan && !e.shiftKey && !e.isComposing && e.target.matches('[data-f="command"] textarea')) { e.preventDefault(); e.target.form.requestSubmit(); } });
+  box.addEventListener('input', e => { if (e.target.matches('[data-f="command"] textarea')) { e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight + 2, s.plan ? 420 : 160)}px`; } });
+  // Çok satırlı metin yapıştırılırsa plan kutusuna geçilir; gönderme yine kullanıcıda
+  box.addEventListener('paste', e => { if (page && e.target.matches('[data-f="command"] textarea') && (e.clipboardData.getData('text').trim().match(/\n/g) || []).length > 1) setPlan(true); });
   box.addEventListener('change', e => { if (e.target.matches('[data-brand]')) { s.brandId = e.target.value; s.active = ''; s.reply = null; if (!page) drawBrand(); load(); } });
   box.addEventListener('click', e => {
     const el = e.target.closest('button'); if (!el || (el.type === 'submit' && el.form)) return;
@@ -159,10 +179,12 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null }) {
     if (d.example) { const t = box.querySelector('textarea'); t.value = d.example; return t.focus(); }
     if (d.k === 'reply-off') { s.reply = null; draw(); return box.querySelector('textarea').focus(); }
     if (d.k === 'more') { s.more = !s.more; draw(); return box.querySelector('[data-k="more"]').focus({ preventScroll: true }); }
+    if (d.k === 'plan') { setPlan(!s.plan); return box.querySelector('textarea').focus(); }
+    if (d.move) return run(null, async () => { await api.moveTask(d.move, d.dir === 'up' ? { before: d.to } : { after: d.to }); await changed(); const n = [...box.querySelectorAll(`[data-move="${CSS.escape(d.move)}"]`)]; const f = n.find(x => x.dataset.dir === d.dir && !x.disabled) || n.find(x => !x.disabled); if (f) f.focus({ preventScroll: true }); });
     if (d.k === 'resume') { s.later.clear(); draw(); return focusCard(); }
     if (d.k === 'as-task') return run(el, () => send(s.last, { asTask: true }));
     if (d.open) { s.picked = []; s.editing = false; s.active = d.open; draw(); return focusCard(); }
-    if (d.done) return run(el, async () => { await api.updateTask(d.done, { status: 'tamamlandi' }); toast('Görev tamamlandı.', 'success'); await changed(); const n = box.querySelector('[data-done]'); if (n) n.focus({ preventScroll: true }); });
+    if (d.done) return run(el, async () => { toast(doneText(await api.updateTask(d.done, { status: 'tamamlandi' })), 'success'); await changed(); const n = box.querySelector('[data-done]'); if (n) n.focus({ preventScroll: true }); });
     if (d.undo) return run(el, async () => { const r = await api.coordinatorUndo(d.undo); s.reply = null; toast(r.kept ? `${r.undone} görev geri alındı; sonradan değişen ${r.kept} göreve dokunulmadı.` : 'Geri alındı.', 'success'); await changed(); });
     if (!el.closest('[data-cmd]')) return;
     const c = current(el); if (!c) return;
@@ -179,7 +201,7 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null }) {
     if (d.k === 'drop') { const f = el.closest('form'); if (f.querySelectorAll('fieldset').length < 2) return toast('En az bir görev kalmalı; istemiyorsan komuttan vazgeç.'); el.closest('fieldset').remove(); return f.querySelector('input').focus(); }
     if (d.k === 'later') { s.later.add(c.id); s.active = ''; s.picked = []; s.editing = false; draw(); return focusCard(); }
     if (d.k === 'cancel') return run(el, async () => { await api.coordinatorCancel(c.id); gone(c.id); draw(); focusCard(); ping(); });
-    if (d.k === 'apply') return run(el, async () => { const r = (await api.coordinatorApply(c.id, { token: c.preview.token })).command; gone(c.id); s.reply = { kind: 'sonuc', id: r.id, text: `${r.summary}.` }; await changed(); const b = box.querySelector('.kd-reply.ok [data-undo]'); if (b) b.focus({ preventScroll: true }); });
+    if (d.k === 'apply') return run(el, async () => { const r = (await api.coordinatorApply(c.id, { token: c.preview.token })).command; gone(c.id); s.reply = { kind: 'sonuc', id: r.id, text: `${r.summary}.`, ready: r.ready }; await changed(); const b = box.querySelector('.kd-reply.ok [data-undo]'); if (b) b.focus({ preventScroll: true }); });
   });
   const onChange = e => { if (!box.isConnected) return document.removeEventListener(CHANGED, onChange); if (e.detail.from !== box) load(); };
   document.addEventListener(CHANGED, onChange);
