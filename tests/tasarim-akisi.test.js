@@ -31,7 +31,12 @@ test('Bilgilerden tasarım: afiş (A4) şablonsuz ve hazır afiş şablonuyla; y
     all = texts(p).join(' | ');
     assert.match(all, /Kampüs Şubemiz Açıldı/); assert.match(all, /Merkez Kampüs/); assert.match(all, /Bekliyoruz!/); assert.match(all, /%50 \| açılış indirimi/);
     assert.match(all, /AFİŞLİ|Afişli/, 'marka adı');
-    for (const ex of [/fark yarat/, /11M\+/, /36/, /kaynak, tek aramada/, /markan\.com/]) assert.doesNotMatch(all, ex, `şablon örneği kalmaz: ${ex}`);
+    for (const ex of [/fark yarat/, /10 bin/, /4,9/, /ortalama puan/, /markan\.com/]) assert.doesNotMatch(all, ex, `şablon örneği kalmaz: ${ex}`);
+    // Boş bırakılan alanın kartı ve simgesi de çıkar, dolu olanlar ve büyük panel yerinde kalır
+    const cardsOf = async fields2 => { const q = await s.request('POST', `/api/brands/${b.id}/posts/from-brief`, { kind: 'afis', brief: Object.assign({ fields: fields2 }, brief), sharedId: 'hazir-afis-gece' }); assert.equal(q.status, 201); const ls = q.data.post.data.slides[0].layers; return [ls.filter(l => l.type === 'shape' && l.w === 458).length, ls.filter(l => l.type === 'vector' && l.w === 48).length]; };
+    const four = { ITEM_1: 'A', ITEM_1_DESC: 'a', ITEM_2: 'B', ITEM_2_DESC: '', ITEM_3: 'C', ITEM_3_DESC: 'c', ITEM_4: 'D', ITEM_4_DESC: 'd' };
+    assert.deepEqual(await cardsOf(four), [4, 4]);
+    assert.deepEqual(await cardsOf({ ...four, ITEM_3: '', ITEM_3_DESC: '', ITEM_4: '', ITEM_4_DESC: '' }), [2, 2]);
     // Başlık zorunlu; geçersiz tür
     assert.equal((await s.request('POST', `/api/brands/${b.id}/posts/from-brief`, { kind: 'afis', brief: { subtitle: 'x' } })).status, 400);
     assert.equal((await s.request('POST', `/api/brands/${b.id}/posts/from-brief`, { kind: 'yok', brief })).status, 400);
@@ -87,7 +92,7 @@ test('Arayüz: adım adım tasarım (her adım ayrı ekran, geri dönünce yazı
     await page.locator('[data-wz-shared="hazir-afis-tokmak"]').click();
     // Şablonun ek alanları: örnek yazıyla dolu gelir; değiştirilir ya da silinir
     await page.getByRole('heading', { name: 'Şablondaki ek alanlar' }).waitFor();
-    assert.equal(await page.getByLabel('Sayı 1', { exact: true }).inputValue(), '11M+');
+    assert.equal(await page.getByLabel('Sayı 1', { exact: true }).inputValue(), '10 bin+');
     await page.getByLabel('Sayı 1', { exact: true }).fill('%50');
     await page.getByLabel('Sayı 1 etiketi').fill('açılış indirimi');
     for (const l of ['Sayı 2', 'Sayı 2 etiketi', 'Alt not']) await page.getByLabel(l, { exact: true }).fill('');

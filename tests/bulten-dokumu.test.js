@@ -132,6 +132,9 @@ test('haftalık döküm sistemden toplanır, düzenlenir ve elle madde eklenir',
     const l2 = p2.data.slides.flatMap(sl => sl.layers);
     assert.equal(l2.find(l => l.id === 'fa-n1t').text, 'Fuarda stant açtık');
     assert.ok(l2.some(l => /^fa-s\dv$/.test(l.id) && l.text === '1.200'));
+    // Dökümde karşılığı olmayan rakam satırı kartıyla birlikte kalkar; kalan her kartın yazısı vardır
+    const cards = l2.filter(l => /^fa-s\dg$/.test(l.id)).map(l => l.id.slice(0, 5)); const vals = l2.filter(l => /^fa-s\dv$/.test(l.id)).map(l => l.id.slice(0, 5));
+    assert.deepEqual(cards, vals);
 
     assert.equal((await s.request('POST', `${base}/to-post`, { period: 'hafta', key: ws, templateId: 'hazir-bulten-gundem' })).status, 400);
   } finally { await s.stop(); }

@@ -39,9 +39,9 @@ test('bülten şablonu markada kullanılınca marka kimliğine çevrilir', async
       const post = (await s.request('GET', `/api/brands/${brand.id}/posts/${used.data.post.id}`)).data.post;
       assert.equal(post.data.slides.length, t.data.slides.length);
       const first = post.data.slides[0];
-      // Dergi künyeli şablonlarda marka adı yazılır; ferah mavi seride künye yerine logo alanı var
-      if (!t.id.includes('-ferah-')) assert.ok(first.layers.some(l => l.type === 'text' && l.text === 'DERS ARASI KAHVE'), `${t.id}: künyede marka adı`);
-      else assert.ok(first.layers.some(l => l.type === 'image' || /Logo alanı/.test(l.text || '')), `${t.id}: logo alanı`);
+      // Logosu olmayan markada künyede marka adı yazar; boş logo kutusu görünmez
+      assert.ok(first.layers.some(l => l.type === 'text' && l.text === 'DERS ARASI KAHVE'), `${t.id}: künyede marka adı`);
+      assert.ok(!post.data.slides.some(sl => sl.layers.some(l => l.text === 'Logo alanı')), `${t.id}: boş logo kutusu yok`);
       for (const sl of post.data.slides) {
         assert.ok(sl.layers.every(l => !('colorRole' in l) && !('fontRole' in l)), 'roller çözülür');
         // Koyu sayfada vurgu (altın yerine markanın okunur canlı rengi) zeminde kaybolmaz

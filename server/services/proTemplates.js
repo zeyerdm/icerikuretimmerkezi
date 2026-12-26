@@ -1,181 +1,65 @@
-// Sade "kurumsal hesap" şablonları: az öğe, tek başlık, gerçek görsel.
-// 1) Arayüz kartı: ekran görüntüsü yuvarlak köşeli, gölgeli bir kart içinde; üstünde tek başlık.
-// 2) Foto üstü başlık: tam ekran fotoğraf, koyu geçiş, üstünde başlık.
-// Fotoğraf alanları (imageRole: 'image') markanın "site" / "stok" etiketli görselleriyle dolar; boşsa yer tutucu kalır.
-let n = 0;
-const id = () => `p${(n++).toString(36)}`;
-const T = (role, text, x, y, w, size, color, font, extra = {}) => Object.assign({ id: id(), type: 'text', role, text, x, y, w, size, color, font, weight: 700, align: 'left' }, extra);
-const R = (x, y, w, h, color, extra = {}) => Object.assign({ id: id(), type: 'shape', shape: 'rect', x, y, w, h, color, radius: 0 }, extra);
-const PH = (x, y, w, h, extra = {}) => Object.assign({ id: id(), type: 'image', imageRole: 'image', x, y, w, h, fit: 'cover' }, extra);
-const W = 1080; const H = 1350;
-const one = (id0, name, slide) => ({ id: id0, name, kind: 'post', data: { format: '4:5', slides: [slide] } });
-// Marka adı etiketi: küçük, aralıklı, büyük harf
-const tag = (x, y, color, extra = {}) => T('text', '{{BRAND}}', x, y, 600, 22, color, 'Inter', Object.assign({ weight: 600, letterSpacing: 4, upper: true, fixed: true, fontRole: 'body' }, extra));
-// Alttan koyulaşan geçiş (şeffaftan renge)
-const fade = (y, h, c, to = 88, role = null) => R(0, y, W, h, c, { fixed: true, gradient: { type: 'linear', angle: 90, stops: [Object.assign({ c, p: 0, a: 0 }, role ? { colorRole: role } : {}), Object.assign({ c, p: 100, a: to }, role ? { colorRole: role } : {})] } });
+// Kurumsal hesap şablonları: az öğe, tek büyük başlık, tek görsel. Ekran görüntüsü kartları, fotoğraf üstü başlıklar,
+// alıntı, rakam, vaka anlatımı ve Reels kapakları. Renkler, yazı ve logo markadan gelir (templateKit.js).
+import { kit, make, hl, MID, CEN, RING, BURST, QUOTE } from './templateKit.js';
 
-// Koyu zemin, ortalı serif başlık, kart alttan taşar
-function uiDark() {
-  return one('hazir-pro-arayuz-koyu', 'Arayüz kartı · koyu zemin', { bg: '#0f1115', bgRole: 'dark', layers: [
-    T('title', 'Tüm süreç\ntek ekranda', 90, 120, 900, 92, '#ffffff', 'DM Serif Display', { weight: 400, align: 'center', fontRole: 'heading', lineHeight: 1.08, maxH: 230 }),
-    T('body', 'Ekibin ne yaptığını, neyin beklediğini bir bakışta gör.', 150, 372, 780, 30, '#c9ccd3', 'Inter', { weight: 400, align: 'center', fontRole: 'body', lineHeight: 1.4, maxH: 90 }),
-    PH(84, 520, 912, 960, { radius: 28, shadow: 70, shadowColor: '#00000066' })
-  ] });
-}
+const { R, C, V, D, I, PH, txt, title, body, small, pill, sign, tag, fade } = kit('p');
+const W = 1080; const H = 1350; const M = 80; const CW = W - 2 * M;
+const one = (id, name, role, ...layers) => make(id, name, 'post', '4:5', [[role, layers]]);
+const cover = (id, name, role, ...layers) => make(id, name, 'kapak', '9:16', [[role, layers]]); // Reels kapağı: profil ızgarasında görünen bölüm y 420–1500
+// Tarayıcı penceresi: ekran görüntüsü için çerçeve
+const browser = (x, y, w, h, scene, r = 40) => [R('bg:0', x, y, w, h, { radius: r, shadow: 34, shadowColor: '#0000003d' }), ['primary', 'secondary:1', 'secondary:0'].map((c, i) => C(c, x + 34 + i * 40, y + 28, 24)), PH(x + 20, y + 78, w - 40, h - 98, { radius: r - 16, scene })];
 
-// Açık zemin, sola yaslı başlık, kart sağa ve alta taşar
-function uiLight() {
-  return one('hazir-pro-arayuz-acik', 'Arayüz kartı · açık zemin', { bg: '#f4f2ee', bgRole: 'light', layers: [
-    tag(84, 90, '#5d6470'),
-    T('title', 'İşini kolaylaştıran\nyeni görünüm', 84, 170, 900, 80, '#14161a', 'Outfit', { weight: 600, fontRole: 'heading', lineHeight: 1.1, maxH: 200 }),
-    T('body', 'Aradığın her şey artık tek adım uzağında.', 84, 396, 760, 30, '#5d6470', 'Inter', { weight: 400, fontRole: 'body', maxH: 80 }),
-    PH(170, 540, 1010, 900, { radius: 26, shadow: 60, shadowColor: '#14161a33' })
-  ] });
-}
+const uiDark = () => one('hazir-pro-arayuz-koyu', 'Arayüz kartı · koyu zemin', 'dark',
+  C('primary', 90, 620, 900, { locked: true }), D(BURST, 'secondary:1', 830, 470, 320, 320), sign('dark', 240, 60, 600, 76, CEN), title('dark', 'Tüm süreç *tek ekranda*', M, 158, CW, 260, 122, { ...CEN, ...MID, ...hl('secondary:1') }),
+  body('dark', 'Ekibin ne yaptığını, neyin beklediğini bir bakışta gör.', 130, 430, 820, 110, 40, CEN), browser(M, 590, CW, 680, 'geo'));
 
-// Marka renginde zemin, beyaz çerçeveli kart ortada
-function uiColor() {
-  return one('hazir-pro-arayuz-renkli', 'Arayüz kartı · marka rengi', { bg: '#2f5bea', bgRole: 'primary', layers: [
-    T('title', 'Her şey tek yerde.', 90, 130, 900, 84, '#ffffff', 'Outfit', { weight: 700, align: 'center', fontRole: 'heading', lineHeight: 1.1, maxH: 200 }),
-    R(120, 400, 840, 760, '#ffffff', { radius: 34, shadow: 60, shadowColor: '#00000040' }),
-    PH(140, 420, 800, 720, { radius: 20 }),
-    tag(240, 1236, '#ffffff', { align: 'center' })
-  ] });
-}
+const uiLight = () => one('hazir-pro-arayuz-acik', 'Arayüz kartı · açık zemin', 'bg:0',
+  R('primary', 420, 560, 660, 790, { locked: true }), D(RING, 'secondary:1', -190, 930, 520, 520), sign('bg:0', M, 60, 600), title('bg:0', 'İşini *kolaylaştıran* görünüm', M, 158, CW, 270, 124, { ...MID, ...hl('primary') }),
+  body('bg:0', 'Aradığın her şey artık tek adım uzağında.', M, 440, CW, 60, 40, MID), browser(170, 540, 1010, 900, 'tepe'));
 
-// Tam ekran fotoğraf, alttan koyu geçiş, sola yaslı serif başlık
-function photoBottom() {
-  return one('hazir-pro-foto-alt', 'Foto üstü başlık · altta', { bg: '#101114', layers: [
-    PH(0, 0, W, H),
-    fade(520, 830, '#000000', 86),
-    tag(84, 84, '#ffffff'),
-    T('title', 'Ekibimiz bu işi\nnasıl yapıyor?', 84, 990, 912, 84, '#ffffff', 'DM Serif Display', { weight: 400, fontRole: 'heading', lineHeight: 1.1, maxH: 200 }),
-    T('body', 'Perde arkasından kısa bir bakış', 84, 1226, 800, 30, '#e7e8ec', 'Inter', { weight: 400, fontRole: 'body', maxH: 70 })
-  ] });
-}
+const uiColor = () => one('hazir-pro-arayuz-renkli', 'Arayüz kartı · marka rengi', 'primary',
+  R('secondary:1', 130, 440, 820, 740, { radius: 60, rot: -5, deco: true }), R('secondary:0', 130, 440, 820, 740, { radius: 60, rot: 4, deco: true }), title('primary', 'Her şey tek yerde', M, 90, CW, 270, 136, { ...CEN, ...MID }),
+  R('bg:0', 130, 440, 820, 740, { radius: 60, shadow: 30, shadowColor: '#0000003d' }), PH(156, 466, 768, 688, { radius: 40, scene: 'kemer' }), sign('primary', 240, 1236, 600, 76, CEN));
 
-// Tam ekran fotoğraf, hafif koyu örtü, ortada aralıklı büyük harf başlık
-function photoCenter() {
-  return one('hazir-pro-foto-orta', 'Foto üstü başlık · ortada', { bg: '#101114', layers: [
-    PH(0, 0, W, H),
-    R(0, 0, W, H, '#000000', { opacity: 42, fixed: true }),
-    T('title', 'YILIN\nBULUŞMASI', 90, 500, 900, 92, '#ffffff', 'Outfit', { weight: 300, align: 'center', letterSpacing: 10, upper: true, fontRole: 'heading', lineHeight: 1.2, maxH: 240 }),
-    T('body', 'İstanbul · 12 Mart', 190, 770, 700, 30, '#f1f2f4', 'Inter', { weight: 400, align: 'center', letterSpacing: 3, fontRole: 'body', maxH: 60 }),
-    tag(240, 1240, '#ffffff', { align: 'center' })
-  ] });
-}
+const photoBottom = () => one('hazir-pro-foto-alt', 'Foto üstü başlık · altta', 'dark',
+  PH(0, 0, W, H, { scene: 'tepe' }), fade(0, 560, W, 790), tag(M, 64), R('primary', M, 830, 320, 76, { radius: 38 }), txt('topic', 'primary', 'Perde arkası', M + 24, 840, 272, 56, 34, { ...CEN, ...MID }),
+  title('dark', 'Ekibimiz bu işi nasıl yapıyor?', M, 926, CW, 260, 118, MID), body('dark', 'Kaydır, birlikte bakalım.', M, 1204, 800, 70, 40, MID));
 
-// Kişi kartı: üstte fotoğraf zemine erir, altta başlık ve ad / unvan
-function person() {
-  return one('hazir-pro-foto-kisi', 'Kişi kartı · müşteri hikâyesi', { bg: '#12141a', bgRole: 'dark', layers: [
-    PH(0, 0, W, 900),
-    fade(380, 522, '#12141a', 100, 'dark'),
-    tag(84, 84, '#ffffff'),
-    T('title', 'Bir müşterimiz işini\nnasıl kolaylaştırdı?', 84, 880, 912, 68, '#ffffff', 'DM Serif Display', { weight: 400, fontRole: 'heading', lineHeight: 1.14, maxH: 170 }),
-    R(84, 1100, 64, 3, '#ffffff', { opacity: 70, fixed: true }),
-    T('body', 'Ad Soyad', 84, 1136, 800, 32, '#ffffff', 'Inter', { weight: 600, fontRole: 'body', maxH: 44 }),
-    T('text', 'Unvan, Kurum', 84, 1186, 800, 26, '#c3c7d0', 'Inter', { weight: 400, fontRole: 'body', maxH: 40 })
-  ] });
-}
+const photoCenter = () => one('hazir-pro-foto-orta', 'Foto üstü başlık · ortada', 'dark',
+  PH(0, 0, W, H, { scene: 'geo' }), C('secondary:1', 66, 201, 948, { locked: true }), C('primary', 90, 225, 900, { locked: true }), D(BURST, 'secondary:1', 770, 180, 260, 260), sign('primary', 340, 330, 400, 76, CEN), title('primary', 'Yılın buluşması', 170, 430, 740, 330, 144, { ...CEN, ...MID }),
+  body('primary', 'İstanbul · 12 Mart', 230, 780, 620, 64, 44, { ...CEN, ...MID, weight: 700 }), pill('bg:0', 'Yerini ayır', 350, 890, 380, 108));
 
-// --- Reels kapağı (9:16, 1080×1920). Profil ızgarası ortadaki 3:4 bölümü gösterir: yazılar y 420–1500 arasında tutulur.
-const RH = 1920;
-const cover = (id0, name, slide) => ({ id: id0, name, kind: 'kapak', data: { format: '9:16', slides: [slide] } });
-const fadeR = (y, h, c, to, role = null) => R(0, y, W, h, c, { fixed: true, gradient: { type: 'linear', angle: 90, stops: [Object.assign({ c, p: 0, a: 0 }, role ? { colorRole: role } : {}), Object.assign({ c, p: 100, a: to }, role ? { colorRole: role } : {})] } });
+const person = () => one('hazir-pro-foto-kisi', 'Kişi kartı · müşteri hikâyesi', 'secondary:0',
+  C('secondary:1', 330, -60, 920, { deco: true, locked: true }), PH(380, -10, 820, 820, { circle: true, scene: 'kisi' }), sign('secondary:0', M, 64, 330), C('primary', M, 560, 210), V(QUOTE, M + 45, 605, 120, 120, '#ffffff', { auto: 'primary' }),
+  title('secondary:0', 'İşimi nasıl kolaylaştırdı?', M, 840, CW, 250, 114, MID), R('bg:0', M, 1120, CW, 156, { radius: 48 }), body('bg:0', 'Ad Soyad', M + 44, 1138, CW - 88, 62, 46, { weight: 700, ...MID }), small('bg:0', 'Unvan, kurum', M + 44, 1204, CW - 88, { weight: 500, size: 34 }));
 
-// Tam ekran fotoğraf, ortada büyük başlık
-function coverPhoto() {
-  return cover('hazir-pro-kapak-foto', 'Reels kapağı · foto üstü başlık', { bg: '#101114', layers: [
-    PH(0, 0, W, RH),
-    R(0, 0, W, RH, '#000000', { opacity: 28, fixed: true }),
-    fadeR(700, 900, '#000000', 80),
-    tag(240, 470, '#ffffff', { align: 'center' }),
-    T('title', 'Ofiste\nbir gün', 90, 1010, 900, 124, '#ffffff', 'DM Serif Display', { weight: 400, align: 'center', fontRole: 'heading', lineHeight: 1.05, maxH: 280 }),
-    T('body', 'Ekibimizle perde arkası', 140, 1320, 800, 36, '#ecedf0', 'Inter', { weight: 400, align: 'center', fontRole: 'body', maxH: 100 })
-  ] });
-}
+const quote = () => one('hazir-pro-alinti', 'Alıntı · müşteri sözü', 'secondary:1',
+  C('primary', 640, 860, 700, { deco: true, locked: true }), sign('secondary:1', M, 64, 600), C('primary', M, 180, 190), V(QUOTE, M + 41, 221, 108, 108, '#ffffff', { auto: 'primary' }),
+  title('secondary:1', 'Günler süren iş artık bir öğleden sonrada bitiyor.', M, 400, CW, 520, 112, { lineHeight: 1.1, ...MID }), C('bg:0', M, 1010, 240), PH(M + 14, 1024, 212, 212, { circle: true, scene: 'kisi' }),
+  body('secondary:1', 'Ad Soyad', M + 276, 1064, 330, 62, 46, { weight: 700, ...MID }), small('secondary:1', 'Unvan, kurum', M + 276, 1132, 330, { weight: 500, size: 34 }));
 
-// Düz koyu zemin, ortada serif başlık ve ince vurgu çizgisi
-function coverPlain() {
-  return cover('hazir-pro-kapak-duz', 'Reels kapağı · düz zemin', { bg: '#12141a', bgRole: 'dark', layers: [
-    T('text', 'BÖLÜM 01', 240, 560, 600, 26, '#c9ccd3', 'Inter', { weight: 600, align: 'center', letterSpacing: 6, fontRole: 'body' }),
-    T('title', 'Sık yapılan\nüç hata', 90, 760, 900, 132, '#ffffff', 'DM Serif Display', { weight: 400, align: 'center', fontRole: 'heading', lineHeight: 1.05, maxH: 300 }),
-    R(490, 1110, 100, 4, '#d9a441', { colorRole: 'accent', fixed: true }),
-    T('body', 've nasıl önlenir', 140, 1160, 800, 38, '#c9ccd3', 'Inter', { weight: 400, align: 'center', fontRole: 'body', maxH: 100 }),
-    tag(240, 1420, '#ffffff', { align: 'center' })
-  ] });
-}
+const stat = () => one('hazir-pro-rakam', 'Rakam · tek çarpıcı veri', 'primary',
+  D(BURST, 'secondary:1', 730, -190, 500, 500), C('secondary:0', -220, 880, 760, { deco: true, locked: true }), sign('primary', M, 64, 520), title('primary', '3 kat', M, 300, CW, 360, 320, { ...MID, lineHeight: 1 }), body('primary', 'daha hızlı sonuç. Aynı işi daha az adımda tamamla.', M, 680, 860, 220, 60, { weight: 700, lineHeight: 1.2 }),
+  R('bg:0', 440, 1180, 560, 96, { radius: 48 }), txt('text', 'bg:0', 'Kaynak: kendi ölçümümüz', 470, 1196, 500, 64, 34, { ...CEN, ...MID }));
 
-// Konuk / röportaj: üstte fotoğraf zemine erir, altta soru ve konuk adı
-function coverGuest() {
-  return cover('hazir-pro-kapak-konuk', 'Reels kapağı · konuk / röportaj', { bg: '#12141a', bgRole: 'dark', layers: [
-    PH(0, 0, W, 1180),
-    fadeR(560, 622, '#12141a', 100, 'dark'),
-    tag(84, 470, '#ffffff'),
-    T('title', 'Bu işe nasıl\nbaşladınız?', 84, 1080, 912, 96, '#ffffff', 'DM Serif Display', { weight: 400, fontRole: 'heading', lineHeight: 1.08, maxH: 230 }),
-    R(84, 1340, 64, 3, '#ffffff', { opacity: 70, fixed: true }),
-    T('body', 'Ad Soyad', 84, 1372, 800, 36, '#ffffff', 'Inter', { weight: 600, fontRole: 'body', maxH: 50 }),
-    T('text', 'Unvan, Kurum', 84, 1428, 800, 28, '#c3c7d0', 'Inter', { weight: 400, fontRole: 'body', maxH: 44 })
-  ] });
-}
+const caseStudy = () => {
+  const row = (i, role, h, t, ic) => { const y = 400 + i * 290; return [R(role, M, y, CW, 266, { radius: 56 }), C('bg:0', M + 40, y + 63, 140), I(ic, 'bg:0', M + 76, y + 99, 68), txt('text', role, h, M + 220, y + 36, CW - 264, 66, 52, { ...MID, fixed: true, fontRole: 'heading', font: 'Outfit', weight: 800 }), txt('item', role, t, M + 220, y + 108, CW - 264, 130, 38, { weight: 500, lineHeight: 1.25 })]; };
+  return make('hazir-pro-vaka', 'Vaka · sorun, çözüm, sonuç', 'carousel', '4:5', [
+    ['dark', [PH(0, 0, W, 760, { scene: 'kemer' }), D(RING, 'primary', 820, 470, 340, 340), tag(M, 64), R('secondary:1', M, 712, 380, 92, { radius: 46 }), txt('topic', 'secondary:1', 'Müşteri hikâyesi', M + 24, 726, 332, 64, 36, { ...CEN, ...MID }), title('dark', 'Küçük bir ekip nasıl *hızlandı?*', M, 840, 860, 340, 124, { ...MID, ...hl('secondary:1') }), txt('cta', 'dark', 'Kaydır', M, 1230, 170, 56, 40, MID), I('arrow-right', 'dark', M + 160, 1230, 56)]],
+    ['bg:0', [sign('bg:0', M, 60, 600), title('bg:0', 'Üç adımda *değişim*', M, 160, CW, 210, 104, { ...MID, ...hl('primary') }), row(0, 'dark', 'Sorun', 'Aynı işi her seferinde baştan yapmak saatler alıyordu.', 'clock'), row(1, 'primary', 'Çözüm', 'Bütün adımlar tek ekranda toplandı.', 'layers'), row(2, 'secondary:1', 'Sonuç', 'Ekip asıl işine daha çok zaman ayırdı.', 'trending-up')]],
+    ['primary', [D(BURST, 'secondary:1', 190, 760, 700, 700), sign('primary', 240, 70, 600, 76, CEN), title('primary', 'Sıradaki hikâye *senin* olsun', M, 190, CW, 400, 142, { ...CEN, ...MID, ...hl('secondary:1') }), body('primary', 'Nasıl çalıştığını birlikte görelim.', 130, 610, 820, 110, 44, CEN), pill('bg:0', 'Bize yaz', 320, 1010, 440, 124), small('secondary:1', 'markan.com', 340, 1200, 400, { ...CEN, size: 38 })]]
+  ]);
+};
 
-// --- Alıntı, rakam ve vaka
-// Alıntı: açık zemin, büyük tırnak, serif söz; altta yuvarlak fotoğraf ve ad
-function quote() {
-  return one('hazir-pro-alinti', 'Alıntı · müşteri sözü', { bg: '#f4f2ee', bgRole: 'light', layers: [
-    tag(84, 90, '#5d6470'),
-    T('text', '“', 76, 190, 200, 220, '#14161a', 'DM Serif Display', { weight: 400, fixed: true, lineHeight: 1 }),
-    T('title', 'Eskiden günler süren iş artık bir öğleden sonrada bitiyor.', 84, 400, 912, 70, '#14161a', 'DM Serif Display', { weight: 400, fontRole: 'heading', lineHeight: 1.18, maxH: 500 }),
-    PH(84, 1040, 150, 150, { circle: true }),
-    T('body', 'Ad Soyad', 262, 1070, 700, 34, '#14161a', 'Inter', { weight: 600, fontRole: 'body', maxH: 46 }),
-    T('text', 'Unvan, Kurum', 262, 1122, 700, 26, '#5d6470', 'Inter', { weight: 400, fontRole: 'body', maxH: 40 })
-  ] });
-}
+const coverPhoto = () => cover('hazir-pro-kapak-foto', 'Reels kapağı · foto üstü başlık', 'dark',
+  PH(0, 0, W, 1920, { scene: 'tepe' }), fade(0, 640, W, 1280, [[0, 0], [28, 80], [60, 100], [100, 100]]), tag(375, 900), title('dark', 'Ofiste *bir gün*', M, 1010, CW, 330, 164, { ...CEN, ...MID, ...hl('secondary:1') }), body('dark', 'Ekibimizle perde arkası', M, 1360, CW, 70, 48, { ...CEN, ...MID }));
 
-// Rakam: koyu zemin, dev sayı vurgu renginde, altında tek cümle
-function stat() {
-  return one('hazir-pro-rakam', 'Rakam · tek çarpıcı veri', { bg: '#0f1115', bgRole: 'dark', layers: [
-    tag(84, 90, '#c9ccd3'),
-    T('title', '3 kat', 84, 330, 912, 260, '#d9a441', 'Outfit', { weight: 700, fontRole: 'heading', colorRole: 'accent', lineHeight: 1, maxH: 280 }),
-    T('body', 'daha hızlı sonuç. Aynı işi daha az adımda tamamlayın.', 84, 660, 860, 54, '#ffffff', 'Inter', { weight: 500, fontRole: 'body', lineHeight: 1.3, maxH: 300 }),
-    R(84, 1130, 912, 1, '#ffffff', { opacity: 25, fixed: true }),
-    T('text', 'Kaynak: kendi ölçümümüz', 84, 1166, 800, 24, '#9aa0ab', 'Inter', { weight: 400, fontRole: 'body', maxH: 40 })
-  ] });
-}
+const coverPlain = () => cover('hazir-pro-kapak-duz', 'Reels kapağı · düz zemin', 'primary',
+  D(BURST, 'secondary:1', 680, 60, 600, 600), C('secondary:0', 420, 1480, 900, { deco: true, locked: true }), R('dark', M, 560, 300, 92, { radius: 46 }), txt('topic', 'dark', 'Bölüm 1', M + 20, 574, 260, 64, 42, { ...CEN, ...MID }),
+  title('primary', 'Sık yapılan *üç hata*', M, 720, CW, 430, 196, { ...MID, lineHeight: 1, ...hl('secondary:1') }), body('primary', 've nasıl önlenir', M, 1170, CW, 80, 56, { weight: 700, ...MID }), sign('primary', M, 1390, 520, 90));
 
-// Vaka: kaydırmalı üç sayfa (kapak → sorun / çözüm / sonuç → çağrı)
-function caseStudy() {
-  const DARK = '#12141a';
-  const row = (n, head, text, y) => [
-    T('text', n, 84, y, 700, 30, '#d9a441', 'Inter', { weight: 700, letterSpacing: 3, colorRole: 'accent', fixed: true }),
-    T('text', head, 84, y + 50, 912, 46, '#ffffff', 'DM Serif Display', { weight: 400, fontRole: 'heading', maxH: 60 }),
-    T('body', text, 84, y + 122, 880, 34, '#c9ccd3', 'Inter', { weight: 400, fontRole: 'body', lineHeight: 1.4, maxH: 110 })
-  ];
-  return { id: 'hazir-pro-vaka', name: 'Vaka · sorun, çözüm, sonuç', kind: 'carousel', data: { format: '4:5', slides: [
-    { bg: DARK, bgRole: 'dark', layers: [
-      PH(0, 0, W, 900), fade(380, 522, DARK, 100, 'dark'), tag(84, 84, '#ffffff'),
-      T('text', 'MÜŞTERİ HİKÂYESİ', 84, 860, 800, 24, '#d9a441', 'Inter', { weight: 700, letterSpacing: 5, colorRole: 'accent', fixed: true }),
-      T('title', 'Küçük bir ekip işini\nnasıl hızlandırdı?', 84, 916, 912, 68, '#ffffff', 'DM Serif Display', { weight: 400, fontRole: 'heading', lineHeight: 1.14, maxH: 170 }),
-      T('text', 'Kaydır  →', 84, 1200, 400, 28, '#c9ccd3', 'Inter', { weight: 600, fontRole: 'body', fixed: true })
-    ] },
-    { bg: DARK, bgRole: 'dark', layers: [
-      tag(84, 84, '#ffffff'),
-      ...row('01 · SORUN', 'Zaman yetmiyordu', 'Aynı işi her seferinde baştan yapmak saatler alıyordu.', 240),
-      R(84, 545, 912, 1, '#ffffff', { opacity: 20, fixed: true }),
-      ...row('02 · ÇÖZÜM', 'Tek yerden yönetim', 'Bütün adımlar tek ekranda toplandı, tekrar eden işler kısaldı.', 605),
-      R(84, 910, 912, 1, '#ffffff', { opacity: 20, fixed: true }),
-      ...row('03 · SONUÇ', 'Daha az iş, daha çok sonuç', 'Ekip, asıl işine ayırdığı zamanı belirgin biçimde artırdı.', 970)
-    ] },
-    { bg: DARK, bgRole: 'dark', layers: [
-      tag(240, 300, '#ffffff', { align: 'center' }),
-      T('title', 'Sıradaki hikâye\nsizin olsun', 90, 470, 900, 88, '#ffffff', 'DM Serif Display', { weight: 400, align: 'center', fontRole: 'heading', lineHeight: 1.1, maxH: 220 }),
-      T('body', 'Nasıl çalıştığını birlikte görelim.', 140, 730, 800, 34, '#c9ccd3', 'Inter', { weight: 400, align: 'center', fontRole: 'body', maxH: 100 }),
-      R(330, 860, 420, 96, '#d9a441', { radius: 48, colorRole: 'accent' }),
-      T('cta', 'Bize yazın  →', 330, 890, 420, 32, '#12141a', 'Inter', { weight: 700, align: 'center', fontRole: 'body' }),
-      T('text', 'markan.com', 240, 1180, 600, 26, '#9aa0ab', 'Inter', { weight: 500, align: 'center', fontRole: 'body' })
-    ] }
-  ] } };
-}
+const coverGuest = () => cover('hazir-pro-kapak-konuk', 'Reels kapağı · konuk / röportaj', 'secondary:0',
+  C('secondary:1', 110, 230, 860, { deco: true }), PH(150, 270, 780, 780, { circle: true, scene: 'kisi' }), R('primary', 340, 990, 400, 96, { radius: 48 }), txt('topic', 'primary', 'Konuğumuz var', 364, 1004, 352, 68, 40, { ...CEN, ...MID }),
+  title('secondary:0', 'Bu işe nasıl başladın?', M, 1110, CW, 240, 116, { ...CEN, ...MID }), body('secondary:0', 'Ad Soyad', M, 1366, CW, 62, 48, { weight: 700, ...CEN, ...MID }), small('secondary:0', 'Unvan, kurum', M, 1430, CW, { ...CEN, weight: 500, size: 36, maxH: 50 }), sign('secondary:0', 280, 110, 520, 84, CEN));
 
 export const PRO_TEMPLATES = [uiDark(), uiLight(), uiColor(), photoBottom(), photoCenter(), person(), quote(), stat(), caseStudy(), coverPhoto(), coverPlain(), coverGuest()];
-
