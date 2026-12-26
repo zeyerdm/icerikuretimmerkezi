@@ -94,7 +94,7 @@ export const pictureOf = (id, state) => `/img/ofis/${id}-${id === 'sen' ? 'dinle
 const seat = (id, d, open) => {
   const s = statusOf(id, d);
   return `<button type="button" class="tm ${s.state}" data-team="${id}" aria-expanded="${open === id}" aria-controls="tm-panel" title="${esc(noteOf(id, d))}">
-    <img src="${pictureOf(id, s.state)}" width="362" height="345" alt="" decoding="async"><span><b>${NAMES[id]}</b><em>${esc(s.text)}</em>${s.error ? `<i class="tm-err">${icon('alert')}Hata</i>` : ''}</span></button>`;
+    <img src="${pictureOf(id, s.state)}" width="404" height="372" alt="" decoding="async"><span><b>${NAMES[id]}</b><em>${esc(s.text)}</em>${s.error ? `<i class="tm-err">${icon('alert')}Hata</i>` : ''}</span></button>`;
 };
 export const teamStrip = (d, open = '') => `<h2 class="sr-only">Dijital ekibin</h2><div class="tm-list">${Object.keys(NAMES).map(id => seat(id, d, open)).join('')}</div>`;
 
