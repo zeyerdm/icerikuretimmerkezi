@@ -228,9 +228,13 @@ export async function renderPosts(view, brand, sub) {
   if (shBox) { shBox.addEventListener('click', e => { const b = e.target.closest('[data-sh-cat]'); if (!b) return; shCat = b.dataset.shCat; shAll = false; shApply(); }); view.querySelector('#sh-more').addEventListener('click', () => { shAll = !shAll; shApply(); }); }
   // Sabit metinler bir kez doldurulan ayardır: sayfanın en altında durur
   const poolsEl = view.querySelector('#text-pools'); if (poolsEl) view.appendChild(poolsEl);
+  // Markada 3'ten az farklı fotoğraf varsa bütün kartlarda aynı tek fotoğrafı tekrarlamak yerine editöryal örnek fotoğraflar gösterilir
+  const shPhotoSrcs = new Set(sharedTpls.flatMap(t => ((t.data && t.data.slides && t.data.slides[0] && t.data.slides[0].layers) || [])
+    .filter(l => l.type === 'image' && !['logo', 'mascot', 'sticker'].includes(l.role) && /^\/api\/brands\//.test(String(l.src || ''))).map(l => l.src)));
+  const shForceSamples = shPhotoSrcs.size < 3;
   for (const t of sharedTpls) {
     const c = view.querySelector(`[data-shared-thumb="${CSS.escape(t.id)}"]`);
-    if (c && t.data) drawThumb(c, previewSlideWithSamples(t.data.slides[0], t.id), meta.formats[t.data.format] || meta.formats['4:5']);
+    if (c && t.data) drawThumb(c, previewSlideWithSamples(t.data.slides[0], t.id, { forceSamples: shForceSamples }), meta.formats[t.data.format] || meta.formats['4:5']);
   }
 
   // Şablon görselleri: markanın konusunda stok fotoğraf aranır, 8 tanesi markanın kütüphanesine iner; şablonlardaki

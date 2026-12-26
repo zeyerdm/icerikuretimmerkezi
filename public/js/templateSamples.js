@@ -30,28 +30,34 @@ export function sampleOrder(templateId = '') {
   return [...ids.slice(at), ...ids.slice(0, at)];
 }
 
-// Önizleme slaydındaki "Görsel alanı" yer tutucularını gerçek örnek fotoğrafla değiştirir (orijinal slaydı bozmaz)
-export function previewSlideWithSamples(slide, templateId = '') {
+const NON_PHOTO_ROLES = new Set(['logo', 'mascot', 'sticker']);
+const isBrandPhotoLayer = l => l.type === 'image' && !NON_PHOTO_ROLES.has(l.role) && /^\/api\/brands\//.test(String(l.src || ''));
+
+// Önizleme slaydındaki "Görsel alanı" yer tutucularını gerçek örnek fotoğrafla değiştirir (orijinal slaydı bozmaz).
+// forceSamples: true ise (ör. markada 3'ten az farklı fotoğraf olup bütün kartlara aynı fotoğraf tekrarlanıyorsa)
+// marka fotoğraf katmanları da galeri önizlemesinde çeşitli örnek fotoğraflarla gösterilir.
+export function previewSlideWithSamples(slide, templateId = '', { forceSamples = false } = {}) {
   if (!slide || !Array.isArray(slide.layers) || PORTRAITS.has(templateId)) return slide;
   const phKeys = new Set(
     slide.layers
       .filter(l => l.type === 'text' && l.text === 'Görsel alanı' && typeof l.id === 'string' && l.id.endsWith('t'))
       .map(l => l.id.slice(0, -1))
   );
-  if (!phKeys.size) return slide;
+  const hasBrandPhotos = forceSamples && slide.layers.some(isBrandPhotoLayer);
+  if (!phKeys.size && !hasBrandPhotos) return slide;
 
   const order = sampleOrder(templateId);
   let idx = 0;
+  const nextSrc = () => BY_ID[order[idx++ % order.length]] || TEMPLATE_SAMPLES[0].src;
   const layers = [];
   for (const l of slide.layers) {
     if (l.type === 'text' && l.text === 'Görsel alanı' && typeof l.id === 'string' && phKeys.has(l.id.slice(0, -1))) continue;
     if (l.type === 'vector' && typeof l.id === 'string' && l.id.endsWith('i') && phKeys.has(l.id.slice(0, -1))) continue;
     if (l.type === 'shape' && phKeys.has(l.id)) {
-      const src = BY_ID[order[idx++ % order.length]] || TEMPLATE_SAMPLES[0].src;
       layers.push({
         id: l.id,
         type: 'image',
-        src,
+        src: nextSrc(),
         x: l.x,
         y: l.y,
         w: l.w,
@@ -60,6 +66,10 @@ export function previewSlideWithSamples(slide, templateId = '') {
         circle: l.shape === 'circle',
         radius: l.radius || 0
       });
+      continue;
+    }
+    if (forceSamples && isBrandPhotoLayer(l)) {
+      layers.push(Object.assign({}, l, { src: nextSrc() }));
       continue;
     }
     layers.push(l);

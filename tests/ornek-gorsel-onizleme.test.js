@@ -44,6 +44,20 @@ test('yer tutucusu olmayan slayda dokunulmaz', () => {
   assert.equal(previewSlideWithSamples(clean, 'hazir-yilsonu-kaydirmali'), clean);
 });
 
+test('forceSamples açıkken tek tekrarlanan marka fotoğrafı örnek fotoğrafla değişir, logo korunur', () => {
+  const sl = {
+    bg: '#ffffff',
+    layers: [
+      { id: 'lg', type: 'image', role: 'logo', src: '/api/brands/b1/assets/a0/file', x: 40, y: 40, w: 120, h: 60 },
+      { id: 'ph', type: 'image', src: '/api/brands/b1/assets/a1/file', x: 0, y: 120, w: 1080, h: 800, fit: 'cover' }
+    ]
+  };
+  const out = previewSlideWithSamples(sl, 'hazir-bulten-aylik', { forceSamples: true });
+  assert.equal(out.layers[0].src, '/api/brands/b1/assets/a0/file', 'logo korunmalı');
+  assert.equal(out.layers[1].src, '/img/ornek-gorsel/editoryal-masa.webp', 'fotoğraf örnekle değişmeli');
+  assert.equal(sl.layers[1].src, '/api/brands/b1/assets/a1/file', 'orijinal slayt değişmemeli');
+});
+
 test('yenilenen şablonlar: çizim yerine fotoğraf gelir, biçim korunur, portre alanlarında kişi çizimi kalır, fotoğraflar dağılır', async () => {
   const s = await startServer();
   try {
