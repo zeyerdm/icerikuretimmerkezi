@@ -3365,6 +3365,13 @@ body.kd-on .ai-widget:not(.docked), body.kd-on .radial-fab, body.editor-mode .kd
 @media (max-width: 900px) { .kd-work .kd-edit { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .kd-work .kd-edit > [name="title"], .kd-work .kd-edit > [name="priority"] { grid-column: 1 / 3; } .kd-work .kd-edit > .icon-btn { order: 0; } }
 @media (max-width: 760px) { .kd-panel { inset: 0; width: 100%; border: 0; border-radius: 0; } .kd-day .kd-audit > li { flex-wrap: wrap; } .kd-day .kd-audit > li > div { flex: 1 1 100%; order: 2; } .kd-day .kd-audit .btn { order: 3; } }
 @media print { .kd-panel { display: none !important; } }
+/* Günü kapatma */
+.modal:has(.dc) { width: min(760px, 100%); } .dc { display: grid; gap: var(--s-4); } .dc section > h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: var(--t-md); } .dc ul { margin: 0; padding: 0; list-style: none; }
+.dc-done { display: grid; gap: 4px; } .dc-row { padding: 10px 0; border-top: 1px solid var(--line); } .dc-row > b { display: block; overflow-wrap: anywhere; } .dc-row .late { color: var(--rose-ink); font-weight: 700; }
+.dc-proof { display: flex; align-items: flex-start; gap: 6px; margin: 4px 0 0; color: var(--teal-ink); font-size: var(--t-sm); font-weight: 600; } .dc-proof svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.dc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; } .dc-acts .btn[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-ink); box-shadow: inset 0 0 0 1px var(--brand); } .dc-acts .input { width: 160px; height: 36px; }
+.dc-next li { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 5px 0; } .dc-next b { overflow-wrap: anywhere; } .dc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; } .dc-left { font-weight: 700; }
+
 /* Görev sırası ve bağımlılık */
 .task-wait, .kd-waits { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: var(--t-xs); font-weight: 600; overflow-wrap: anywhere; } .task-wait svg, .kd-waits svg, .kd-no svg { flex: none; width: 13px; height: 13px; } .kd-rows .kd-waits { display: flex; }
 .task-after { display: grid; gap: 4px; margin: 0 0 6px; padding: 0; list-style: none; } .task-after:empty { display: none; } .task-after li { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 12px; border-radius: var(--r-xs); background: var(--surface-2); font-size: var(--t-sm); font-weight: 600; } .task-after span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

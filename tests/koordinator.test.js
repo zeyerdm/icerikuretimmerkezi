@@ -19,7 +19,8 @@ test('komut anlama: işlem türü', () => {
     liste: ['Bugünkü tamamlanan işleri göster', 'Bütün markalardaki eksik içerikleri kontrol et', 'Instagram için hazırlanan içerikleri listele', 'Bugün ne var', 'Geciken görevler neler', 'Sunum bitti mi?'],
     kaynak: ['Lexonomi için bu kaynakları düzenle'],
     karisik: ['Sunumu bitirdim, yarın raporu yaz'],
-    yapamam: ['Her pazartesi rapor hazırla', 'Günü kapat', 'Kalan görevleri sil', "Zeytin Bayramı'nın gelecek haftasını planla"],
+    yapamam: ['Her pazartesi rapor hazırla', 'Kalan görevleri sil', "Zeytin Bayramı'nın gelecek haftasını planla"],
+    gun_sonu: ['Günü kapat', 'Bugünü kapat', 'Gün sonu', 'Gün sonu değerlendirmesi yap'],
     bilinmiyor: ['merhaba nasılsın', 'asdf', '???', 'Raporu yazmadım', 'Sunum bitmedi']
   };
   for (const [intent, list] of Object.entries(T)) for (const t of list) assert.equal(parse(t).intent, intent, t);
@@ -150,7 +151,7 @@ test('okuyan cevaplar kayıt bırakmaz; tanınmayan cümle yapay zekâya gitmez;
     assert.ok((await say('Bütün markalardaki eksikleri kontrol et')).reply.items.length > 0);
     assert.match((await say('Bugün tamamlananları göster')).reply.title, /yok/);
     const x = (await say('asdf qwer')).reply; assert.ok(x.unknown && x.asTask); assert.match(x.text, /Yapay zekâya da göndermedim/);
-    assert.match((await say('Günü kapat')).reply.text, /henüz hazır değil/);
+    assert.equal((await say('Günü kapat')).reply.dayClose, true);
     assert.equal((await over()).commands.length, 0);
     // İstenirse cümle olduğu gibi görev olur; yine önizlemeden geçer
     const c = (await say('asdf qwer', { asTask: true, brandId: dev.id })).command; assert.equal(c.preview.rows[0].title, 'Asdf qwer'); assert.equal((await tasks()).length, 1);

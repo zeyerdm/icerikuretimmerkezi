@@ -9,6 +9,7 @@ import { PLATFORMS } from '../strategy.js';
 import { isTaskLate, serverDay, waitText } from '../../../public/js/rules.js';
 import { parseCommand, matchScore, fold, addDays, monday } from './parse.js';
 import { looksLikePlan, parsePlan } from './plan.js';
+import { createDayClose } from './dayClose.js';
 
 const MAX_ITEMS = 50; // bir komutla en çok bu kadar görev
 const MAX_OPEN = 50; // yarım bekleyen komut
@@ -27,7 +28,6 @@ const quote = s => `“${s}”`;
 export const CANNOT = {
   tekrar: { text: 'Tekrarlayan görev henüz kurulamıyor. İstersen bunu tek bir görev olarak ekleyebilirim.' },
   silme: { text: 'Komutla görev silinmez. Görevler sayfasından silebilirsin; silinen görev çöp kutusundan geri alınır.', link: { label: 'Görevleri aç', href: '#/gorevler' }, noTask: true },
-  gun_sonu: { text: 'Günü kapatma henüz hazır değil. Şimdilik “kalan işleri yarına taşı” ya da “bugün tamamlananları göster” yazabilirsin.', noTask: true },
   sira: { text: 'Görevin sırası komutla değişmiyor. Koordinatör sayfasındaki görev sırasında ok düğmelerini kullanabilirsin.', link: { label: 'Görev sırasını aç', href: '#/koordinator' }, noTask: true },
   hafta_plani: { text: 'Haftayı kendiliğinden planlayamıyorum. Hazır planını yapıştırırsan görevlere çevirebilirim; içerik takvimini de takvimden planlayabilirsin.', calendar: true }
 };
@@ -262,7 +262,7 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
     const cmds = db.prepare("SELECT * FROM coordinator_commands WHERE owner_id = ? AND done_at >= ? AND done_at < ? ORDER BY done_at DESC LIMIT 100").all(ownerId, from, to);
     const mine = new Set(cmds.flatMap(c => parseJson(c.result, {}).events || []));
     const rows = cmds.filter(c => !scope || (parseJson(c.result, {}).brandIds || []).some(id => scope.includes(id)))
-      .map(c => ({ kind: 'komut', id: c.id, title: c.summary, detail: c.text.length > 120 ? `${c.text.slice(0, 119).trim()}…` : c.text, at: c.done_at, undone: c.status === 'geri_alindi', canUndo: c.status === 'bitti', brandNames: (parseJson(c.result, {}).brandIds || []).map(id => (map.get(id) || {}).name).filter(Boolean) }));
+      .map(c => ({ kind: 'komut', id: c.id, title: c.summary, detail: c.text.length > 120 ? `${c.text.slice(0, 119).trim()}…` : c.text, at: c.done_at, undone: c.status === 'geri_alindi', canUndo: c.status === 'bitti' && (parseJson(c.result, {}).changes || []).length > 0, brandNames: (parseJson(c.result, {}).brandIds || []).map(id => (map.get(id) || {}).name).filter(Boolean) }));
     return [...rows, ...events(from, to, scope).filter(e => !mine.has(e.id)).map(e => ({ kind: 'kayit', id: e.id, title: e.summary, detail: e.brandName || '', at: e.at }))]
       .sort((a, b) => b.at.localeCompare(a.at)).slice(0, TASKS);
   }
@@ -277,8 +277,24 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
   // Düzenlenen satır yalnız kendinden önceki satırları bekleyebilir; böylece halka oluşmaz
   const cleanAfter = (v, n) => { const a = v == null ? [] : v; if (!Array.isArray(a) || a.some(x => !Number.isInteger(x) || x < 0 || x >= n)) throw badRequest('Beklenen görev geçersiz.'); return [...new Set(a)]; };
 
+  const closing = createDayClose({ db, ownerId, brands, workspace, trash, openTasks, startOf, localDay, dayText });
+  const eventMark = () => db.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM activity').get().n;
+  const eventsAfter = mark => db.prepare('SELECT id FROM activity WHERE rowid > ? AND owner_id = ?').all(mark, ownerId).map(a => a.id);
+
   const service = {
     examples: EXAMPLES,
+
+    // Günü kapatma: özet yalnız okur; close seçimleri uygular ve geri alınabilen tek komut olarak geçmişe yazar
+    daySummary: ({ day: d, tz = 0 } = {}) => closing.summary(dayOf(d), checkTz(tz)),
+    closeDay({ day: d, tz = 0, token, choices } = {}) {
+      const today = dayOf(d); const offset = checkTz(tz); const id = newId(); let out;
+      transaction(db, () => {
+        const mark = eventMark(); out = closing.apply(today, offset, { token, choices }); const t = now();
+        db.prepare("INSERT INTO coordinator_commands (id, owner_id, brand_id, text, status, slots, result, summary, created_at, updated_at, done_at) VALUES (?, ?, NULL, 'Günü kapat', 'bitti', '{}', ?, ?, ?, ?, ?)")
+          .run(id, ownerId, JSON.stringify({ intent: 'gun', changes: out.changes, ready: out.ready, events: eventsAfter(mark), brandIds: [...new Set(out.changes.map(c => c.brandId).filter(Boolean))] }), out.summary, t, t, t);
+      });
+      return { id, summary: out.summary, ready: out.ready, canUndo: out.changes.length > 0 };
+    },
 
     overview({ brandId = '', day, tz = 0, audit = false, log = false } = {}) {
       const today = dayOf(day); const offset = checkTz(tz);
@@ -328,6 +344,7 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
           ...(b ? { link: { label: 'Kaynaklarda aç', href: `#/m/${b.id}/kaynaklar` } } : { choices: (ids.length ? ids.map(id => brands.get(id)) : known.brands).slice(0, 12).map(x => ({ label: x.name, href: `#/m/${x.id}/kaynaklar` })) }) } };
       }
       if (p.intent === 'karisik') return { reply: { kind: 'bilgi', text: 'Bu cümlede hem yeni iş hem biten ya da taşınan iş var. Yanlış anlamamak için ikisini ayrı ayrı yaz.' } };
+      if (p.intent === 'gun_sonu') return { reply: { kind: 'bilgi', text: 'Günü kapatma ekranında her açık iş için ne olacağını sen seçersin.', dayClose: true } };
       if (p.intent === 'yapamam') {
         const c = CANNOT[p.what]; const b = p.brandIds[0] || ctx;
         return { reply: { kind: 'bilgi', text: c.text, link: c.calendar ? { label: 'Takvimi aç', href: b ? `#/m/${b}/takvim` : '#/koordinator' } : c.link, asTask: !c.noTask } };
@@ -397,7 +414,7 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
       const { preview: p } = state(s, today);
       if (!p || tokenOf(p, s.date) !== token) throw new HttpError(409, 'PREVIEW_CHANGED', 'Önizleme bu arada değişti. Güncel hâline bakıp yeniden onayla.');
       transaction(db, () => {
-        const mark = db.prepare('SELECT COALESCE(MAX(rowid), 0) AS n FROM activity').get().n;
+        const mark = eventMark();
         let changes; let summary; let ready = [];
         if (s.intent === 'ekle') {
           // Aynı günde son eklenen üstte görünür; önizlemedeki sıra korunsun diye sondan başlanır, bağlar en son kurulur
@@ -415,7 +432,7 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
           if (s.intent === 'bitir') ready = [...new Map(changes.flatMap(c => workspace.readyAfter(c.id)).map(x => [x.id, x.title])).values()];
           summary = s.intent === 'tasi' ? `${changes.length} görevin tarihi ${LONG.format(new Date(`${s.date}T00:00:00Z`))} oldu` : `${changes.length} görev tamamlandı`;
         }
-        const logged = db.prepare('SELECT id FROM activity WHERE rowid > ? AND owner_id = ?').all(mark, ownerId).map(a => a.id);
+        const logged = eventsAfter(mark);
         const t = now();
         db.prepare("UPDATE coordinator_commands SET status = 'bitti', summary = ?, result = ?, updated_at = ?, done_at = ? WHERE id = ?")
           .run(summary, JSON.stringify({ intent: s.intent, date: s.date || null, changes, ready, events: logged, brandIds: [...new Set(changes.map(c => c.brandId).filter(Boolean))] }), t, t, r.id);
@@ -431,8 +448,10 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
       let undone = 0;
       transaction(db, () => {
         const get = db.prepare('SELECT * FROM tasks WHERE id = ? AND owner_id = ?');
-        for (const c of res.changes) {
+        // Silinenler son silinenden başlayarak döner: birbirini bekleyen iki görevin bağı da kurulur
+        for (const c of res.intent === 'gun' ? [...res.changes].reverse() : res.changes) {
           const t = get.get(c.id, ownerId);
+          if (res.intent === 'gun') { if (closing.revert(c, t)) undone++; continue; }
           if (!t) continue;
           if (res.intent === 'ekle') { if (t.updated_at !== c.updatedAt) continue; trash.capture('task', t.id, () => workspace.deleteTask(t.id)); }
           else if (res.intent === 'tasi') { if (t.due_date !== res.date) continue; workspace.updateTask(t.id, { dueDate: c.dueDate }); }

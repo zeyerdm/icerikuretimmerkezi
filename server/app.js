@@ -525,6 +525,8 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
 
   // Koordinatör: komut → soru → önizleme → onay → geri al. Kurallarla çalışır, yapay zekâ çağırmaz.
   api.get('/coordinator', (req, res) => res.json(coordinator.overview({ brandId: String(req.query.brandId || ''), day: String(req.query.day || ''), tz: req.query.tz, audit: req.query.audit === '1', log: req.query.log === '1' })));
+  api.get('/coordinator/day', (req, res) => res.json(coordinator.daySummary({ day: String(req.query.day || ''), tz: req.query.tz })));
+  api.post('/coordinator/day', (req, res) => res.json(coordinator.closeDay(req.body || {})));
   api.post('/coordinator/commands', (req, res) => res.json(coordinator.command(req.body || {})));
   api.post('/coordinator/commands/:id/answer', (req, res) => res.json(coordinator.answer(req.params.id, req.body || {})));
   api.patch('/coordinator/commands/:id', (req, res) => res.json(coordinator.edit(req.params.id, req.body || {})));
