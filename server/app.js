@@ -63,6 +63,7 @@ import { specialDays, DAY_CATEGORIES } from './services/specialDays.js';
 import { createIdentityService } from './services/identity.js';
 import { createSiteReader } from './services/siteReader.js';
 import { createSourceService } from './services/sources.js';
+import { createLinkService } from './services/links.js';
 import { createIdeaScreen } from './services/ideaScreen.js';
 import { createLinkedinService } from './services/linkedin.js';
 import { createLinkedinStudioService } from './services/linkedinStudio.js';
@@ -159,6 +160,7 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   const ideaScreen = createIdeaScreen({ db, brands });
   const sources = createSourceService({ db, brands, siteReader, screen: ideaScreen });
   if (queueAutostart) sources.startWeeklySync();
+  const links = createLinkService({ db, brands, siteReader });
   const posts = createPostService({ db, ai, brands, assets, workspace, sources, settings });
   const planLinks = createPlanLinks({ db, brands, workspace, trash });
   const designExports = createDesignExports({ db, brands, workspace });
@@ -992,6 +994,12 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
   api.post('/brands/:brandId/sources/fetch-all', route(async (req, res) => res.json(await sources.fetchBrand(req.brand.id))));
   api.post('/brands/:brandId/sources/:id/fetch', route(async (req, res) => res.json(await sources.fetchSource(req.brand.id, req.params.id))));
   api.delete('/brands/:brandId/sources/:id', (req, res) => { sources.remove(req.brand.id, req.params.id); res.status(204).end(); });
+  // Kaynaklar: bağlantı listesi (kontrol, tekrar, başlık, tarih; yapay zekâ yok)
+  api.get('/brands/:brandId/links', (req, res) => res.json(links.list(req.brand.id)));
+  api.post('/brands/:brandId/links', (req, res) => res.status(201).json(links.add(req.brand.id, req.body || {})));
+  api.post('/brands/:brandId/links/check', route(async (req, res) => res.json(await links.check(req.brand.id, req.body || {}))));
+  api.patch('/brands/:brandId/links/:id', (req, res) => res.json(links.update(req.brand.id, req.params.id, req.body || {})));
+  api.delete('/brands/:brandId/links/:id', (req, res) => trashed(res, 'link', req.params.id, () => links.remove(req.brand.id, req.params.id)));
 
   // --- Post stüdyosu ---
   api.get('/brands/:brandId/posts', (req, res) => res.json({ posts: posts.list(req.brand.id) }));

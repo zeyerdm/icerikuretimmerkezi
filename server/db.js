@@ -1138,6 +1138,28 @@ const MIGRATIONS = [
     CHECK (task_id <> after_id)
   );
   CREATE INDEX idx_task_deps_after ON task_deps(after_id);
+  `,
+  // Kaynaklar: markanın bağlantı listesi. title_from / date_from: bilginin nereden geldiği (sayfa, liste, adres, dosya, elle)
+  `
+  CREATE TABLE brand_links (
+    id TEXT PRIMARY KEY,
+    brand_id TEXT NOT NULL REFERENCES brands(id) ON DELETE CASCADE,
+    url TEXT NOT NULL,
+    key TEXT NOT NULL,
+    final_url TEXT NOT NULL DEFAULT '',
+    final_key TEXT NOT NULL DEFAULT '',
+    site TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    title_from TEXT NOT NULL DEFAULT '',
+    date TEXT NOT NULL DEFAULT '',
+    date_from TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    checked_at TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX idx_brand_links ON brand_links(brand_id, created_at);
   `
 ];
 

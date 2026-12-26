@@ -7,6 +7,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import { badRequest } from '../lib/http.js';
 import { loadHtml, visibleText, metaOf, readable } from '../lib/html.js';
+import { decodeHtml } from './linkInfo.js';
 
 const PAGE_TIMEOUT_MS = 10000;
 const MAX_BYTES = 1500000;
@@ -136,6 +137,29 @@ export function createSiteReader({ fetchImpl = fetch, lookup = (h) => dns.lookup
     throw badRequest('Site çok fazla yönlendirme yaptı.');
   }
 
+  // Bağlantı kontrolü: HTTP hata kodu istisna değildir, sonuç olarak döner. Dosyaların içeriği indirilmez.
+  async function probe(raw) {
+    let url = new URL(String(raw));
+    for (let hop = 0; hop < 6; hop++) {
+      await checkHost(url);
+      try {
+        const res = await fetchImpl(url.href, { redirect: 'manual', signal: AbortSignal.timeout(PAGE_TIMEOUT_MS), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZanvasBot/1.0)', Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8', 'Accept-Language': 'tr,en;q=0.8' } });
+        const drop = () => { if (res.body) res.body.cancel().catch(() => {}); };
+        const type = String(res.headers.get('content-type') || 'text/html').toLowerCase();
+        const next = res.status >= 300 && res.status < 400 && res.headers.get('location');
+        if (next) { drop(); url = new URL(next, url); continue; }
+        const out = { status: res.status, url: url.href, mime: type.split(';')[0].trim(), disposition: res.headers.get('content-disposition') || '', html: '' };
+        if (!res.ok || !/html/.test(type)) { drop(); return out; }
+        const chunks = []; let size = 0;
+        for await (const c of res.body || []) { chunks.push(Buffer.from(c)); size += c.length; if (size > MAX_BYTES) break; }
+        return { ...out, html: decodeHtml(Buffer.concat(chunks), type) };
+      } catch (err) {
+        throw badRequest(err && err.name === 'TimeoutError' ? 'Site 10 saniye içinde yanıt vermedi.' : 'Siteye bağlanılamadı.');
+      }
+    }
+    throw badRequest('Site çok fazla yönlendirme yaptı.');
+  }
+
   // Görsel indirme: adres her yönlendirmede denetlenir; yalnız JPEG / PNG / WebP, boyut sınırlı
   async function fetchImage(raw, max = 10 * 1024 * 1024) {
     let url = raw instanceof URL ? raw : new URL(String(raw));
@@ -166,6 +190,7 @@ export function createSiteReader({ fetchImpl = fetch, lookup = (h) => dns.lookup
 
   return {
     fetchImage,
+    probe,
     article,
     // Sitenin görselleri: ana sayfa ve önemli alt sayfalardaki <img> ve paylaşım (og:image) görselleri. Simge, izleme
     // pikseli ve SVG alınmaz; adresler yinelenmez

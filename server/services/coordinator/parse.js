@@ -232,7 +232,21 @@ const readParts = (raw, f, brands, today) => segments(f).map(([a, b, then]) => {
 });
 export const readLine = (line, { brands, today, from }) => { const f = fold(line); return chain(readParts(line, f, brands, today), null, IN_ORDER.test(f), from); };
 
+// "Bu kaynakları düzenle: https://… https://…". Tarih söylenmişse iştir ("yarın kaynakları kontrol et"), görev olarak eklenir.
+const LINK = /(?:https?:\/\/|www\.)\S+/g;
+const LINKS_ASK = (verbs) => new RegExp(`(?<![a-z0-9])(?:kaynak|baglanti|link)[a-z]*(?: [a-z]+){0,2} (?:${verbs})(?:r misin)?(?![a-z0-9])`);
+const LINKS_CARE = LINKS_ASK('duzenle|kontrol et|ayikla|sirala|toparla|denetle|tara'); const LINKS_ANY = LINKS_ASK('duzenle|kontrol et|ayikla|sirala|toparla|denetle|tara|topla|kaydet|ekle|incele');
+function linksIn(raw, brands, today) {
+  const n = (raw.match(LINK) || []).length; const rest = raw.replace(LINK, ' ').replace(/[ \t]+/g, ' ').trim(); const f = fold(rest);
+  // Adres yoksa cümlenin tamamı bu istek olmalı: "kaynakları kontrol et, sonra postu tasarla" iki görevdir
+  if (n ? !LINKS_ANY.test(f) && /[a-z0-9]/.test(f) : !LINKS_CARE.test(f) || segments(f).length > 1) return null;
+  const item = readItem(rest, f, today, brands);
+  return item.said || REPEAT.test(f) ? null : { intent: 'kaynak', links: n, brandIds: item.brandIds, all: item.all, guess: item.guess };
+}
+
 export function parseCommand(input, { brands = [], today }) {
+  const links = linksIn(String(input).normalize('NFC'), brands, today);
+  if (links) return links;
   const raw = String(input).normalize('NFC').replace(/[ \t]+/g, ' ').trim();
   const f = fold(raw);
   if (!/[a-z0-9]/.test(f)) return { intent: 'bilinmiyor' };
