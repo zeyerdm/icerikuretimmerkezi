@@ -124,13 +124,13 @@ test('T.24 kalan: Ayarlar sekmeleri; kısa ekranda yalnız menü kayar; 1920×10
   } finally { await browser.close(); await srv.stop(); }
 });
 
-test('T.28 kalan: menüden Ajanda haftalık açılır; telefonda kartlar alt alta ve taşma yok', { skip }, async () => {
+test('T.28 kalan: menüden Koordinatör haftalık açılır; telefonda kartlar alt alta ve taşma yok', { skip }, async () => {
   const srv = await startServer();
   await srv.request('POST', '/api/brands/demo');
   const { browser, page, problems } = await open(srv);
   try {
     await page.goto(`${srv.base}/#/`);
-    await page.locator('.sidebar a[href="#/ajanda"]').click();
+    await page.locator('.sidebar a[href="#/koordinator"]').click();
     await page.locator('#desk-cal .aj-week').waitFor();
     assert.equal(await page.locator('#desk-cal [data-mode="hafta"]').getAttribute('aria-selected'), 'true');
     await page.setViewportSize({ width: 390, height: 844 });

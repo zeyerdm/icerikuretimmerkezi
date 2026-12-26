@@ -41,7 +41,7 @@ test('ilk açılış: yönetim merkezi → marka oluştur → kimlik → kütüp
     await page.goto(srv.base + '/');
     // Uygulama marka sayfasıyla değil yönetim merkeziyle açılır
     await page.getByRole('heading', { name: 'İlk markanı oluştur' }).waitFor();
-    assert.ok(await page.getByRole('link', { name: 'Ajanda', exact: true }).isVisible());
+    assert.ok(await page.getByRole('link', { name: 'Koordinatör', exact: true }).isVisible());
     await page.getByLabel('Marka adı').fill('Kahve Durağı');
     await page.getByLabel('Sektör').fill('Kafe');
     await page.getByRole('button', { name: 'Oluştur' }).click();
@@ -464,7 +464,7 @@ test('tablet genişliği: kenar çubuğu ikonlara iner, menü ögeleri erişileb
     await page.locator('.ops #w-head').waitFor();
     const w = await page.locator('.sidebar').evaluate(e => e.getBoundingClientRect().width);
     assert.ok(w < 100, 'kenar çubuğu daralmadı: ' + w);
-    assert.ok(await page.getByRole('link', { name: 'Ajanda', exact: true }).isVisible());
+    assert.ok(await page.getByRole('link', { name: 'Koordinatör', exact: true }).isVisible());
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(overflow <= 0, 'yatay taşma: ' + overflow);
     assert.deepEqual(problems, []);

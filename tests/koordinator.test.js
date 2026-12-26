@@ -196,16 +196,17 @@ test('arayüz: panel, soru, önizleme, düzenleme, onay, geri al; çalışma ala
     await panel.getByRole('button', { name: 'Görevleri ekle' }).click(); await panel.locator('.kd-reply.ok', { hasText: '2 görev eklendi' }).waitFor(); assert.equal((await tasks()).length, 3);
     await page.keyboard.press('Escape'); assert.equal(await panel.count(), 0); assert.equal(await page.evaluate(() => document.activeElement.id), 'kd-open');
 
-    // Çalışma alanı: aynı kayıtlar; geri al, tanınmayan cümle, liste
+    // Koordinatör sayfası: aynı kayıtlar; geri al, tanınmayan cümle, liste
     await page.goto(`${s.base}/#/koordinator`); const work = page.locator('.kd-page');
-    await work.locator('.kd-log li', { hasText: '2 görev eklendi' }).getByRole('button', { name: /Geri al/ }).click(); await work.locator('.kd-log .undone').waitFor(); assert.equal((await tasks()).length, 1);
+    await work.getByRole('tab', { name: 'Bitenler' }).click();
+    await work.locator('.kd-log', { hasText: '2 görev eklendi' }).getByRole('button', { name: /Geri al/ }).click(); await work.locator('.kd-log.undone').waitFor(); assert.equal((await tasks()).length, 1);
     await say(work, 'asdf qwer'); await work.locator('.kd-reply', { hasText: 'anlayamadım' }).waitFor();
     await say(work, 'Geciken görevleri göster'); await work.locator('.kd-found li', { hasText: 'Sunum hazırla' }).waitFor();
     await say(work, 'Sunumu yarına ertele'); await work.getByRole('button', { name: 'Tarihi değiştir' }).click(); await work.locator('.kd-reply.ok').waitFor(); assert.equal((await tasks())[0].dueDate, addDays(day, 1));
     await say(work, 'rapor yaz'); await work.locator('.kd-card.ask').waitFor(); await work.getByRole('button', { name: 'Sonraya bırak' }).click();
     await work.locator('.kd-wait').getByRole('button', { name: 'Cevapla' }).click(); await work.getByRole('button', { name: 'Lexonomi' }).click(); await work.getByRole('button', { name: 'Komuttan vazgeç' }).click();
-    await work.locator('.kd-wait', { hasText: 'bekleyen komut yok' }).waitFor(); assert.equal((await tasks()).length, 1);
-    await work.locator('[data-done]').click(); await work.locator('.kd-log li', { hasText: 'Görev tamamlandı: Sunum hazırla' }).waitFor();
+    await work.locator('.kd-wait').waitFor({ state: 'detached' }); assert.equal((await tasks()).length, 1);
+    await work.getByRole('tab', { name: 'Görevler' }).click(); await work.locator('[data-done]').click(); await work.locator('.aj-task.done').waitFor(); await work.getByRole('tab', { name: 'Bitenler' }).click(); await work.locator('.kd-log', { hasText: 'Görev tamamlandı: Sunum hazırla' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await s.stop(); }
 });

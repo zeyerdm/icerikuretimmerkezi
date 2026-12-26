@@ -1,4 +1,4 @@
-// 11.22 Ajanda: menü adı ve eski adresler; hafta, ay, liste; "+n içerik"; marka dağılımı; tarihsizler; Çalışma alanım paneli
+// 11.22 Koordinatör sayfasındaki takvim (eski Ajanda): menü adı ve eski adresler; hafta, ay, liste; "+n içerik"; marka dağılımı; tarihsizler; Çalışma alanım paneli
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -29,11 +29,11 @@ test('11.22 Ajanda: takvim, marka dağılımı, tarihsizler ve çalışma alanı
     page.on('pageerror', e => problems.push(e.message));
     page.on('console', m => { if (m.type() === 'error' && !/ERR_|fonts\./.test(m.text())) problems.push(m.text()); });
 
-    // Eski adres açılır, menüde Ajanda seçili görünür, sayfada tek başlık vardır
+    // Eski adres açılır, menüde Koordinatör seçili görünür, sayfada tek başlık vardır
     await page.goto(srv.base + '/#/masa');
     await page.locator('.aj-week').waitFor();
-    assert.equal((await page.locator('.nav a.active').textContent()).trim(), 'Ajanda');
-    assert.deepEqual(await page.locator('h1').allTextContents(), ['Ajanda']);
+    assert.equal((await page.locator('.nav a.active').textContent()).trim(), 'Koordinatör');
+    assert.deepEqual(await page.locator('h1').allTextContents(), ['Koordinatör']);
 
     // Günde ilk 3 içerik; kalanı açılır ve geri kapanır
     assert.equal(await page.locator('.aj-item').count(), 4);

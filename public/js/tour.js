@@ -2,7 +2,7 @@
 // (Ayarlar'dan ya da Ctrl+K paletinden yeniden başlatılabilir). Otomatik tarayıcı testlerinde kendiliğinden açılmaz.
 const KEY = 'ium.tour.done';
 const STEPS = [
-  { sel: '.sidebar .nav', title: 'Menü', text: 'Yönetim Merkezi, Koordinatör, markalar, Ajanda (takvim, görevler ve notlar), analizler ve ayarlar burada.' },
+  { sel: '.sidebar .nav', title: 'Menü', text: 'Yönetim Merkezi, Koordinatör (komutlar, takvim, görevler ve notlar), markalar, analizler ve ayarlar burada.' },
   { sel: '.ops .w-actions', title: 'Hızlı işlemler', text: 'İçerik planla, görev ekle, not al ya da yeni bir marka oluştur.' },
   { sel: '#kd-open', title: 'Koordinatör', text: 'Ne yapılacağını yaz: görev ekler, taşır, bitirir. Önce önizlemesini gösterir, yapay zekâ kullanmaz.' },
   { sel: '#apdesk', title: 'Markaların', text: 'En acil marka üstte. Satırı aç, tasarımı gör; markaya girmeden onayla, düzelt ya da tarih ver.' },

@@ -142,12 +142,12 @@ test('arayüz: plan yapıştır, bağı düzenle, sırala, bitir; görev pencere
     await work.locator('.kd-edit').nth(1).getByRole('checkbox').check(); await work.getByRole('button', { name: 'Kaydet' }).click();
     assert.deepEqual(await work.locator('.kd-waits').allInnerTexts(), ['1. görevi bekler', '2. görevi bekler']);
     await work.getByRole('button', { name: 'Görevleri ekle' }).click(); await work.locator('.kd-reply.ok').waitFor();
-    assert.equal(await work.locator('.kd-sub').count(), 2); assert.equal(await work.locator('[data-done]').count(), 1, 'bekleyen görevde Bitti düğmesi yok');
+    assert.equal(await work.locator('.kd-sub').count(), 2); assert.equal(await work.locator('.aj-task:not(.done) [data-done]').count(), 1, 'bekleyen görevde Bitti düğmesi yok');
     await work.locator('[data-done]').click(); await page.getByText('Sırası gelen: Sunumu hazırla').waitFor(); await work.locator('.kd-sub').nth(1).waitFor({ state: 'detached' });
 
     await s.request('POST', '/api/tasks', { title: 'Yeni iş', dueDate: addDays(day, 1) }); await page.reload();
-    const titles = () => work.locator('.kd-list').first().locator('li b').allInnerTexts(); await work.getByRole('button', { name: 'Yeni iş: aşağı al' }).click();
-    await page.waitForFunction(() => document.querySelector('.kd-list li b').textContent === 'Sunumu hazırla'); assert.deepEqual(await titles(), ['Sunumu hazırla', 'Teklifi gönder', 'Yeni iş']);
+    const titles = () => work.locator('.aj-task:not(.done) .aj-tt').allInnerTexts().then(l => l.map(x => x.replace(/^\d+\. /, ''))); await work.getByRole('button', { name: 'Yeni iş: aşağı al' }).click();
+    await page.waitForFunction(() => /Sunumu hazırla$/.test(document.querySelector('.aj-task .aj-tt').textContent)); assert.deepEqual(await titles(), ['Sunumu hazırla', 'Teklifi gönder', 'Yeni iş']);
 
     // Görev penceresinden bağ kurma ve kaldırma
     await page.goto(`${s.base}/#/gorevler`); await page.locator('.task-row', { hasText: 'Teklifi gönder' }).locator('.task-wait', { hasText: 'Sunumu hazırla bitince' }).waitFor();

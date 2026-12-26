@@ -28,7 +28,7 @@ export const CANNOT = {
   tekrar: { text: 'Tekrarlayan görev henüz kurulamıyor. İstersen bunu tek bir görev olarak ekleyebilirim.' },
   silme: { text: 'Komutla görev silinmez. Görevler sayfasından silebilirsin; silinen görev çöp kutusundan geri alınır.', link: { label: 'Görevleri aç', href: '#/gorevler' }, noTask: true },
   gun_sonu: { text: 'Günü kapatma henüz hazır değil. Şimdilik “kalan işleri yarına taşı” ya da “bugün tamamlananları göster” yazabilirsin.', noTask: true },
-  sira: { text: 'Görevin sırası komutla değişmiyor. Çalışma alanındaki görev sırasında ok düğmelerini kullanabilirsin.', link: { label: 'Görev sırasını aç', href: '#/koordinator' }, noTask: true },
+  sira: { text: 'Görevin sırası komutla değişmiyor. Koordinatör sayfasındaki görev sırasında ok düğmelerini kullanabilirsin.', link: { label: 'Görev sırasını aç', href: '#/koordinator' }, noTask: true },
   hafta_plani: { text: 'Haftayı kendiliğinden planlayamıyorum. Hazır planını yapıştırırsan görevlere çevirebilirim; içerik takvimini de takvimden planlayabilirsin.', calendar: true }
 };
 export const EXAMPLES = ['Bugün için müşteri sunumunu hazırla, sonra teklifi gönder', 'Kalan işleri yarına taşı', 'İkinci görev bitti', 'Geciken görevleri göster', 'Eksikleri kontrol et'];
@@ -330,7 +330,7 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
       if (p.intent === 'karisik') return { reply: { kind: 'bilgi', text: 'Bu cümlede hem yeni iş hem biten ya da taşınan iş var. Yanlış anlamamak için ikisini ayrı ayrı yaz.' } };
       if (p.intent === 'yapamam') {
         const c = CANNOT[p.what]; const b = p.brandIds[0] || ctx;
-        return { reply: { kind: 'bilgi', text: c.text, link: c.calendar ? { label: 'Takvimi aç', href: b ? `#/m/${b}/takvim` : '#/ajanda' } : c.link, asTask: !c.noTask } };
+        return { reply: { kind: 'bilgi', text: c.text, link: c.calendar ? { label: 'Takvimi aç', href: b ? `#/m/${b}/takvim` : '#/koordinator' } : c.link, asTask: !c.noTask } };
       }
       if (p.intent === 'bilinmiyor') return { reply: { kind: 'bilgi', unknown: true, text: 'Bunu anlayamadım. Yapay zekâya da göndermedim.', examples: EXAMPLES, asTask: true } };
 

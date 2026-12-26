@@ -10,8 +10,8 @@ import { deskCounts } from '../stats.js';
 import { isTaskLate, localDay, waitText, doneText } from '../rules.js';
 import { contentModal, taskModal, noteModal } from './forms.js';
 import { mountDesk } from './approvalDesk.js';
-import { mountDaily } from '../coordinator.js';
-import { teamStrip, teamNote, scoutNote } from '../office.js';
+import { mountDaily, openCoordinator } from '../coordinator.js';
+import { teamStrip, teamNote, scoutNote, youNote, planNote } from '../office.js';
 
 export async function renderCenter(view) {
   view.innerHTML = '<div class="center" aria-busy="true"><div class="skeleton" style="height:200px"></div><div class="kpis">' + '<div class="skeleton" style="height:150px"></div>'.repeat(5) + '</div><div class="grid-2"><div class="skeleton" style="height:320px"></div><div class="skeleton" style="height:320px"></div></div></div>';
@@ -85,14 +85,14 @@ export async function renderCenter(view) {
   if (deskBox) {
     const side = () => { view.querySelector('#cx-side').innerHTML = weekPlan(d.week.days) + nextUp(d.upcoming); };
     side();
-    team(view.querySelector('#cx-team'));
-    mountDaily(view.querySelector('#kd-day'));
+    const crew = team(view.querySelector('#cx-team'), () => deskCounts(d));
+    mountDaily(view.querySelector('#kd-day'), crew.setPlan);
     mountDesk(deskBox, view.querySelector('#cx-stats'), d, {
       refresh: () => renderCenter(view),
       onChange: async () => {
         try { Object.assign(d, await api.center()); } catch (err) { return toast(`Kaydedildi ama liste yenilenemedi: ${err.message}`, 'error'); }
         if (!deskBox.isConnected) return;
-        view.querySelector('#w-head').innerHTML = headline(); side();
+        view.querySelector('#w-head').innerHTML = headline(); side(); crew.redraw();
         view.querySelector('.w-week .c2 b').textContent = d.week.completed; view.querySelector('.w-week .c3 b').textContent = d.week.scheduledPending;
       }
     });
@@ -221,24 +221,28 @@ function noteList(list) {
 // Ekip şeridi gizlenebilir; tercih bu tarayıcıda hatırlanır. Fikirci'nin durumu gerçek taramayı izler:
 // tarama sürerken sık, boştayken dakikada bir bakılır; şerit ya da sekme gizliyken istek gitmez.
 const TEAM_KEY = 'ium.office.hidden';
-function team(box) {
+function team(box, counts) {
   const hidden = () => { try { return localStorage.getItem(TEAM_KEY) === '1'; } catch { return false; } };
-  let scout = null;
+  let scout = null; let plan = null;
   let open = ''; // ayrıntısı görünen ekip üyesi
   const note = () => {
     if (!open) return '<p class="tm-note" role="status" hidden></p>';
     const found = open === 'fikirci' && scout && !scout.scanning ? scout.brands.filter(b => b.found).slice(0, 3) : [];
-    return `<p class="tm-note" role="status">${esc(open === 'fikirci' ? scoutNote(scout) : teamNote(open))}${found.map(b => `<button type="button" class="btn btn-sm" data-ideas="${esc(b.id)}">${esc(b.name)}: ${b.found} fikri aç</button>`).join('')}</p>`;
+    const text = { fikirci: () => scoutNote(scout), sen: () => youNote(counts()), koordinator: () => planNote(plan) }[open] || (() => teamNote(open));
+    const act = open === 'koordinator' ? '<button type="button" class="btn btn-sm" data-crew="komut">Komut yaz</button>' : open === 'sen' && counts().jobs ? '<button type="button" class="btn btn-sm" data-crew="isler">İşleri göster</button>' : '';
+    return `<p class="tm-note" role="status">${esc(text())}${act}${found.map(b => `<button type="button" class="btn btn-sm" data-ideas="${esc(b.id)}">${esc(b.name)}: ${b.found} fikri aç</button>`).join('')}</p>`;
   };
   const draw = () => {
     const at = box.contains(document.activeElement) ? document.activeElement.dataset.team : '';
     box.classList.toggle('is-off', hidden());
-    box.innerHTML = `${hidden() ? '' : `<div class="tm-row">${teamStrip(scout)}</div>${note()}`}<button type="button" class="btn btn-sm btn-ghost tm-toggle" aria-expanded="${!hidden()}" ${hidden() ? '' : 'aria-label="Ekibi gizle" title="Ekibi gizle"'}>${icon(hidden() ? 'eye' : 'eyeOff')}${hidden() ? 'Ekibi göster' : ''}</button>`;
+    box.innerHTML = `${hidden() ? '' : `<div class="tm-row">${teamStrip({ scout, plan, jobs: counts().jobs })}</div>${note()}`}<button type="button" class="btn btn-sm btn-ghost tm-toggle" aria-expanded="${!hidden()}" ${hidden() ? '' : 'aria-label="Ekibi gizle" title="Ekibi gizle"'}>${icon(hidden() ? 'eye' : 'eyeOff')}${hidden() ? 'Ekibi göster' : ''}</button>`;
     if (at && !hidden()) box.querySelector(`[data-team="${at}"]`).focus({ preventScroll: true });
   };
   box.addEventListener('click', e => {
     const t = e.target.closest('[data-team]');
     if (t) { open = open === t.dataset.team ? '' : t.dataset.team; t.focus({ preventScroll: true }); return draw(); }
+    const act = e.target.closest('[data-crew]');
+    if (act) return act.dataset.crew === 'komut' ? openCoordinator() : document.getElementById('apdesk').scrollIntoView({ behavior: 'smooth', block: 'start' });
     const ideas = e.target.closest('[data-ideas]');
     if (ideas) { try { sessionStorage.setItem('ium.ideas.status', 'yeni'); } catch { /* süzgeç seçilmeden açılır */ } return go(`#/m/${ideas.dataset.ideas}/fikirler`); }
     if (!e.target.closest('.tm-toggle')) return;
@@ -256,4 +260,5 @@ function team(box) {
   }
   draw();
   watch();
+  return { redraw: draw, setPlan: x => { if (JSON.stringify(x) === JSON.stringify(plan)) return; plan = x; draw(); } };
 }
