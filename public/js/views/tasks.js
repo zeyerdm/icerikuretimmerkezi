@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { esc, icon, toast, fmtDate, dateKey, addDays, startOfWeek, pageHead, emptyState, busy } from '../ui.js';
 import { state } from '../app.js';
 import { taskModal } from './forms.js';
+import { waitText, doneText } from '../rules.js';
 
 // Ajanda gibi başka bir sayfanın içinde sayfa başlığı yerine bölüm başlığı (sayfada tek başlık kuralı)
 export function panelHead({ title, desc = '', actions = '' }) {
@@ -34,6 +35,7 @@ export async function renderTasks(view, { embedded = false } = {}) {
         <div class="task-meta">
           ${t.dueDate ? `<span class="due ${groupOf(t) === 'gecikmis' && !t.done ? 'late' : groupOf(t) === 'bugun' ? 'today' : ''}">${icon('calendar')}${esc(fmtDate(t.dueDate + 'T12:00', { day: 'numeric', month: 'short' }))}</span>` : ''}
           <span class="prio prio-${esc(t.priority)}">${esc(t.priorityLabel)}</span>
+          ${t.waiting ? `<span class="task-wait">${icon('lock')}${esc(waitText(t))}</span>` : ''}
           ${t.brandName ? `<span class="brand-dot"><i style="background:${esc(t.brandColor || '#999')}"></i>${esc(t.brandName)}</span>` : ''}
         </div>
       </div>
@@ -79,7 +81,7 @@ export async function renderTasks(view, { embedded = false } = {}) {
     });
     view.querySelector('#task-brand').addEventListener('change', e => { brandFilter = e.target.value; draw(); });
     view.querySelectorAll('[data-status]').forEach(sel => sel.addEventListener('change', async () => {
-      try { await api.updateTask(sel.dataset.status, { status: sel.value }); draw(); } catch (err) { toast(err.message, 'error'); }
+      try { const r = await api.updateTask(sel.dataset.status, { status: sel.value }); if (r.ready.length) toast(doneText(r), 'success'); draw(); } catch (err) { toast(err.message, 'error'); }
     }));
   }
 
@@ -87,7 +89,7 @@ export async function renderTasks(view, { embedded = false } = {}) {
     const tog = e.target.closest('[data-toggle]');
     if (tog) {
       const t = tasks.find(x => x.id === tog.dataset.toggle);
-      try { await api.updateTask(t.id, { status: t.done ? 'yapilacak' : 'tamamlandi' }); draw(); } catch (err) { toast(err.message, 'error'); }
+      try { const r = await api.updateTask(t.id, { status: t.done ? 'yapilacak' : 'tamamlandi' }); if (r.ready.length) toast(doneText(r), 'success'); draw(); } catch (err) { toast(err.message, 'error'); }
       return;
     }
     const ed = e.target.closest('[data-edit]');

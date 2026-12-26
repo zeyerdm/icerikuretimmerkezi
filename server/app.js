@@ -649,7 +649,11 @@ export function createApp({ dataDir = process.env.DATA_DIR || path.join(ROOT, 'd
 
   api.get('/tasks', (req, res) => res.json({ tasks: workspace.listTasks({ brandId: req.query.brandId ? String(req.query.brandId) : null, status: req.query.status ? String(req.query.status) : null }) }));
   api.post('/tasks', (req, res) => res.status(201).json({ task: workspace.createTask(req.body || {}) }));
-  api.patch('/tasks/:id', (req, res) => res.json({ task: workspace.updateTask(req.params.id, req.body || {}) }));
+  api.patch('/tasks/:id', (req, res) => {
+    const task = workspace.updateTask(req.params.id, req.body || {});
+    res.json({ task, ready: task.done && (req.body || {}).status ? workspace.readyAfter(task.id) : [] });
+  });
+  api.post('/tasks/:id/move', (req, res) => res.json({ task: workspace.moveTask(req.params.id, req.body || {}) }));
   api.delete('/tasks/:id', (req, res) => trashed(res, 'task', req.params.id, () => workspace.deleteTask(req.params.id)));
 
   api.get('/notes', (req, res) => res.json({

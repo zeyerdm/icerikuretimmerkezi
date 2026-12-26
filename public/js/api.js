@@ -342,6 +342,7 @@ export const api = {
   tasks: (params = {}) => request('GET', '/api/tasks?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString()),
   createTask: body => request('POST', '/api/tasks', body),
   updateTask: (id, body) => request('PATCH', '/api/tasks/' + encodeURIComponent(id), body),
+  moveTask: (id, body) => request('POST', `/api/tasks/${encodeURIComponent(id)}/move`, body),
   deleteTask: id => request('DELETE', '/api/tasks/' + encodeURIComponent(id)),
   notes: (params = {}) => request('GET', '/api/notes?' + new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString()),
   createNote: body => request('POST', '/api/notes', body),

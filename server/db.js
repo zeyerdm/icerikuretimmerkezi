@@ -1127,6 +1127,17 @@ const MIGRATIONS = [
   );
   CREATE INDEX idx_coordinator_open ON coordinator_commands(owner_id, status, created_at);
   CREATE INDEX idx_coordinator_done ON coordinator_commands(owner_id, done_at);
+  `,
+  // Görev sırası ve bağımlılık: position yalnız elle sıralanan günlerde dolar; task_deps "bu görev şunun bitmesini bekler" bağıdır
+  `
+  ALTER TABLE tasks ADD COLUMN position INTEGER;
+  CREATE TABLE task_deps (
+    task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    after_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    PRIMARY KEY (task_id, after_id),
+    CHECK (task_id <> after_id)
+  );
+  CREATE INDEX idx_task_deps_after ON task_deps(after_id);
   `
 ];
 

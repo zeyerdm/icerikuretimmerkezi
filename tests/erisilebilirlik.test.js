@@ -41,6 +41,7 @@ test('8.17 bütün sayfalar ve sık pencereler WCAG 2.1 AA taramasından geçer'
     }
     const modals = {
       'İçerik planla': async () => { await page.goto(`${s.base}/#/m/${b.id}/takvim`); await page.waitForLoadState('networkidle'); await page.locator('[data-new]').first().click(); },
+      'Koordinatör planı': async () => { await s.request('POST', '/api/tasks', { title: 'Bekleyen iş', after: [(await s.request('POST', '/api/tasks', { title: 'Önceki iş' })).data.task.id] }); await page.goto(`${s.base}/#/koordinator`); await page.waitForLoadState('networkidle'); await page.locator('[data-k="plan"]').click(); await page.locator('.kd-page textarea').fill('Yarın:\n- metni yaz, sonra görseli tasarla'); await page.locator('.kd-form .btn-primary').click(); await page.locator('[data-k="edit"]').click(); await page.locator('.kd-after').first().waitFor(); },
       'Koordinatör paneli': async () => { await page.goto(`${s.base}/#/m/${b.id}`); await page.waitForLoadState('networkidle'); await page.locator('#kd-open').click(); await page.locator('.kd-panel textarea').fill('iki prompt hazırla'); await page.keyboard.press('Enter'); await page.locator('.kd-card').waitFor(); },
       'Komut paleti': async () => { await page.goto(`${s.base}/#/`); await page.waitForLoadState('networkidle'); await page.keyboard.press('Control+k'); },
       'Hızlı menü': async () => { await page.goto(`${s.base}/#/m/${b.id}`); await page.waitForLoadState('networkidle'); await page.keyboard.press('Alt+q'); }

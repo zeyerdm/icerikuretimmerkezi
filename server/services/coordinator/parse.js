@@ -20,7 +20,7 @@ const WEEKDAYS = ['pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartes
 const MONTHS = ['ocak', 'subat', 'mart', 'nisan', 'mayis', 'haziran', 'temmuz', 'agustos', 'eylul', 'ekim', 'kasim', 'aralik'];
 export const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const weekday = day => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7; // pazartesi 0
-const monday = day => addDays(day, -weekday(day));
+export const monday = day => addDays(day, -weekday(day));
 const real = (y, m, d) => { const s = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; const t = Date.parse(`${s}T00:00:00Z`); return t > 0 && new Date(t).toISOString().slice(0, 10) === s ? s : null; };
 // Yılı yazılmamış gün geçtiyse gelecek yıl sayılır
 const nextYearly = (today, m, d) => { const y = Number(today.slice(0, 4)); const s = real(y, m, d); return s && s < today ? real(y + 1, m, d) : s; };
@@ -42,7 +42,7 @@ const DATES = [
   ['(?:haftaya|(?:gelecek|onumuzdeki) hafta(?:ya|ki)?)', (m, t) => ({ date: addDays(monday(t), 7), week: addDays(monday(t), 7) })],
   ['bu hafta(?:ki)?', (m, t) => ({ date: addDays(monday(t), 6), week: monday(t) })],
   // Yalın gün adı bugünse "bugün mü, haftaya mı?" diye sorulur
-  [`(?:bu )?${WD}`, (m, t) => { const n = (WEEKDAYS.indexOf(m[1]) - weekday(t) + 7) % 7; return n ? { date: addDays(t, n) } : { date: null, choices: [t, addDays(t, 7)] }; }]
+  [`(?:bu )?${WD}`, (m, t) => { const n = (WEEKDAYS.indexOf(m[1]) - weekday(t) + 7) % 7; const wd = WEEKDAYS.indexOf(m[1]); return n ? { date: addDays(t, n), wd } : { date: null, wd, choices: [t, addDays(t, 7)] }; }]
 ].map(([re, fn]) => [new RegExp(`(?<![a-z0-9.'])(?:${re})(?: kadar)?(?![a-z0-9])`, 'g'), fn]);
 // "Pazar araştırması", "saat 14.10" ve "her cuma" tarih değildir
 const notDate = (f, start, end) => /(?:saat|her) $/.test(f.slice(0, start)) || (/^pazar$/.test(f.slice(start, end)) && /^ (?:arastirma|analiz|pay|yer)/.test(f.slice(end)));
@@ -112,20 +112,24 @@ export function findBrands(raw, f, brands) {
 
 // --- Cümle parçaları ---
 const VERBS = 'hazirla|tasarla|yaz|yap|duzenle|et|gonder|bul|olustur|ekle|paylas|uret|sec|cek|ara|planla|guncelle|tamamla|bitir|incele|gecir|topla|ilet|iste|konus|gorus|sor|ayarla|yukle|indir|kur|kes|cevir|oku|izle|hatirlat|belirle|cikar|at|al|ver|onayla|kaydet|degistir|karsilastir|arastir|dene|basla|sun|bagla|koy|kaldir|temizle|yayinla|tasi|ertele|sil|ol|toparla|sirala|ciz|boya|kirp|isaretle|goster|listele|bak|kapat|git|gel|say|yanitla|cevapla|bildir|tani[mt]|kontrol';
-const VERB_END = new RegExp(`(?:^|[^a-z0-9])(?:(?:${VERBS})(?:y?[iu]n(?:[iu]z)?)?|[a-z]+(?:[ea]c[ea][kg]\\w*|[ea]lim|[ae]y[iu]m|m[ea]l[iy](?:y[iu][mz])?|(?<!nasi)[nl]s[iu]n(?:l[ae]r)?)|gerek(?:iyor)?|lazim|bitti|bitirdim|tamamlandi|tamamladim|hallettim|yaptim)[.!]?$`);
-const DONE = /(?<![a-z0-9])(?:tamamlandi|bitti|bitirdi[mk]|tamamladi[mk]|hallettim|hallettik|halloldu|yaptim|yaptik)(?![a-z0-9])/;
+export const VERB_END = new RegExp(`(?:^|[^a-z0-9])(?:(?:${VERBS})(?:y?[iu]n(?:[iu]z)?)?|[a-z]+(?:[ea]c[ea][kg]\\w*|[ea]lim|[ae]y[iu]m|m[ea]l[iy](?:y[iu][mz])?|(?<!nasi)[nl]s[iu]n(?:l[ae]r)?)|gerek(?:iyor)?|lazim|bitti|bitirdim|tamamlandi|tamamladim|hallettim|yaptim)[.!]?$`);
+export const DONE = /(?<![a-z0-9])(?:tamamlandi|bitti|bitirdi[mk]|tamamladi[mk]|hallettim|hallettik|halloldu|yaptim|yaptik)(?![a-z0-9])/;
 const TASK = /(?<![a-z0-9])(?:gorev[a-z]*|is(?:i|ler[a-z]*|imi|ini)?)(?![a-z0-9])/;
 const LEFTOVER = /(?<![a-z0-9])(?:yarim kalan|kalan|bitmeyen|bitmemis|tamamlanmayan|tamamlanmamis|yetismeyen)[a-z]*/;
 
+// Kendinden öncekini bekleyen iş: "metni yaz, sonra görseli tasarla". Virgül ve "ve" sıra bildirmez
+const THEN = /^\W*(?:ve )?(?:daha sonra|sonra|ardindan|sonrasinda)(?![a-z0-9])/;
+const IN_ORDER = /(?<![a-z0-9])(?:sirayla|sirasiyla)(?![a-z0-9])/;
+
 // Virgül, "ve" ve "sonra" yalnız solundaki parça bir işle bitiyorsa böler: "post, reklam ve ürün görsellerini hazırla" tek iştir
 function segments(f) {
-  const cuts = []; let from = 0;
+  const cuts = []; let from = 0; let then = false;
   for (const m of f.matchAll(/[\n;]+|,? (?:daha sonra|sonra|ardindan|sonrasinda|ve) |, ?|\. /g)) {
     const left = f.slice(from, m.index).trim();
     if (!/[\n;]/.test(m[0]) && !VERB_END.test(left)) continue;
-    cuts.push([from, m.index]); from = m.index + m[0].length;
+    cuts.push([from, m.index, then]); from = m.index + m[0].length; then = THEN.test(m[0]);
   }
-  cuts.push([from, f.length]);
+  cuts.push([from, f.length, then]);
   return cuts.filter(([a, b]) => /[a-z0-9]/.test(f.slice(a, b)));
 }
 
@@ -152,7 +156,7 @@ function readItem(raw, f, today, brands) {
   return {
     title: cleanTitle(raw, f, [...spots, guess, pr, everyone, date]).slice(0, 200),
     brandIds: [...new Set(spots.map(s => s.id))], all: Boolean(all), guess: guess && { ids: guess.ids, text: guess.text },
-    date: date ? date.date : null, dateChoices: (date && date.choices) || null, week: (date && date.week) || null, said: Boolean(date),
+    date: date ? date.date : null, dateChoices: (date && date.choices) || null, week: (date && date.week) || null, wd: date && date.wd != null ? date.wd : null, said: Boolean(date),
     priority: p ? (p[1] === 'dusuk' ? 'dusuk' : p[1] === 'orta' ? 'orta' : 'yuksek') : null,
     ideas: need && /prompt/.test(f) ? Math.min(10, toNum(need[1])) : 0
   };
@@ -171,7 +175,7 @@ function readTarget(f, item) {
   return { words: tokens(item.title.replace(/['’][a-zçğıöşü]+/gi, '')).filter(w => w.length > 1 && !COMMAND_WORDS.test(w)) };
 }
 
-const MOVE = /(?<![a-z0-9])(?:ertele|erteliyorum|erteleyelim)(?![a-z0-9])/;
+export const MOVE = /(?<![a-z0-9])(?:ertele|erteliyorum|erteleyelim)(?![a-z0-9])/;
 const kindOf = (f, dated, title) => {
   if (DONE.test(f) || (/(?<![a-z0-9])gorev/.test(f) && /(?<![a-z0-9])(?:tamamla|bitir|kapat|isaretle)[.!]?$/.test(f))) return 'done';
   if (MOVE.test(f)) return 'move';
@@ -197,12 +201,36 @@ function readList(f) {
 }
 
 // Tanıdığı ama yapamadığı işler: yapmış gibi davranmaz, nereden yapılacağını söyler
+export const REPEAT = /(?<![a-z0-9])her (?:gun|hafta|ay|sabah|aksam|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)(?![a-z0-9])/;
 const CANNOT = [
-  [/(?<![a-z0-9])her (?:gun|hafta|ay|sabah|aksam|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar)(?![a-z0-9])/, 'tekrar'],
+  [REPEAT, 'tekrar'],
+  [/(?<![a-z0-9])(?:basa|one|ust(?:e| siraya)|ilk siraya|sona) (?:al|cek|tasi|koy)[.!]?$/, 'sira'],
   [/(?<![a-z0-9])(?:gorev|is)[a-z]*(?: [a-z]+)? (?:sil|iptal et)[.!]?$/, 'silme'],
   [/(?<![a-z0-9])gun(?:u|umu) (?:kapat|bitir)|gun sonu (?:degerlendirme|rapor)/, 'gun_sonu'],
   [/(?<![a-z0-9])hafta(?:yi|sini|mi)? planla[.!]?$|(?<![a-z0-9])haftalik plan[a-z]* (?:yap|hazirla|olustur|cikar)[.!]?$/, 'hafta_plani']
 ];
+
+// Bir satırdaki işler. Marka, tarih ve öncelik sonraki parçalara taşınır: "Bugün DevOrtak için metni yaz, sonra görseli tasarla".
+// key ve after: hangi iş hangisini bekliyor (from: numaralamanın başladığı yer)
+function chain(parts, lead, inOrder, from = 0) {
+  let prev = lead || {};
+  const items = [];
+  for (const { item, then } of parts) {
+    const own = item.brandIds.length || item.all || item.guess;
+    const x = { ...item, ...(own ? {} : { brandIds: prev.brandIds || [], all: prev.all || false, guess: prev.guess || null }),
+      ...(item.said ? {} : { date: prev.date || null, dateChoices: prev.dateChoices || null, wd: prev.wd ?? null, said: Boolean(prev.said) }), priority: item.priority || prev.priority || null };
+    prev = x;
+    if (!x.title) continue;
+    const key = from + items.length;
+    items.push({ ...x, key, after: (then || inOrder) && key > 0 && (items.length || then) ? [key - 1] : [], inOrder });
+  }
+  return items;
+}
+const readParts = (raw, f, brands, today) => segments(f).map(([a, b, then]) => {
+  const s = raw.slice(a, b).trim(); const g = f.slice(a, b).trim();
+  return { f: g, item: readItem(s, g, today, brands), then: then || THEN.test(g) };
+});
+export const readLine = (line, { brands, today, from }) => { const f = fold(line); return chain(readParts(line, f, brands, today), null, IN_ORDER.test(f), from); };
 
 export function parseCommand(input, { brands = [], today }) {
   const raw = String(input).normalize('NFC').replace(/[ \t]+/g, ' ').trim();
@@ -228,11 +256,7 @@ export function parseCommand(input, { brands = [], today }) {
 
   const from = head ? head[0].length : 0;
   const lead = head ? readItem(raw.slice(0, from), f.slice(0, from), today, brands) : null;
-  const parts = segments(f.slice(from)).map(([a, b]) => {
-    const r = raw.slice(from + a, from + b); const g = f.slice(from + a, from + b).trim(); const s = r.trim();
-    const item = readItem(s, fold(s), today, brands);
-    return { f: g, item, kind: head ? 'add' : kindOf(g, item.said, item.title) };
-  });
+  const parts = readParts(raw.slice(from), f.slice(from), brands, today).map(p => ({ ...p, kind: head ? 'add' : kindOf(p.f, p.item.said, p.item.title) }));
   // "Sunum ve rapor bitti" bölünmez; ama işi bitirme ile yeni iş tek cümlede karışırsa ayrı yazılması istenir
   const kinds = new Set(parts.map(p => p.kind).filter(Boolean));
   if ((kinds.has('done') || kinds.has('move')) && kinds.size > 1) return { intent: 'karisik', ...scope };
@@ -243,16 +267,7 @@ export function parseCommand(input, { brands = [], today }) {
   }
   if (!head && !kinds.has('add')) return { intent: 'bilinmiyor', item: whole, ...scope };
 
-  // Marka, tarih ve öncelik sonraki parçalara taşınır: "Bugün DevOrtak için metni yaz, sonra görseli tasarla"
-  let prev = lead || {};
-  const items = [];
-  for (const { item } of parts) {
-    const own = item.brandIds.length || item.all || item.guess;
-    const x = { ...item, ...(own ? {} : { brandIds: prev.brandIds || [], all: prev.all || false, guess: prev.guess || null }),
-      ...(item.said ? {} : { date: prev.date || null, dateChoices: prev.dateChoices || null }), priority: item.priority || prev.priority || null };
-    prev = x;
-    if (x.title) items.push(x);
-  }
+  const items = chain(parts, lead, IN_ORDER.test(f));
   return items.length ? { intent: 'ekle', items, ...scope } : { intent: 'bilinmiyor', item: whole, ...scope };
 }
 

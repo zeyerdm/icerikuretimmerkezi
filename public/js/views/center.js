@@ -7,7 +7,7 @@ import { enhanceMics } from '../dictation.js';
 import { esc, icon, toast, timeAgo, fmtDate, timeStr, sameDay, addDays, startOfDay, startOfWeek, busy, TR_DAYS_SHORT } from '../ui.js';
 import { state, refreshBrands, go, openDemoBrand } from '../app.js';
 import { deskCounts } from '../stats.js';
-import { isTaskLate, localDay } from '../rules.js';
+import { isTaskLate, localDay, waitText, doneText } from '../rules.js';
 import { contentModal, taskModal, noteModal } from './forms.js';
 import { mountDesk } from './approvalDesk.js';
 import { mountDaily } from '../coordinator.js';
@@ -158,7 +158,7 @@ export async function renderCenter(view) {
     }
     const done = e.target.closest('[data-task-done]');
     if (done) {
-      try { await api.updateTask(done.dataset.taskDone, { status: 'tamamlandi' }); toast('Görev tamamlandı.', 'success'); refresh(); } catch (err) { toast(err.message, 'error'); }
+      try { toast(doneText(await api.updateTask(done.dataset.taskDone, { status: 'tamamlandi' })), 'success'); refresh(); } catch (err) { toast(err.message, 'error'); }
       return;
     }
     const taskEdit = e.target.closest('[data-task]');
@@ -191,7 +191,7 @@ function taskRow(t) {
   const today = localDay();
   const due = t.dueDate ? (t.dueDate < today ? `<span class="due late">Gecikti · ${esc(fmtDate(t.dueDate + 'T12:00', { day: 'numeric', month: 'short' }))}</span>` : t.dueDate === today ? '<span class="due today">Bugün</span>' : `<span class="due">${esc(fmtDate(t.dueDate + 'T12:00', { day: 'numeric', month: 'short' }))}</span>`) : '';
   return `<li class="${t.dueDate && t.dueDate < today ? 'is-late' : t.dueDate === today ? 'is-today' : ''}"><button class="check-btn" data-task-done="${esc(t.id)}" aria-label="Tamamlandı olarak işaretle: ${esc(t.title)}"></button>
-    <button class="task-title" data-task="${esc(t.id)}"><span>${esc(t.title)}</span><span class="task-meta">${due}<span class="prio prio-${esc(t.priority)}">${esc(t.priorityLabel)}</span>${t.brandName ? `<span class="brand-dot"><i style="background:${esc(t.brandColor || '#999')}"></i>${esc(t.brandName)}</span>` : ''}</span></button></li>`;
+    <button class="task-title" data-task="${esc(t.id)}"><span>${esc(t.title)}</span><span class="task-meta">${due}<span class="prio prio-${esc(t.priority)}">${esc(t.priorityLabel)}</span>${t.waiting ? `<span class="task-wait">${icon('lock')}${esc(waitText(t))}</span>` : ''}${t.brandName ? `<span class="brand-dot"><i style="background:${esc(t.brandColor || '#999')}"></i>${esc(t.brandName)}</span>` : ''}</span></button></li>`;
 }
 
 // Bu hafta gün gün kaç içerik planlı; güne tıklayınca Ajanda açılır

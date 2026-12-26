@@ -1,7 +1,7 @@
 // Ortak pencereler: içerik planlama, görev ve not. Takvim, yönetim merkezi, fikir havuzu ve arşiv aynı pencereleri kullanır.
 import { api } from '../api.js';
 import { exportText } from '../exportState.js';
-import { esc, openModal, dateKey, timeStr, toast, busy } from '../ui.js';
+import { esc, icon, openModal, dateKey, timeStr, toast, busy } from '../ui.js';
 import { aiModels, modelSelect, busyTimer, aiNote } from '../aiPicker.js';
 
 const checkRow = (i, k) => `<li class="check-item"><label class="check"><input type="checkbox" data-ck-done ${i.done ? 'checked' : ''}> <span data-ck-label>${esc(i.label)}</span></label><button type="button" class="btn btn-sm btn-ghost icon-btn" data-ck-del="${k}" aria-label="Adımı sil">×</button></li>`;
@@ -331,7 +331,8 @@ async function wireContentCard(form, content) {
 export function taskModal({ task, brandId, lockBrand, onSaved }) {
   const t = task || {};
   const m = state.meta;
-  openModal({
+  let after = t.after || []; let open = null;
+  const { form } = openModal({
     title: task ? 'Görevi düzenle' : 'Yeni görev',
     body: `
       <div class="form-grid">
@@ -341,15 +342,29 @@ export function taskModal({ task, brandId, lockBrand, onSaved }) {
         <div class="field"><label for="t-pri">Öncelik</label><select class="select" id="t-pri" name="priority">${options(m.taskPriorities, t.priority || 'orta')}</select></div>
         <div class="field"><label for="t-brand">İlgili marka</label><select class="select" id="t-brand" name="brandId" ${lockBrand ? 'disabled' : ''}>${brandOptions(t.brandId || brandId || '', { allowNone: true })}</select></div>
         <div class="field"><label for="t-status">Durum</label><select class="select" id="t-status" name="status">${options(m.taskStatuses, t.status || 'yapilacak')}</select></div>
+        <div class="field full" id="t-after-box"><label for="t-after">Önce bitmesi gereken görev</label><ul class="task-after" id="t-after-list"></ul><select class="select" id="t-after"></select></div>
       </div>`,
     danger: task ? { label: 'Sil', confirm: 'Bu görev silinsin mi?', onClick: async () => { await api.deleteTask(task.id); onSaved && onSaved(); } } : null,
     onSubmit: async fd => {
       const body = { title: fd.get('title'), description: fd.get('description'), dueDate: fd.get('dueDate') || null, priority: fd.get('priority'), status: fd.get('status') };
       body.brandId = lockBrand ? (t.brandId || brandId) : (fd.get('brandId') || null);
+      // Liste gelmediyse var olan bağlara dokunulmaz
+      if (open) body.after = after.map(a => a.id);
       if (task) await api.updateTask(task.id, body); else await api.createTask(body);
       onSaved && onSaved();
     }
   });
+  const box = form.querySelector('#t-after-box'); const list = box.querySelector('#t-after-list'); const pick = box.querySelector('#t-after');
+  const draw = () => {
+    list.innerHTML = after.map(a => `<li><span>${esc(a.title)}${a.done ? ' (bitti)' : ''}</span><button type="button" class="btn btn-ghost btn-sm icon-btn" data-off="${esc(a.id)}" aria-label="${esc(a.title)} görevini beklemesin">${icon('x')}</button></li>`).join('');
+    const rest = (open || []).filter(x => x.id !== t.id && !after.some(a => a.id === x.id));
+    pick.innerHTML = `<option value="">${after.length ? 'Bir görev daha ekle…' : 'Yok, hemen başlanabilir'}</option>${rest.map(x => `<option value="${esc(x.id)}">${esc(x.title)}${x.brandName ? ` (${esc(x.brandName)})` : ''}</option>`).join('')}`;
+    pick.disabled = !open || !rest.length;
+  };
+  pick.addEventListener('change', () => { const x = open.find(o => o.id === pick.value); if (x) after = [...after, { id: x.id, title: x.title, done: false }]; draw(); pick.focus(); });
+  list.addEventListener('click', e => { const b = e.target.closest('[data-off]'); if (b) { after = after.filter(a => a.id !== b.dataset.off); draw(); pick.focus(); } });
+  draw();
+  api.tasks({}).then(r => { open = r.tasks.filter(x => !x.done); draw(); }).catch(() => { box.hidden = true; });
 }
 
 export function noteModal({ note, brandId, categories = [], onSaved }) {

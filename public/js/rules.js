@@ -23,6 +23,10 @@ export const stageOf = ({ status, completedAt, hasDesign, reopened }) =>
 // Gecikme: yayın saati geçmiş ve üretimi bitmemiş. Tamamlanan içerik yayın doğrulanmasa da gecikmiş sayılmaz.
 export const isLate = (c, now = Date.now()) => Boolean(!c.done && c.scheduledAt && Date.parse(c.scheduledAt) < +now);
 // Görev, son günü bittikten sonra gecikir. today: YYYY-AA-GG
+// Beklediği görevlerin adı (yalnız hâlâ açık olanlar)
+export const waitText = t => { const a = (t.after || []).filter(x => !x.done).map(x => x.title); return a.length ? `${a[0]}${a.length > 1 ? ` ve ${a.length - 1} görev daha` : ''} bitince` : ''; };
+// Görev bitince gösterilen bildirim: sırası gelen iş varsa onu da söyler (PATCH /api/tasks yanıtı)
+export const doneText = r => { const a = r.ready || []; return a.length ? `Görev tamamlandı. Sırası gelen: ${a[0].title}${a.length > 1 ? ` ve ${a.length - 1} görev daha` : ''}` : 'Görev tamamlandı.'; };
 export const isTaskLate = (t, today) => Boolean(!t.done && t.dueDate && t.dueDate < today);
 // Yerel takvim günü (YYYY-AA-GG)
 export const localDay = (d = new Date()) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
