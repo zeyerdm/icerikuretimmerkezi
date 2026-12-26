@@ -5,7 +5,7 @@ import { route } from '../app.js';
 
 // Silinen kaydın geri alınınca açılacak yeri (marka sayfası) bulmak için
 // Reels tek akış: eski Reels senaryosu kendi sayfasında açılır; kalıplar Reels'le birlikte Prompt stüdyosuna taşındı
-const PLACE = { idea: '/fikirler', post: '/post', prompt: '/prompt', reels: r => `/reels/${encodeURIComponent(r.id)}`, competitor: '/rakipler', pattern: '/prompt', content: '/takvim', asset: '/kutuphane' };
+const PLACE = { idea: '/fikirler', post: '/post', prompt: '/prompt', reels: r => `/reels/${encodeURIComponent(r.id)}`, competitor: '/rakipler', link: '/kaynaklar', pattern: '/prompt', content: '/takvim', asset: '/kutuphane' };
 
 // Silme geri alma: bildirimdeki "Geri al" ya da sistemin her yerinde Ctrl+Z (yazı alanı dışında).
 // Toplu silmeler (çoklu seçim) tek adımda geri gelir.

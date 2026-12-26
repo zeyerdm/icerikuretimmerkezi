@@ -17,6 +17,7 @@ export const TRASH_KINDS = {
   prompt: { table: 'prompts', label: 'Prompt', title: r => r.title, children: [['prompt_versions', 'prompt_id']] },
   reels: { table: 'reels', label: 'Reels senaryosu', title: r => r.title, children: [['reels_versions', 'reels_id']], backrefs: [['contents', 'reels_id']], nullable: [['pool_id', 'reels_pool']] },
   competitor: { table: 'competitors', label: 'Rakip', title: r => r.name },
+  link: { table: 'brand_links', label: 'Kaynak bağlantısı', title: r => r.title || r.url },
   // 8.7: kütüphane görseli (dosyası .trash klasöründe bekler; kancalar dosyayı taşır)
   asset: { table: 'assets', label: 'Kütüphane görseli', title: r => r.label || r.file_name, file: true },
   pattern: { table: 'patterns', label: 'Reels kalıbı', title: r => r.title }

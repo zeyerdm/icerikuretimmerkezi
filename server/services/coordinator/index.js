@@ -309,11 +309,23 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
       const raw = text(input, { field: 'Komut', max: MAX_TEXT, required: true });
       const ctx = brandId ? brands.get(brandId).id : null;
       const known = { brands: brands.list(), today };
-      const p = asTask ? taskOf(raw, known) : plan || looksLikePlan(raw, today) ? parsePlan(raw, known) : parseCommand(raw, known);
+      const read = asTask || plan ? null : parseCommand(raw, known);
+      // Bağlantı listesi görev planı sanılmasın
+      const p = asTask ? taskOf(raw, known) : plan || (read.intent !== 'kaynak' && looksLikePlan(raw, today)) ? parsePlan(raw, known) : read;
       if (p.plan && !p.items.length) return { reply: { kind: 'bilgi', text: p.plan.done.length ? 'Bu planda yapılacak iş kalmamış; bütün satırlar yapılmış görünüyor.' : 'Bu metinde görev bulamadım. Her işi ayrı satıra, gün adını da başlık olarak yaz.' } };
       if (p.intent === 'liste') {
         if (p.guess) return { reply: { kind: 'bilgi', text: `${quote(p.guess.text)} adlı bir marka yok. ${p.guess.ids.map(id => brands.get(id).name).join(' ya da ')} mı demek istedin?` } };
         return { reply: answerList(p, ctx, today, offset) };
+      }
+      if (p.intent === 'kaynak') {
+        const ids = p.brandIds.length ? p.brandIds : p.guess ? p.guess.ids : ctx ? [ctx] : known.brands.length === 1 ? [known.brands[0].id] : [];
+        const one = ids.length === 1 && !(p.guess && !p.brandIds.length);
+        const b = one ? brands.get(ids[0]) : null;
+        return { reply: { kind: 'bilgi', asTask: !p.links,
+          text: b ? (p.links ? `${p.links} bağlantı buldum. ${b.name} kaynaklarında aç; ekleyince tekrarlar ayrılır, başlık ve tarih sayfadan okunur.` : `${b.name} kaynaklarını kendi sayfasında kontrol edebilirsin.`)
+            : 'Bu kaynaklar hangi marka için?',
+          ...(p.links ? { links: raw } : {}),
+          ...(b ? { link: { label: 'Kaynaklarda aç', href: `#/m/${b.id}/kaynaklar` } } : { choices: (ids.length ? ids.map(id => brands.get(id)) : known.brands).slice(0, 12).map(x => ({ label: x.name, href: `#/m/${x.id}/kaynaklar` })) }) } };
       }
       if (p.intent === 'karisik') return { reply: { kind: 'bilgi', text: 'Bu cümlede hem yeni iş hem biten ya da taşınan iş var. Yanlış anlamamak için ikisini ayrı ayrı yaz.' } };
       if (p.intent === 'yapamam') {

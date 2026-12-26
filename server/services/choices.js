@@ -4,7 +4,7 @@
 // Marka kimliği → Kanallar ve içerikler'den) seçilirse açılır.
 export const MODULES = {
   fikirler: 'İçerik fikirleri', linkedin: 'LinkedIn', prompt: 'Prompt stüdyosu', haftalik: 'Haftalık kılavuz ve iş listeleri',
-  youtube: 'YouTube kapağı', kampanya: 'Kampanya kanvası', kutuphane: 'Kütüphane ve arşiv', arastirma: 'Rakipler, analiz ve aylık rapor'
+  youtube: 'YouTube kapağı', kampanya: 'Kampanya kanvası', kutuphane: 'Kütüphane ve arşiv', arastirma: 'Kaynaklar, rakipler, analiz ve aylık rapor'
 };
 export const pickModules = v => [...new Set((Array.isArray(v) ? v : []).map(String).filter(k => Object.hasOwn(MODULES, k)))];
 export const CHOICES = {

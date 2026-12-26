@@ -145,7 +145,7 @@ test('11.28 geçiş: kuraldan önceki "Tamamlandı" kayıtları tamam sayılır,
     const old = new DatabaseSync(file);
     old.exec(`DROP TRIGGER trg_contents_utc_new; DROP TRIGGER trg_contents_utc; DROP INDEX idx_contents_status; DROP TRIGGER trg_posts_design; DROP INDEX idx_contents_post; DROP INDEX idx_contents_recheck;
       ALTER TABLE contents DROP COLUMN done_by; ALTER TABLE contents DROP COLUMN design_changed; ALTER TABLE contents DROP COLUMN recheck;
-      UPDATE contents SET status = 'tamamlandi', completed_at = NULL; DROP TABLE coordinator_commands; DROP TABLE task_deps; ALTER TABLE tasks DROP COLUMN position; PRAGMA user_version = 67;`);
+      UPDATE contents SET status = 'tamamlandi', completed_at = NULL; DROP TABLE brand_links; DROP TABLE coordinator_commands; DROP TABLE task_deps; ALTER TABLE tasks DROP COLUMN position; PRAGMA user_version = 67;`);
     old.close();
     const db = openDb(file);
     const row = () => db.prepare('SELECT * FROM contents WHERE id = ?').get(c.id);

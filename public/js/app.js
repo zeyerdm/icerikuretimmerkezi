@@ -23,6 +23,7 @@ import { renderIdentity } from './views/identity.js';
 import { renderOnboard } from './views/onboard.js';
 import { renderLibrary } from './views/library.js';
 import { renderCompetitors } from './views/competitors.js';
+import { renderLinks } from './views/links.js';
 import { bellHtml, openSummary, showDailyOnce, startNotifier } from './reminders.js';
 import { initPalette, openPalette } from './palette.js';
 import { initRadial } from './radial.js';
@@ -131,7 +132,7 @@ export const CENTER_NAV = [
 // Kurulumda seçilmeyen kanal/içerik türünün bölümü menüde gizlenir (adresi çalışır; Kanallar ve içerikler'den açılır).
 // Kanal ve tür seçilmemişse (kurulum yapılmamış) her şey görünür.
 // Sade menü (scope.modules bir liste ise): dört temel bölüm + yalnız seçilen ek bölümler. Eski markalarda liste yoktur, menü değişmez.
-const MODULE_PAGES = { fikirler: ['fikirler'], linkedin: ['linkedin'], prompt: ['prompt'], haftalik: ['haftalik'], youtube: ['youtube'], kampanya: ['kampanya'], kutuphane: ['kutuphane', 'arsiv'], arastirma: ['rakipler', 'analiz', 'rapor'] };
+const MODULE_PAGES = { fikirler: ['fikirler'], linkedin: ['linkedin'], prompt: ['prompt'], haftalik: ['haftalik'], youtube: ['youtube'], kampanya: ['kampanya'], kutuphane: ['kutuphane', 'arsiv'], arastirma: ['kaynaklar', 'rakipler', 'analiz', 'rapor'] };
 export const simpleMenu = brand => Array.isArray(((brand && brand.scope) || {}).modules);
 const VISUAL_KINDS = ['post', 'carousel', 'story', 'reels', 'video'];
 export function inScope(page, brand) {
@@ -172,6 +173,7 @@ export const BRAND_NAV = [
   { page: 'arsiv', path: '/arsiv', label: 'Arşiv', icon: 'archive', group: 'uretim' },
   { page: 'kutuphane', path: '/kutuphane', label: 'Kütüphane', icon: 'image', group: 'varlik' },
   // Araştırma en sonda (Rakipler ve Analizler sonra ele alınacak)
+  { page: 'kaynaklar', path: '/kaynaklar', label: 'Kaynaklar', icon: 'link', group: 'arastirma' },
   { page: 'rakipler', path: '/rakipler', label: 'Rakipler', icon: 'brands', group: 'arastirma' },
   { page: 'analiz', path: '/analiz', label: 'Analizler', icon: 'chart', group: 'arastirma' },
   { page: 'rapor', path: '/rapor', label: 'Aylık rapor', icon: 'archive', group: 'arastirma' }
@@ -378,6 +380,7 @@ export async function route() {
       else if (r.page === 'post') await renderPosts(view, brand, r.sub);
       else if (r.page === 'prompt') await renderPrompts(view, brand, r.sub);
       else if (r.page === 'linkedin') await renderLinkedin(view, brand, r.sub);
+      else if (r.page === 'kaynaklar') await renderLinks(view, brand);
       else if (r.page === 'rakipler') await renderCompetitors(view, brand);
       else if (r.page === 'video') await renderVideo(view, brand);
       else if (r.page === 'kampanya') await renderCampaigns(view, brand, r.sub);

@@ -13,10 +13,11 @@ const tz = -new Date().getTimezoneOffset();
 
 test('komut anlama: işlem türü', () => {
   const T = {
-    ekle: ['DevOrtak için iki prompt hazırla', 'Lexonomi için bu kaynakları düzenle', "Zeytin Bayramı'nın tasarımlarını tamamla", 'Sunumu bitir', 'Yarın ekmek al', 'Siteyi yeni sunucuya taşı', 'Haftalık planı gözden geçir', 'İki fikirden prompt üretilecek', 'Görev ekle: logo', 'Lexonomi için 5 post tasarla acil', 'Raporu yaz yarın'],
+    ekle: ['DevOrtak için iki prompt hazırla', "Zeytin Bayramı'nın tasarımlarını tamamla", 'Sunumu bitir', 'Yarın ekmek al', 'Siteyi yeni sunucuya taşı', 'Haftalık planı gözden geçir', 'İki fikirden prompt üretilecek', 'Görev ekle: logo', 'Lexonomi için 5 post tasarla acil', 'Raporu yaz yarın'],
     bitir: ['Sunum bitti', "Lexonomi'nin ikinci görevini tamamlandı olarak işaretle", 'Raporu tamamladım', 'Rapor görevini kapat', 'SUNUM BİTTİ'],
     tasi: ['Yarım kalan işleri yarına taşı', 'Raporu cumaya ertele', 'Raporun tarihini 5 ocak yap', 'Rapor görevini pazartesiye al'],
     liste: ['Bugünkü tamamlanan işleri göster', 'Bütün markalardaki eksik içerikleri kontrol et', 'Instagram için hazırlanan içerikleri listele', 'Bugün ne var', 'Geciken görevler neler', 'Sunum bitti mi?'],
+    kaynak: ['Lexonomi için bu kaynakları düzenle'],
     karisik: ['Sunumu bitirdim, yarın raporu yaz'],
     yapamam: ['Her pazartesi rapor hazırla', 'Günü kapat', 'Kalan görevleri sil', "Zeytin Bayramı'nın gelecek haftasını planla"],
     bilinmiyor: ['merhaba nasılsın', 'asdf', '???', 'Raporu yazmadım', 'Sunum bitmedi']

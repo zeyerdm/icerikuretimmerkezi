@@ -48,7 +48,7 @@ function replyHtml(r) {
   if (r.kind === 'liste') {
     return `<div class="kd-reply"><div class="kd-reply-top"><p><b>${esc(r.title)}</b></p>${close}</div>${r.items.length ? `<ul class="kd-found" tabindex="0" aria-label="${esc(r.title)}">${r.items.map(i => `<li>${i.level ? `<span class="kd-lv ${esc(i.level)}">${LEVELS[i.level][1]}</span>` : ''}<a href="${esc(i.href || '#/gorevler')}">${esc(i.title)}</a>${i.detail ? `<span class="small ${i.late ? 'kd-late' : 'muted'}">${esc(i.detail)}</span>` : ''}</li>`).join('')}</ul>` : ''}${r.more ? `<p class="small muted">ve ${r.more} kayıt daha</p>` : ''}</div>`;
   }
-  return `<div class="kd-reply"><div class="kd-reply-top"><p>${esc(r.text)}</p>${close}</div>${r.asTask || r.link ? `<div class="kd-acts">${r.asTask ? `<button type="button" class="btn btn-sm" data-k="as-task">${icon('plus')}Görev olarak ekle</button>` : ''}${r.link ? `<a class="btn btn-sm" href="${esc(r.link.href)}">${esc(r.link.label)}</a>` : ''}</div>` : ''}
+  return `<div class="kd-reply"><div class="kd-reply-top"><p>${esc(r.text)}</p>${close}</div>${r.asTask || r.link || r.choices ? `<div class="kd-acts">${r.asTask ? `<button type="button" class="btn btn-sm" data-k="as-task">${icon('plus')}Görev olarak ekle</button>` : ''}${[r.link, ...(r.choices || [])].filter(Boolean).map(l => `<a class="btn btn-sm" href="${esc(l.href)}" ${r.links ? 'data-links' : ''}>${esc(l.label)}</a>`).join('')}</div>` : ''}
     ${r.examples ? `<p class="small muted">Şunları yazabilirsin:</p><div class="kd-ex">${r.examples.map(x => `<button type="button" class="kd-chip" data-example="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}</div>`;
 }
 
@@ -171,6 +171,9 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null }) {
   box.addEventListener('paste', e => { if (page && e.target.matches('[data-f="command"] textarea') && (e.clipboardData.getData('text').trim().match(/\n/g) || []).length > 1) setPlan(true); });
   box.addEventListener('change', e => { if (e.target.matches('[data-brand]')) { s.brandId = e.target.value; s.active = ''; s.reply = null; if (!page) drawBrand(); load(); } });
   box.addEventListener('click', e => {
+    // Yapıştırılan bağlantılar Kaynaklar sayfasındaki kutuya taşınır; sayfa zaten açıksa yenilenir
+    const to = e.target.closest('[data-links]');
+    if (to && s.reply && s.reply.links) { state.linkPaste = s.reply.links; if (to.getAttribute('href') === location.hash) { e.preventDefault(); route(); } return; }
     const el = e.target.closest('button'); if (!el || (el.type === 'submit' && el.form)) return;
     const d = el.dataset;
     if (d.k === 'close') return onClose && onClose();
