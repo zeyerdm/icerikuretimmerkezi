@@ -1,10 +1,13 @@
 // Kaydırmalı hazır şablonlar: markanın renklerini alır, uzun metinde taşmaz, maskot/logo yoksa gri kutu bırakmaz
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { createRequire } from 'node:module';
 import { startServer } from './helpers.js';
 import { CAROUSEL_TEMPLATES } from '../server/services/carouselTemplates.js';
 import { cleanData, POST_FORMATS } from '../server/services/posts.js';
+
+let chromium = null;
+try { chromium = createRequire(import.meta.url)('playwright').chromium; } catch { chromium = null; }
 
 const IDS = CAROUSEL_TEMPLATES.map(t => t.id);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
@@ -32,7 +35,7 @@ test('Kaydırmalı şablonlar: roller, sınırlar ve kısa kimlikler', () => {
   }
 });
 
-test('Kaydırmalı şablonlar: marka rengi, uzun metin, maskot ve yazı kalınlıkları', async () => {
+test('Kaydırmalı şablonlar: marka rengi, uzun metin, maskot ve yazı kalınlıkları', { skip: !chromium && 'Playwright yok' }, async () => {
   const s = await startServer({ queueAutostart: false });
   const browser = await chromium.launch();
   try {
@@ -68,8 +71,11 @@ test('Kaydırmalı şablonlar: marka rengi, uzun metin, maskot ve yazı kalınl�
     const page = await browser.newPage();
     await page.goto(`${s.base}/#/`);
     const list = Object.entries(themed).flatMap(([n, ts]) => ts.map(t => ({ n, id: t.id, f: POST_FORMATS[t.data.format], slides: t.data.slides })));
-    const bad = await page.evaluate(async items => {
+    // İki ölçüm: geniş yedek yazı tipi (yazı tipi yüklenemezse; Linux'taki yedek de bu genişlikte) ve şablonun kendi yazı tipi
+    for (const wide of [true, false]) {
+    const bad = await page.evaluate(async ({ items, wide }) => {
       const m = await import('/js/postCanvas.js'); const ctx = document.createElement('canvas').getContext('2d'); const out = [];
+      if (wide) { const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'font'); Object.defineProperty(ctx, 'font', { get() { return d.get.call(this); }, set(v) { d.set.call(this, v.replace(/".*$/, 'Verdana, "DejaVu Sans", sans-serif')); } }); } else for (const it of items) for (const sl of it.slides) await m.resolveImages(sl);
       const LONG = { title: 'Sosyal medyada takipçi değil güven *kazandıran* hesaplar ne yapıyor', topic: 'Sosyal medya yönetimi ve içerik planı', cta: 'Kaydırarak incele →', num: '12', page: '/ 12' };
       const MID = 'Her gün paylaşmak yerine haftada üç kez, aynı saatte ve tek bir konuya odaklanan içerik yayınla. Yorumlara ilk saat içinde yanıt ver; insanlar bunu fark eder.';
       const box = l => { const t = m.textMetrics(ctx, l); const f = m.fitText(ctx, l); return { x: l.x, y: f.y, w: l.w, h: t.h, l }; };
@@ -84,8 +90,9 @@ test('Kaydırmalı şablonlar: marka rengi, uzun metin, maskot ve yazı kalınl�
         boxes.forEach((a, x) => boxes.slice(x + 1).forEach(b => { if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h - 2 && b.y < a.y + a.h - 2) out.push(`${at}: ${a.l.role} ile ${b.l.role} üst üste`); }));
       });
       return out;
-    }, list);
-    assert.deepEqual(bad, []);
+    }, { items: list, wide });
+    assert.deepEqual(bad, [], wide ? 'geniş yedek yazı tipi' : 'şablonun yazı tipi');
+    }
     // Kullanılan bütün kalınlıklar çizimden önce istenir (yoksa ilk görsel yedek yazı tipiyle çıkar)
     const asked = await page.evaluate(async () => {
       const m = await import('/js/postCanvas.js'); const seen = []; const o = document.fonts.load.bind(document.fonts); document.fonts.load = (f, t) => { seen.push(f); return o(f, t); };
