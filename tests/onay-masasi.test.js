@@ -182,6 +182,8 @@ test('arayüz: çok markada yalnız en acil marka açık gelir, liste onar onar 
       assert.equal(await page.locator('.bt-row').count(), 10);
       await page.getByRole('button', { name: '4 marka daha göster' }).click();
       assert.equal(await page.locator('.bt-row').count(), 14);
+      // Yan sütun açıkken de satırın ok düğmesi kartın içinde kalır (1366 piksellik dizüstünde taşıyordu)
+      if (width === 1400) { for (const w of [1366, 1311, 1245]) { await page.setViewportSize({ width: w, height }); assert.ok(await page.evaluate(() => { const c = document.querySelector('.bt-head').closest('.card').getBoundingClientRect().right; return [...document.querySelectorAll('.bt-head, .bt-head *')].every(e => e.getBoundingClientRect().right <= c); }), `${w}: satır karttan taşmaz`); } await page.setViewportSize({ width, height }); }
       // Gecikmiş ve onaydaki iş iki sayıda da görünür, toplamda bir kez sayılır
       assert.equal(await page.locator('.cx-stat.wait b').innerText(), '2');
       assert.equal(await page.locator('#w-count').innerText(), '2');
