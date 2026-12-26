@@ -22,6 +22,11 @@ export const GEMINI_TEXT_MODELS = MODELS.filter(m => m.provider === 'gemini').ma
 // İşe göre hız (düşünme derinliği): Hızlı = düşünme kapalı / az, Dengeli = orta, Derin = modelin kendi varsayılanı.
 // Varsayılan Hızlı; senaryo planı gibi özen isteyen işler çağrıda en az "medium" ister (ayar daha yüksekse ayar geçerli).
 export const SPEEDS = { hizli: { label: 'Hızlı', effort: 'low' }, dengeli: { label: 'Dengeli', effort: 'medium' }, derin: { label: 'Derin', effort: 'high' } };
+// Şu an süren çağrılar (dijital ofis yalnız gerçekten süren işi gösterir)
+function tracker() {
+  const open = new Set();
+  return { list: () => [...open].map(x => x.task), track: (taskOf, fn) => async (...args) => { const x = { task: taskOf(...args) }; open.add(x); try { return await fn(...args); } finally { open.delete(x); } } };
+}
 const EFFORT_RANK = { low: 0, medium: 1, high: 2 };
 const maxEffort = (a, b) => (EFFORT_RANK[b] > EFFORT_RANK[a] ? b : a);
 
@@ -272,6 +277,9 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
     throw Object.assign(last, { message: `${first.message} Yedek model de yanıt vermedi.`.slice(0, 300) });
   }
 
+  const live = tracker();
+  const tracked = live.track(o => (o && o.task) || 'fikir', run);
+
   // --- Görsel üretimi (ayrı model listesi; görsel başına ücret) ---
   const imageProviders = ['gemini', 'openai', 'openrouter'];
   const imageCatalog = ref => IMAGE_MODELS.find(m => modelRef(m.provider, m.id) === ref) || null;
@@ -412,7 +420,7 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
     videoOverview,
     videoStart,
     videoPoll,
-    image,
+    image: live.track(() => 'gorsel', image),
     imageOverview,
     speech,
     speechOverview,
@@ -610,7 +618,8 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
       }));
     },
 
-    run,
+    run: tracked,
+    running: live.list,
     runOne: async (ref, opts) => {
       if (isOff()) guard({});
       checkBudget();
@@ -629,7 +638,7 @@ export function createAiService(settings, { db, provider: legacyProvider, fetchI
 
     // Eski arayüz (asistan): generate(prompt, { json, temperature, task, brandId }) → yalnızca çıktı
     async generate(prompt, opts = {}) {
-      const r = await run(Object.assign({ prompt }, opts));
+      const r = await tracked(Object.assign({ prompt }, opts));
       return r.output;
     }
   };

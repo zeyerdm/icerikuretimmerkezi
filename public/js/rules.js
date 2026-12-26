@@ -40,6 +40,9 @@ export const localDay = (d = new Date()) => { const x = new Date(d); return `${x
 
 // Haftalık hedef: aylık hedef × 7 / 30, yukarı yuvarlanır (ayda 10 içerik → haftada 3)
 export const weeklyGoal = monthly => (Number(monthly) > 0 ? Math.ceil(Number(monthly) * WEEK_DAYS / 30) : 0);
+// Plan eksiği (marka tablosu ve denetim aynı kuralı kullanır): önümüzdeki 7 günün planı haftalık hedefin altında; hedef yoksa
+// son 30 günde üretim olduğu hâlde 7 gün bomboş. Hedefi de üretimi de olmayan markada eksik sayılmaz.
+export const planShort = ({ weekly, next7, recent30 }) => (weekly ? next7 < weekly : recent30 > 0 && next7 === 0);
 // Önümüzdeki 7 gün: bugünün başından itibaren yedi gün (bugün dahil)
 export const inNext7 = (iso, dayStart) => { const t = iso ? Date.parse(iso) : NaN; return t >= +dayStart && t < +dayStart + WEEK_DAYS * DAY; };
 

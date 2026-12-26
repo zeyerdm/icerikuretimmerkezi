@@ -276,6 +276,7 @@ export const api = {
   ideas: (id, query = '') => request('GET', b(id) + '/ideas' + query),
   createIdea: (id, body) => request('POST', b(id) + '/ideas', body),
   deleteIdea: (id, ideaId) => request('DELETE', `${b(id)}/ideas/${ideaId}`),
+  office: since => request('GET', '/api/office?since=' + encodeURIComponent(since)),
   scout: since => request('GET', '/api/scout?since=' + encodeURIComponent(since)),
   ideaScreen: id => request('GET', b(id) + '/idea-screen'),
   saveIdeaScreen: (id, body) => request('PUT', b(id) + '/idea-screen', body),

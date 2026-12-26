@@ -10,8 +10,8 @@ import { weekPlanModal } from './calendar.js';
 
 const VIEW_KEY = 'ium.brands.cards';
 const KINDS = { late: 'Geciken', wait: 'Onay bekleyen', gap: 'Planı eksik' };
-const STATUS = { late: ['clock', 'Gecikiyor'], wait: ['check', 'Onay bekliyor'], gap: ['calendar', 'Gelecek hafta boş'], ok: ['check', 'Yolunda'] };
-const COLS = [['name', 'Marka'], ['plan', 'Bu haftaki plan'], ['jobs', 'Bekleyen işler'], ['', 'Durum']];
+const STATUS = { late: ['clock', 'Gecikiyor'], wait: ['check', 'Onay bekliyor'], gap: ['calendar', 'Planı eksik'], ok: ['check', 'Yolunda'], none: ['calendar', 'Plan yok'] };
+const COLS = [['name', 'Marka'], ['plan', '7 günlük plan'], ['jobs', 'Bekleyen işler'], ['', 'Durum']];
 const PAGE = 10; // ilk açılışta görünen marka
 const JOBS = 5; // açılan satırda ilk görünen iş
 const cards = () => { try { return localStorage.getItem(VIEW_KEY) === '1'; } catch { return false; } };
@@ -63,10 +63,10 @@ export function mountDesk(box, stats, d, { onChange, refresh }) {
     const left = all ? 0 : jobCount(b) - shown.length;
     return `<li class="bt-row ${open ? 'open' : ''}" data-row="${id}"><div class="bt-head">
         <button type="button" class="bt-toggle" data-toggle="${id}" aria-expanded="${open}">${brandAvatar(b, b.logoUrl, 'avatar-sm')}<b>${esc(b.name)}</b></button>
-        <span class="bt-plan" title="${goal ? `Bu hafta ${plan} içerik planlı; aylık hedefe göre haftalık hedef ${goal}` : `Bu hafta ${plan} içerik planlı`}">${goal ? `<b>${plan}/${goal}</b><i><i style="width:${Math.min(100, Math.round(plan / goal * 100))}%"></i></i>` : `<b>${plan}</b> planlı`}</span>
+        <span class="bt-plan" title="${goal ? `Bugünden başlayarak 7 günde ${plan} içerik planlı; aylık hedefe göre 7 günlük hedef ${goal}` : `Bugünden başlayarak 7 günde ${plan} içerik planlı; aylık hedef girilmemiş`}">${goal ? `<b>${plan}/${goal}</b><i><i style="width:${Math.min(100, Math.round(plan / goal * 100))}%"></i></i>` : `<b>${plan}</b> planlı`}</span>
         <span class="bt-jobs">${total ? `<b>${total}</b> iş` : '<span class="muted">İş yok</span>'}</span>
         <span class="bt-pill ${r.status}">${icon(ic)}${label}</span>
-        ${b.gap ? `<button type="button" class="bt-fill" data-dk="fill" data-b="${id}" aria-label="Haftayı planla: ${esc(b.name)}">Haftayı planla</button>` : '<span class="bt-fill"></span>'}
+        ${b.gap || !plan ? `<button type="button" class="bt-fill" data-dk="fill" data-b="${id}" aria-label="Haftayı planla: ${esc(b.name)}">Haftayı planla</button>` : '<span class="bt-fill"></span>'}
         <span class="bt-chev" aria-hidden="true">${icon('chevronDown')}</span></div>
       ${open ? `<div class="bt-body">${shown.length ? `<ul class="dk-list">${shown.map(jobRow).join('')}</ul>` : `<p class="dk-empty">${icon('check')}Bekleyen iş yok.</p>`}
         <div class="bt-more">${left > 0 ? `<button type="button" class="btn btn-sm btn-ghost" data-dk="jobs" data-b="${id}">${left} iş daha göster</button>` : ''}<a class="small link" href="#/m/${id}">Markaya git ›</a></div></div>` : ''}</li>`;
@@ -76,7 +76,7 @@ export function mountDesk(box, stats, d, { onChange, refresh }) {
     const rows = brandRows(d);
     seen.clear();
     const n = deskCounts(d);
-    stats.innerHTML = [['', 'layers', 'Aktif marka', n.brands, ''], ['wait', 'check', 'Onay bekleyen', n.wait, ''], ['late', 'clock', 'Geciken işler', n.late, ''], ['gap', 'calendar', 'Planı eksik marka', n.gap, 'Gelecek hafta için planlı içeriği olmayan markalar']]
+    stats.innerHTML = [['', 'layers', 'Aktif marka', n.brands, ''], ['wait', 'check', 'Onay bekleyen', n.wait, ''], ['late', 'clock', 'Geciken işler', n.late, ''], ['gap', 'calendar', 'Planı eksik marka', n.gap, 'Önümüzdeki 7 günün planı haftalık hedefin altında; hedefi olmayan markada son 30 günde üretim varken 7 günü boş']]
       .map(([k, ic, label, v, tip]) => `<button type="button" class="cx-stat ${k}" data-kind="${k}" aria-pressed="${kind === k}" ${tip ? `title="${tip}"` : ''}><span class="cx-ic">${icon(ic)}</span><span><em>${label}</em><b>${v}</b></span></button>`).join('');
     $('#bt-chips').innerHTML = `<button type="button" class="chip" data-kind="" aria-pressed="${!kind}">Tümü</button>${kind ? `<button type="button" class="chip" data-kind="${kind}" aria-pressed="true">${KINDS[kind]}</button>` : ''}`;
     box.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.view === '1') === cards())));
@@ -92,7 +92,7 @@ export function mountDesk(box, stats, d, { onChange, refresh }) {
     const shown = list.slice(0, limit);
     const clean = !kind && !query && !n.late && !n.wait && !n.gap;
     $('#bt-list').innerHTML = shown.map(r => brandRow(r, open.has(r.b.id))).join('');
-    $('#bt-foot').innerHTML = (clean ? `<p class="dk-empty">${icon('check')}Masan temiz: geciken, onay bekleyen ya da boş hafta yok.</p>` : '')
+    $('#bt-foot').innerHTML = (clean ? `<p class="dk-empty">${icon('check')}Masan temiz: geciken, onay bekleyen ya da planı eksik marka yok.</p>` : '')
       + (!list.length ? `<p class="dk-empty">${icon('search')}${query ? 'Bu isimde marka bulunamadı.' : 'Bu seçimde bekleyen iş yok.'}</p>` : '')
       + (list.length > limit ? `<button type="button" class="btn btn-sm" data-dk="more">${list.length - limit} marka daha göster</button>` : '');
     box._open = open;
@@ -207,10 +207,12 @@ export function mountDesk(box, stats, d, { onChange, refresh }) {
       else if (act === 'undo') { const u = undo; const r = await busy(btn, () => api.updateContent(u.c.id, u.prev)); if (r) await settle(u.c, r.content, `“${u.c.title}” geri alındı.`, null); }
       else if (act === 'snack-x') { undo = null; snack(''); }
       else if (act === 'open') { if (c.postId) return go(`#/m/${c.brandId}/post/${c.postId}`); const { content } = await api.content(c.id); contentModal({ content, onSaved: refresh }); }
-      else if (act === 'fill') weekPlanModal(btn.dataset.b, true, refresh);
+      else if (act === 'fill') weekPlanModal(btn.dataset.b, true, refresh, { thisWeekFirst: [1, 2, 3].includes(new Date().getDay()) }); // 7 günün çoğu hangi haftadaysa o
       else if (act === 'jobs') { await busy(btn, () => loadAll(btn.dataset.b)); touched = new Set(box._open); draw(); focus(`[data-toggle="${CSS.escape(btn.dataset.b)}"]`); }
       else if (act === 'more') { limit += 20; touched = new Set(box._open); draw(); }
     } catch (err) { toast(err.message, 'error'); }
   });
   draw();
+  // Dijital ofisten: seçilen işleri tabloda gösterir
+  return { show: k => { kind = k; limit = PAGE; touched = null; draw(); box.scrollIntoView({ behavior: 'smooth', block: 'start' }); focus('#bt-chips .chip[aria-pressed="true"]'); } };
 }

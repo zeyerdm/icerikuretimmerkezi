@@ -111,8 +111,9 @@ export function attention(contents, now) {
 export const isWaiting = c => c.status === 'onay';
 // Marka tablosu: haftalık plan, bekleyen işler ve durum; en acil marka üstte. Sayılar sunucudan hazır gelir (GET /api/center).
 export function brandRows(d) {
-  const RANK = { late: 0, wait: 1, gap: 2, ok: 3 };
-  return d.brands.map(b => ({ b, goal: weeklyGoal(b.monthlyGoal), status: b.late ? 'late' : b.total ? 'wait' : b.gap ? 'gap' : 'ok' }))
+  const RANK = { late: 0, wait: 1, gap: 2, ok: 3, none: 4 };
+  // none: hedefi de planı da olmayan marka; eksik sayılmaz ama "yolunda" da denmez
+  return d.brands.map(b => ({ b, goal: weeklyGoal(b.monthlyGoal), status: b.late ? 'late' : b.total ? 'wait' : b.gap ? 'gap' : b.plan ? 'ok' : 'none' }))
     .sort((x, y) => RANK[x.status] - RANK[y.status] || y.b.late - x.b.late || y.b.total - x.b.total || x.b.name.localeCompare(y.b.name, 'tr'));
 }
 // Üstteki sayılar: bir içerik hem gecikmiş hem onayda olabilir; toplam iş sayısı her içeriği bir kez sayar

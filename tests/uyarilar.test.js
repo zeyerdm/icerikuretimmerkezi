@@ -46,7 +46,7 @@ test('Uyarılar: tek tip içerik ve aylık hedefe göre haftalık plan eksiği',
     for (let i = 0; i < 6; i++) await s.request('POST', '/api/contents', { brandId: b.id, title: `Post ${i}`, type: 'post', scheduledAt: day(i < 2 ? 2 + i : -10 - i) });
     const ins = (await s.request('GET', `/api/insights?brandId=${b.id}`)).data.insights;
     const plan = ins.find(i => i.kind === 'plan_bos');
-    assert.ok(plan && /Bu hafta 2 içerik planlı/.test(plan.title) && /haftada 4/.test(plan.text), JSON.stringify(plan));
+    assert.ok(plan && /Önümüzdeki 7 günde 2 içerik planlı/.test(plan.title) && /haftada 4/.test(plan.text), JSON.stringify(plan));
     assert.equal(plan.priority, 'orta');
     assert.ok(ins.some(i => i.kind === 'tek_tip'), 'son 30 günde 6 içeriğin hepsi post');
   } finally { await s.stop(); }

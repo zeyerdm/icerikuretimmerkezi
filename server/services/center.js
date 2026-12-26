@@ -1,7 +1,7 @@
 // Yönetim Merkezi'nin hafif verisi: bütün içerikler yerine yalnız ekranda gereken sayılar ve satırlar.
 // Sayımı veritabanı yapar; içerik sayısı artsa da yanıt büyümez. Kurallar public/js/rules.js ile aynıdır.
 import { CONTENT_TYPES, doneSql } from './workspace.js';
-import { stageOf, isDone } from '../../public/js/rules.js';
+import { stageOf, isDone, weeklyGoal, planShort, WEEK_DAYS } from '../../public/js/rules.js';
 import { badRequest } from '../lib/http.js';
 
 const DAY = 86400000;
@@ -52,13 +52,13 @@ export function createCenterService({ db, ownerId, brands, workspace }) {
       if (!(w > 0) || !(today > 0) || !(Math.abs(offset) <= 900)) throw badRequest('Hafta, gün ya da saat dilimi geçersiz.');
       workspace.settle();
       const iso = t => new Date(t).toISOString();
-      const at = iso(now); const from = iso(w); const next = iso(w + 7 * DAY); const end = iso(w + 14 * DAY);
+      const at = iso(now); const from = iso(w); const next = iso(w + 7 * DAY); const d0 = iso(today); const d7 = iso(today + WEEK_DAYS * DAY);
       const byBrand = new Map(db.prepare(`SELECT c.brand_id AS id, SUM(${LATE}) AS late, SUM(${WAIT}) AS wait, SUM(${LATE} OR ${WAIT}) AS total,
-          SUM(c.scheduled_at >= :from AND c.scheduled_at < :next) AS plan, SUM(c.scheduled_at >= :next AND c.scheduled_at < :end) AS ahead,
+          SUM(c.scheduled_at >= :d0 AND c.scheduled_at < :d7) AS plan, SUM(c.created_at >= :d30) AS recent,
           SUM(c.scheduled_at >= :from AND c.scheduled_at < :next AND NOT ${doneSql('c.')}) AS pending,
           SUM(${doneSql('c.')}) AS done, SUM(c.status = 'yayinlandi') AS published,
           SUM(c.created_at >= :from AND c.created_at < :next) AS created, SUM(${doneSql('c.')} AND c.completed_at >= :from AND c.completed_at < :next) AS completed
-        FROM contents c JOIN brands b ON b.id = c.brand_id WHERE b.owner_id = :o GROUP BY c.brand_id`).all({ o: ownerId, now: at, from, next, end }).map(r => [r.id, r]));
+        FROM contents c JOIN brands b ON b.id = c.brand_id WHERE b.owner_id = :o GROUP BY c.brand_id`).all({ o: ownerId, now: at, from, next, d0, d7, d30: iso(now - 30 * DAY) }).map(r => [r.id, r]));
       const sum = k => { let n = 0; byBrand.forEach(r => { n += r[k] || 0; }); return n; };
       const logos = new Map(db.prepare(`SELECT a.id, a.brand_id FROM assets a JOIN brands b ON b.id = a.brand_id WHERE b.owner_id = ? AND a.category = 'logo' ORDER BY a.created_at`).all(ownerId)
         .map(r => [r.brand_id, `/api/brands/${r.brand_id}/assets/${r.id}/file`]));
@@ -72,7 +72,8 @@ export function createCenterService({ db, ownerId, brands, workspace }) {
         brands: brands.list().map(b => {
           const r = byBrand.get(b.id) || {};
           return { id: b.id, name: b.name, colors: { primary: b.colors.primary }, logoUrl: logos.get(b.id) || null, monthlyGoal: b.monthlyGoal || 0,
-            plan: r.plan || 0, gap: !r.ahead, late: r.late || 0, wait: r.wait || 0, total: r.total || 0, jobs: r.total ? firstJobs(b.id, r, at) : [] };
+            // plan: önümüzdeki 7 günün (bugün dahil) içerikleri; gap: bu dönemin planı eksik
+            plan: r.plan || 0, gap: planShort({ weekly: weeklyGoal(b.monthlyGoal), next7: r.plan || 0, recent30: r.recent || 0 }), late: r.late || 0, wait: r.wait || 0, total: r.total || 0, jobs: r.total ? firstJobs(b.id, r, at) : [] };
         }),
         week: {
           created: sum('created') + (ideas.week || 0), completed: sum('completed'), scheduledPending: sum('pending'),

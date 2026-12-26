@@ -296,7 +296,7 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
       return { id, summary: out.summary, ready: out.ready, canUndo: out.changes.length > 0 };
     },
 
-    overview({ brandId = '', day, tz = 0, audit = false, log = false } = {}) {
+    overview({ brandId = '', day, tz = 0, audit = false, skip = [], log = false } = {}) {
       const today = dayOf(day); const offset = checkTz(tz);
       const scope = brandId ? [brands.get(brandId).id] : null;
       const map = names();
@@ -310,7 +310,7 @@ export function createCoordinatorService({ db, ownerId, brands, workspace, ideas
         tasks: inOrder(tasks).slice(0, TASKS).map(({ t, depth, no, up = null, down = null }) => ({ no, depth: Math.min(depth, 3), up, down, waiting: t.waiting, waits: t.waiting ? waitText(t) : '', id: t.id, title: t.title, brandId: t.brandId, brandName: t.brandName, brandColor: t.brandColor, dueDate: t.dueDate, priority: t.priority, status: t.status, late: isTaskLate(t, today), when: t.dueDate ? dayText(t.dueDate, today) : '' }))
       };
       if (audit) {
-        const list = insights.list(scope ? { brandId: scope[0] } : {});
+        const list = insights.list(scope ? { brandId: scope[0] } : {}).filter(i => !skip.includes(i.kind));
         const n = k => list.filter(i => i.priority === k).length;
         out.audit = { uyari: n('yuksek'), oneri: n('orta'), bilgi: n('dusuk'), items: list.slice(0, LIST).map(i => ({ level: LEVEL[i.priority], title: i.title, text: i.text, brandName: i.brandName, action: i.action })) };
       }

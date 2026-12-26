@@ -256,7 +256,9 @@ test('T.11 hatırlatmalar: özet sayıları ve zil rozeti, şerit günde bir kez
     await page.locator('.bell-badge').waitFor();
     assert.equal(await page.locator('.bell-badge').innerText(), String(4 + high));
     const strip = page.locator('.daily');
-    await strip.waitFor();
+    // Yönetim Merkezi aynı sayıları zaten gösterir; şerit orada gizli, öbür sayfalarda görünür
+    await strip.waitFor({ state: 'attached' }); assert.equal(await strip.isVisible(), false);
+    await page.evaluate(() => { location.hash = '#/markalar'; }); await strip.waitFor();
     assert.match(await strip.innerText(), /1 içeriğin tarihi geçti/);
     assert.match(await strip.innerText(), /1 görevin son günü bugün/);
     // Bildirimler: 30 dk içindeki içerik ve iki görev, her biri bir kez

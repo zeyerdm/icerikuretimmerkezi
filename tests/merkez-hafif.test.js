@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer } from './helpers.js';
 import { openDb } from '../server/db.js';
-import { isLate } from '../public/js/rules.js';
+import { isLate, planShort } from '../public/js/rules.js';
 import { badges } from '../public/js/badges.js';
 
 let chromium = null;
@@ -45,7 +45,7 @@ test('sayılar tam veriyle aynı: geciken, onay, plan, boş hafta, üretim, roze
       const own = full.contents.filter(c => c.brandId === b.id);
       const late = own.filter(c => isLate(c, at)); const wait = own.filter(c => c.status === 'onay');
       assert.deepEqual([b.late, b.wait, b.total, b.plan, b.gap],
-        [late.length, wait.length, new Set([...late, ...wait]).size, own.filter(c => within(c.scheduledAt, w, w + 7 * DAY)).length, !own.some(c => within(c.scheduledAt, w + 7 * DAY, w + 14 * DAY))], b.name);
+        [late.length, wait.length, new Set([...late, ...wait]).size, own.filter(c => within(c.scheduledAt, +day0(), +day0() + 7 * DAY)).length, planShort({ weekly: 0, next7: own.filter(c => within(c.scheduledAt, +day0(), +day0() + 7 * DAY)).length, recent30: own.filter(c => Date.parse(c.createdAt) >= at - 30 * DAY).length })], b.name);
       // İlk işler: gecikenler tarih sırasıyla önce; "onay bekleyen" süzgecine de yetecek kadar satır var
       const byDate = (x, y) => Date.parse(x.scheduledAt || 0) - Date.parse(y.scheduledAt || 0);
       const first = b.jobs.slice(0, 5).map(j => j.scheduledAt);

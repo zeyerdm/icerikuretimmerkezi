@@ -5,7 +5,7 @@
 import { specialDays } from './specialDays.js';
 import { badRequest, parseJson } from '../lib/http.js';
 import { CONTENT_TYPES, engagementRate, doneSql } from './workspace.js';
-import { isDone, isLate, stageOf, weeklyGoal, inNext7, serverDay, serverDayStart, SCRIPT_KINDS } from '../../public/js/rules.js';
+import { isDone, isLate, stageOf, weeklyGoal, planShort, inNext7, serverDay, serverDayStart, SCRIPT_KINDS } from '../../public/js/rules.js';
 
 export const INSIGHT_KINDS = {
   plan_bos: 'Plan boşluğu', onay_bekliyor: 'Onay bekleyen içerik', geciken_icerik: 'Tarihi geçen içerik',
@@ -14,7 +14,7 @@ export const INSIGHT_KINDS = {
 };
 const PRIORITY_RANK = { yuksek: 0, orta: 1, dusuk: 2 };
 // Tasarımsız yayınlanamayan türler (LinkedIn yazısı ve YouTube çekimi tasarım gerektirmez)
-const NEEDS_DESIGN = ['post', 'carousel', 'story', 'reklam', 'grafik', 'linkedin_belge'];
+export const NEEDS_DESIGN = ['post', 'carousel', 'story', 'reklam', 'grafik', 'linkedin_belge'];
 const norm = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
 const names = list => list.slice(0, 3).map(r => r.title).join(', ') + (list.length > 3 ? ` ve ${list.length - 3} içerik daha` : '');
 const DAY = 86400000;
@@ -46,9 +46,9 @@ export function createInsightService({ db, brands, settings, strategy = null, se
     const next7 = rows.filter(r => inNext7(r.scheduled_at, today0)).length;
     const recent30 = rows.filter(r => r.created_at >= d30).length;
     const weekly = weeklyGoal(b.monthlyGoal);
-    if ((weekly && next7 < weekly) || (!weekly && recent30 > 0 && next7 === 0)) {
+    if (planShort({ weekly, next7, recent30 })) {
       add({ key: `plan_bos:${b.id}:${weekKey(t)}`, kind: 'plan_bos', priority: next7 === 0 ? 'yuksek' : 'orta', date: isoDay(t),
-        title: next7 === 0 ? 'Önümüzdeki 7 gün boş' : `Bu hafta ${next7} içerik planlı`,
+        title: next7 === 0 ? 'Önümüzdeki 7 gün boş' : `Önümüzdeki 7 günde ${next7} içerik planlı`,
         text: weekly ? `Aylık hedefe göre haftada ${weekly} içerik gerekiyor; ${weekly - next7} eksik.` : 'Son 30 günde üretim var ama önümüzdeki hafta için takvimde içerik yok.',
         action: { label: 'Haftayı planla', href: `${base}/takvim` } });
     }
@@ -85,7 +85,7 @@ export function createInsightService({ db, brands, settings, strategy = null, se
       text: names(changed) + '. Onay duruyor; yeni hâlini gözden geçir.', action: changed.length === 1 && changed[0].post_id ? { label: 'Tasarımı aç', href: `${base}/post/${changed[0].post_id}` } : { label: 'Takvimi aç', href: `${base}/takvim` } });
     // 4d) Önümüzdeki 7 günde planlı ama tasarımı olmayan içerik (yarına kadar olanlar yüksek öncelikli)
     const bare = open.filter(r => !r.late && inNext7(r.scheduled_at, today0) && r.status !== 'tamamlandi' && NEEDS_DESIGN.includes(r.type) && !r.post_id && !r.reels_id && !SCRIPT_KINDS.includes(r.prompt_kind));
-    if (bare.length) add({ key: `tasarimsiz:${b.id}:${bare.length}:${weekKey(t)}`, kind: 'tasarimsiz', priority: bare.some(r => Date.parse(r.scheduled_at) < today0 + 2 * DAY) ? 'yuksek' : 'orta', date: isoDay(t), title: `Bu hafta ${bare.length} içeriğin tasarımı yok`,
+    if (bare.length) add({ key: `tasarimsiz:${b.id}:${bare.length}:${weekKey(t)}`, kind: 'tasarimsiz', priority: bare.some(r => Date.parse(r.scheduled_at) < today0 + 2 * DAY) ? 'yuksek' : 'orta', date: isoDay(t), title: `Önümüzdeki 7 günde ${bare.length} içeriğin tasarımı yok`,
       text: names(bare) + '. Tasarımı Post stüdyosunda hazırla ya da var olanı içeriğe bağla.', action: { label: 'Takvimi aç', href: `${base}/takvim` } });
     // 4e) Çift plan: bitmemiş iki kayıt aynı fikirden ya da aynı gün aynı başlıkla
     const seen = new Map(); const twins = [];
