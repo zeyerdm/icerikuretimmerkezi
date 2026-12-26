@@ -42,7 +42,6 @@ import { renderWorkLists } from './views/workLists.js';
 import { renderBulletin } from './views/bulletin.js';
 import { mountAssistant } from './assistantWidget.js';
 import { coordinatorButton, coordinatorOnRoute, initCoordinator } from './coordinator.js';
-import { renderCoordinator } from './views/coordinator.js';
 import { initFx } from './fx.js';
 import { initI18n } from './i18n.js';
 import { enhanceMics, dictationSupported } from './dictation.js';
@@ -120,9 +119,8 @@ export const go = hash => { if (location.hash === hash) route(); else location.h
 
 export const CENTER_NAV = [
   { hash: '#/', label: 'Yönetim Merkezi', icon: 'home', page: 'center' },
-  { hash: '#/koordinator', label: 'Koordinatör', icon: 'tasks', page: 'coordinator' },
+  { hash: '#/koordinator', label: 'Koordinatör', icon: 'tasks', page: 'desk' },
   { hash: '#/markalar', label: 'Markalar', icon: 'brands', page: 'brands' },
-  { hash: '#/ajanda', label: 'Ajanda', icon: 'calendar', page: 'desk' },
   { hash: '#/analizler', label: 'Analizler', icon: 'chart', page: 'analytics' },
   { hash: '#/cop', label: 'Çöp kutusu', icon: 'trash', page: 'trash' },
   { hash: '#/ayarlar', label: 'Ayarlar', icon: 'settings', page: 'settings' }
@@ -183,7 +181,7 @@ const BRAND_GROUPS = [['yonetim', 'Marka yönetimi'], ['uretim', 'İçerik üret
 const GROUP_KEY = 'ium.nav.closed';
 function closedGroups() { try { return JSON.parse(localStorage.getItem(GROUP_KEY) || '[]'); } catch { return []; } }
 
-const CENTER_TITLES = { center: 'Genel bakış', coordinator: 'Koordinatör', brands: 'Markalar', calendar: 'İçerik Takvimi', tasks: 'Görevler', notes: 'Notlar', analytics: 'Analizler', settings: 'Ayarlar', errors: 'Hata günlüğü', elementsAdmin: 'Öğe kütüphanesi', licenses: 'Lisanslar', desk: 'Ajanda', trash: 'Çöp kutusu', newBrand: 'Yeni marka', ai: 'Yapay zekâ' };
+const CENTER_TITLES = { center: 'Genel bakış', brands: 'Markalar', calendar: 'İçerik Takvimi', tasks: 'Görevler', notes: 'Notlar', analytics: 'Analizler', settings: 'Ayarlar', errors: 'Hata günlüğü', elementsAdmin: 'Öğe kütüphanesi', licenses: 'Lisanslar', desk: 'Ajanda', trash: 'Çöp kutusu', newBrand: 'Yeni marka', ai: 'Yapay zekâ' };
 
 export function parseRoute(hash = location.hash || '#/') {
   let m;
@@ -221,8 +219,8 @@ export function parseRoute(hash = location.hash || '#/') {
   if (hash === '#/ayarlar/ogeler') return { layer: 'center', page: 'elementsAdmin' };
   if (hash === '#/ayarlar/lisanslar' || hash === '#/lisanslar') return { layer: 'center', page: 'licenses' };
   if ((m = hash.match(/^#\/ai(?:\/(modeller|harcama|izin))?$/))) return { layer: 'center', page: 'ai', tab: m[1] || 'karsilastir' };
-  // Görevler ve Notlar tam sayfa olarak da açılır (eski bağlantılar); menüde Ajanda altında
-  if (hash === '#/takvim' || hash === '#/masa') return { layer: 'center', page: 'desk' }; // eski takvim ve Çalışma masası adresleri
+  // Görevler ve Notlar tam sayfa olarak da açılır (eski bağlantılar); menüde Koordinatör altında
+  if (['#/ajanda', '#/takvim', '#/masa'].includes(hash)) return { layer: 'center', page: 'desk' }; // Koordinatör sayfasının eski adresleri
   if (hash === '#/gorevler') return { layer: 'center', page: 'tasks' };
   if (hash === '#/notlar') return { layer: 'center', page: 'notes' };
   const nav = CENTER_NAV.find(n => n.hash === hash || (n.hash === '#/' && hash === ''));
@@ -277,7 +275,7 @@ export function renderChrome() {
   } else {
     nav.onclick = null;
     head.innerHTML = '<div class="logo"><img class="logo-mark" src="/img/logo.svg" alt=""><div>Zanvas<small>Markanın içerik atölyesi</small></div></div>';
-    // Görev/not tam sayfaları Ajanda, Yapay zekâ sayfaları Ayarlar altında sayılır
+    // Görev/not tam sayfaları Koordinatör, Yapay zekâ sayfaları Ayarlar altında sayılır
     const owner = { newBrand: 'brands', tasks: 'desk', notes: 'desk', ai: 'settings' }[r.page] || r.page;
     nav.innerHTML = CENTER_NAV.map(n => navLink(n.hash, n.label, n.icon, owner === n.page)).join('');
     const last = state.brands.find(b => b.id === state.activeBrandId);
@@ -298,9 +296,9 @@ export function renderChrome() {
   const pageLabel = simpleMenu(brand) && r.page === 'post' ? (r.sub === 'yeni' ? 'Tasarla' : 'Tasarımlarım') : r.page === 'kur' ? 'Kurulum' : brand ? ((BRAND_NAV.find(n => n.page === r.page) || {}).label || '') : (CENTER_TITLES[r.page] || '');
   const crumbs = brand
     ? `<a href="#/">Yönetim Merkezi</a><span>›</span><a href="#/m/${esc(brand.id)}">${esc(brand.name)}</a>${r.page !== 'home' ? `<span>›</span><b>${esc(pageLabel)}</b>` : ''}`
-    : `<a href="#/">Yönetim Merkezi</a>${{ ai: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', errors: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', elementsAdmin: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', licenses: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', tasks: '<span>›</span><a href="#/ajanda">Ajanda</a>', notes: '<span>›</span><a href="#/ajanda">Ajanda</a>' }[r.page] || ''}${r.page !== 'center' && pageLabel ? `<span>›</span><b>${esc(pageLabel)}</b>` : ''}`;
+    : `<a href="#/">Yönetim Merkezi</a>${{ ai: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', errors: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', elementsAdmin: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', licenses: '<span>›</span><a href="#/ayarlar">Ayarlar</a>', tasks: '<span>›</span><a href="#/koordinator">Koordinatör</a>', notes: '<span>›</span><a href="#/koordinator">Koordinatör</a>' }[r.page] || ''}${r.page !== 'center' && pageLabel ? `<span>›</span><b>${esc(pageLabel)}</b>` : ''}`;
   document.getElementById('topbar').innerHTML = `
-    ${r.page === 'desk' ? '<h1 class="top-title">Ajanda</h1>' : `<nav class="crumbs" aria-label="Konum">${crumbs}</nav>`}
+    ${r.page === 'desk' ? '<h1 class="top-title">Koordinatör</h1>' : `<nav class="crumbs" aria-label="Konum">${crumbs}</nav>`}
     <div class="spacer"></div>
     ${state.brands.length ? `
       <select id="brand-switch" class="select" aria-label="${brand ? 'Marka değiştir' : 'Markaya geç'}">
@@ -390,7 +388,6 @@ export async function route() {
       return;
     }
     if (r.page === 'center') { await renderCenter(view); maybeStartTour(); }
-    else if (r.page === 'coordinator') renderCoordinator(view);
     else if (r.page === 'brands') await renderBrands(view);
     else if (r.page === 'newBrand') await renderOnboard(view);
     else if (r.page === 'calendar') await renderCalendar(view, {});

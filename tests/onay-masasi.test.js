@@ -82,7 +82,8 @@ test('arayüz: marka tablosu; süz, ara, önizle, onayla, geri al, düzelt, tari
     assert.deepEqual(await page.locator('.bt-toggle b').allInnerTexts(), ['Bora', 'Ada']);
     await page.locator('[data-sort="name"]').click();
     // Ekip çalışmış gibi görünmez
-    assert.deepEqual(await page.locator('.tm em').allInnerTexts(), ['Dinleniyor', 'Dinleniyor', 'Dinleniyor']);
+    const crew = await page.locator('.tm em').allInnerTexts(); assert.deepEqual(crew.slice(2), ['Dinleniyor', 'Dinleniyor', 'Dinleniyor']);
+    assert.equal(crew[0], `${await page.locator('#w-count').innerText()} iş seni bekliyor`, 'masadaki sayı selam satırıyla aynı');
     await page.locator('[data-team="yazar"]').click();
     await page.locator('.tm-note', { hasText: 'dinleniyor' }).waitFor();
 
@@ -141,7 +142,7 @@ test('arayüz: marka tablosu; süz, ara, önizle, onayla, geri al, düzelt, tari
     assert.equal(await page.locator('.tm').count(), 0);
     assert.equal(await page.locator('.apdesk.as-cards').count(), 1);
     await page.locator('.tm-toggle', { hasText: 'Ekibi göster' }).click();
-    assert.equal(await page.locator('.tm').count(), 3);
+    assert.equal(await page.locator('.tm').count(), 5);
     assert.deepEqual(errors, []);
   } finally { await browser.close(); await s.stop(); }
 });
