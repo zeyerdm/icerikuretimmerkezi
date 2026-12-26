@@ -83,6 +83,6 @@ const SLIDES = {
 const carousel = (key, name, map) => ({ id: `hazir-yilsonu-${key}`, name: `Yıl sonu · ${name}`, kind: 'carousel', data: { format: '4:5',
   slides: ['gozumuzden', 'fikirden-urune', map, 'ilk-surumler', 'teknoloji', 'dijital', 'dinledik', 'baslangic'].map(k => SLIDES[k]()) } });
 export const YEAR_END_TEMPLATES = [
-  carousel('kaydirmali', '8 slaytlık kaydırmalı (noktalı harita)', 'nokta-harita'),
-  carousel('kaydirmali-il', '8 slaytlık kaydırmalı (il haritası)', 'il-haritasi')
+  carousel('kaydirmali', 'Noktalı harita (8 slayt)', 'nokta-harita'),
+  carousel('kaydirmali-il', 'İl haritası (8 slayt)', 'il-haritasi')
 ];

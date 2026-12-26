@@ -392,8 +392,8 @@ function airyAnnounce() {
     { bg: BLUE, bgRole: 'primary', layers: [
       PH(0, 0, W, H, { radius: 0 }),
       R(0, 560, W, 790, DEEP, { fixed: true, gradient: { type: 'linear', angle: 90, stops: [{ c: BLUE, p: 0, a: 0, colorRole: 'primary' }, { c: BLUE, p: 55, a: 88, colorRole: 'primary' }, { c: DEEP, p: 100, a: 100, colorRole: 'dark' }] } }),
-      R(M, 64, 240, 84, '#ffffff', { radius: 24, opacity: 90 }),
-      LOGO(M + 20, 72, 200, 68),
+      R(M, 64, 180, 84, '#ffffff', { radius: 24, opacity: 90 }),
+      LOGO(M + 16, 72, 148, 68, { align: 'center' }),
       ...pill('Yeni sayı yayında', M, 860, 340, { dark: true }),
       T('title', 'Aralık bülteni *şimdi* yayında', M, 950, CW, 76, '#ffffff', HEAD, { weight: 800, highlight: MID, highlightRole: 'secondary:0', fontRole: 'heading', lineHeight: 1.05, maxH: 170 }),
       T('body', 'Ayın haberleri, bizden hikâyeler ve etkinlik takvimi bu sayıda.', M, 1140, 760, 28, '#e3eefa', SANS, { weight: 500, fontRole: 'body', lineHeight: 1.45, maxH: 90 }),

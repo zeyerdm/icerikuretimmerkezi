@@ -16,6 +16,7 @@ import { openColorPicker, gradCss } from '../colorPicker.js';
 import { checkDesign, applyFix } from '../designCheck.js';
 import { svgUrl } from '../stockPacks.js';
 import { TEMPLATE_BACKGROUNDS } from '../templateBackgrounds.js';
+import { previewSlideWithSamples } from '../templateSamples.js';
 import { notifyDone } from '../notify.js';
 import { applyCrop, clearCrop, visiblePart, cropHandles, dragFrame, panImage, zoomOf, zoomImage, ratioFrame, drawCrop, MAX_CROP_ZOOM } from '../crop.js';
 import { loadRegistry, itemsFor, allItems, search as searchEls, usage as elUsage, markUsed, toggleFav, byIds, ratioOf, previewSvg, loadCustom } from '../elements.js';
@@ -199,7 +200,7 @@ export async function renderPosts(view, brand, sub) {
       </div><button type="button" class="post-menu-btn" data-tpl-menu="${esc(t.id)}" aria-haspopup="menu" aria-label="${esc(t.name)}: şablon işlemleri" title="İşlemler">⋯</button></div>`).join('')}</div>`).join('')}</section>`);
     for (const t of templates) {
       const c = view.querySelector(`[data-tpl-thumb="${CSS.escape(t.id)}"]`);
-      if (c && t.data.slides) drawThumb(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5']);
+      if (c && t.data.slides) drawThumb(c, previewSlideWithSamples(t.data.slides[0], t.id), meta.formats[t.data.format] || meta.formats['4:5']);
     }
   }
 
@@ -207,7 +208,7 @@ export async function renderPosts(view, brand, sub) {
   // Bülten şablonları (aylık / haftalık bülten, gündem notu, yeni sayı duyurusu) kendi kategorisinde ve en başta
   const shCatOf = t => (t.builtin ? (String(t.id).startsWith('hazir-bulten-') ? 'Bülten' : String(t.id).startsWith('hazir-story-') ? 'Duyuru story' : String(t.id).startsWith('hazir-yilsonu-') ? 'Yıl sonu' : t.kindLabel) : 'Markalardan');
   const shCats = [...sharedTpls.reduce((m, t) => m.set(shCatOf(t), (m.get(shCatOf(t)) || 0) + 1), new Map())].sort((a, b) => (a[0] === 'Markalardan') - (b[0] === 'Markalardan') || (b[0] === 'Bülten') - (a[0] === 'Bülten') || b[1] - a[1]);
-  view.insertAdjacentHTML('beforeend', `<section class="card mt-4" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span><button type="button" class="btn btn-sm btn-ghost" id="sh-stock" title="Şablonlardaki fotoğraf alanlarını markana uygun stok fotoğraflarla doldurur">${icon('image')} Şablon görselleri</button></div>
+  view.insertAdjacentHTML('beforeend', `<section class="card mt-4"><div class="card-head"><h3>Ortak şablon kütüphanesi</h3><span class="small muted" title="Önizlemeler bu markanın renkleri, yazı tipleri, logosu ve maskotuyla gösterilir">${sharedTpls.length} · bütün markalarda · ${sharedTpls.filter(t => t.builtin).length} hazır tasarım</span><button type="button" class="btn btn-sm btn-ghost" id="sh-stock" title="Şablonlardaki fotoğraf alanlarını markana uygun stok fotoğraflarla doldurur">${icon('image')} Şablon görselleri</button></div>
     ${sharedTpls.length ? `<div class="chips mb-3" id="sh-cats" role="group" aria-label="Şablon kategorisi"><button type="button" class="chip active" data-sh-cat="">Tümü <small>${sharedTpls.length}</small></button>${shCats.map(([k, n]) => `<button type="button" class="chip" data-sh-cat="${esc(k)}">${esc(k)} <small>${n}</small></button>`).join('')}</div><div class="post-grid" id="sh-grid">${sharedTpls.map(t => `<div class="post-card tpl-card" data-sh-item="${esc(shCatOf(t))}">
       <div class="post-thumb"><canvas data-shared-thumb="${esc(t.id)}" aria-hidden="true"></canvas></div>
       <div class="strong truncate">${t.builtin ? '<span class="badge">Hazır</span> ' : ''}${esc(t.name)}</div><div class="xsmall muted">${esc(t.kindLabel)} · ${(t.data && t.data.slides.length) || 1} slayt${t.sourceBrandName ? ` · ${esc(t.sourceBrandName)} markasından` : ''}</div>
@@ -229,7 +230,7 @@ export async function renderPosts(view, brand, sub) {
   const poolsEl = view.querySelector('#text-pools'); if (poolsEl) view.appendChild(poolsEl);
   for (const t of sharedTpls) {
     const c = view.querySelector(`[data-shared-thumb="${CSS.escape(t.id)}"]`);
-    if (c && t.data) drawThumb(c, t.data.slides[0], meta.formats[t.data.format] || meta.formats['4:5']);
+    if (c && t.data) drawThumb(c, previewSlideWithSamples(t.data.slides[0], t.id), meta.formats[t.data.format] || meta.formats['4:5']);
   }
 
   // Şablon görselleri: markanın konusunda stok fotoğraf aranır, 8 tanesi markanın kütüphanesine iner; şablonlardaki
