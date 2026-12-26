@@ -320,6 +320,8 @@ export const api = {
   centerJobs: (brandId, kind = '') => request('GET', `/api/center/jobs?brandId=${encodeURIComponent(brandId)}&kind=${kind}`),
   // Koordinatör: gün ve saat dilimi kullanıcınındır
   coordinator: (params = {}) => request('GET', '/api/coordinator?' + new URLSearchParams(Object.entries({ ...here(), ...params }).filter(([, v]) => v !== '')).toString()),
+  daySummary: () => request('GET', '/api/coordinator/day?' + new URLSearchParams(here()).toString()),
+  closeDay: body => request('POST', '/api/coordinator/day', { ...here(), ...body }),
   coordinatorCommand: body => request('POST', '/api/coordinator/commands', { ...here(), ...body }),
   coordinatorAnswer: (id, body) => request('POST', `/api/coordinator/commands/${id}/answer`, { ...here(), ...body }),
   coordinatorEdit: (id, body) => request('PATCH', `/api/coordinator/commands/${id}`, { ...here(), ...body }),

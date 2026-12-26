@@ -206,7 +206,7 @@ const CANNOT = [
   [REPEAT, 'tekrar'],
   [/(?<![a-z0-9])(?:basa|one|ust(?:e| siraya)|ilk siraya|sona) (?:al|cek|tasi|koy)[.!]?$/, 'sira'],
   [/(?<![a-z0-9])(?:gorev|is)[a-z]*(?: [a-z]+)? (?:sil|iptal et)[.!]?$/, 'silme'],
-  [/(?<![a-z0-9])gun(?:u|umu) (?:kapat|bitir)|gun sonu (?:degerlendirme|rapor)/, 'gun_sonu'],
+  [/(?<![a-z0-9])(?:bu)?gun(?:u|umu) (?:kapat|bitir)|gun sonu (?:degerlendirme|rapor)|^gun sonu[.!]?$/, 'gun_sonu'],
   [/(?<![a-z0-9])hafta(?:yi|sini|mi)? planla[.!]?$|(?<![a-z0-9])haftalik plan[a-z]* (?:yap|hazirla|olustur|cikar)[.!]?$/, 'hafta_plani']
 ];
 
@@ -253,6 +253,7 @@ export function parseCommand(input, { brands = [], today }) {
   const whole = readItem(raw, f, today, brands);
   const scope = { brandIds: whole.brandIds, all: whole.all, guess: whole.guess };
   const cannot = CANNOT.find(([re]) => re.test(f));
+  if (cannot && cannot[1] === 'gun_sonu') return { intent: 'gun_sonu', ...scope };
   if (cannot) return { intent: 'yapamam', what: cannot[1], item: whole, ...scope };
 
   // "Görev ekle: ..." ve "Bu haftaki planıma ekle: ..." başlıkları

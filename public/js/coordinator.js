@@ -4,6 +4,7 @@ import { api } from './api.js';
 import { esc, icon, toast, busy, errorNotice, timeStr } from './ui.js';
 import { localDay, doneText } from './rules.js';
 import { state, parseRoute, route } from './app.js';
+import { openDayClose } from './views/dayClose.js';
 
 const CHANGED = 'ium:koordinator';
 const LEVELS = { uyari: ['alert', 'Uyarı'], oneri: ['idea', 'Öneri'], bilgi: ['eye', 'Bilgi'] };
@@ -59,6 +60,9 @@ const taskRow = t => `<li><span class="kd-no">${t.no || icon('lock')}</span><div
 const auditCount = a => [[a.uyari, 'uyarı'], [a.oneri, 'öneri'], [a.bilgi, 'bilgi']].filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(', ');
 const auditRow = i => `<li><span class="kd-lv ${esc(i.level)}">${icon(LEVELS[i.level][0])}${LEVELS[i.level][1]}</span><div><b>${esc(i.title)}</b><span class="small muted">${esc(i.brandName)} · ${esc(i.text)}</span></div>${i.action ? `<a class="btn btn-sm" href="${esc(i.action.href)}">${esc(i.action.label)}</a>` : ''}</li>`;
 
+// Kapatınca açık sayfadaki görevler ve sayılar yenilenir
+export const closeDay = () => openDayClose({ onDone: () => { document.dispatchEvent(new CustomEvent(CHANGED, { detail: { from: null } })); if (['center', 'tasks'].includes(parseRoute().page)) route(); } });
+
 export async function undoCommand(id) {
   const r = await api.coordinatorUndo(id);
   toast(r.kept ? `${r.undone} görev geri alındı; sonradan değişen ${r.kept} göreve dokunulmadı.` : 'Geri alındı.', 'success');
@@ -84,7 +88,7 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null, onDa
       ${body}<div class="kd-card-foot"><span class="xsmall muted" title="${esc(c.text)}">“${esc(c.text)}”</span>${c.problem ? '' : '<button type="button" class="link small" data-k="later">Sonraya bırak</button>'}<button type="button" class="link small" data-k="cancel">Komuttan vazgeç</button></div></div>`;
   }
   const composer = () => `<form class="kd-form" data-f="command"><label for="kd-in-${mode}" ${page ? 'class="sr-only"' : ''}>${page ? 'Ne yapılacak?' : 'Yapılacak işi yaz'}</label>
-    <div><textarea class="textarea" id="kd-in-${mode}" name="text" rows="1" maxlength="6000" placeholder="${HINT}" autocomplete="off"></textarea><button class="btn btn-primary ${page ? '' : 'icon-btn'}" aria-label="Komutu gönder">${icon('send')}${page ? 'Gönder' : ''}</button></div>${page ? `<p class="kd-planbar small"><button type="button" class="link small" data-k="plan" aria-pressed="false">${icon('calendar')}<span>Haftalık plan yapıştır</span></button><span class="muted" data-z="plan-hint" hidden>Gün adını başlık yap, her işi ayrı satıra yaz.</span><span class="spacer"></span><span class="muted">Sen onaylamadan bir şey değişmez. Yapay zekâ kullanmaz.</span></p>` : ''}</form>`;
+    <div><textarea class="textarea" id="kd-in-${mode}" name="text" rows="1" maxlength="6000" placeholder="${HINT}" autocomplete="off"></textarea><button class="btn btn-primary ${page ? '' : 'icon-btn'}" aria-label="Komutu gönder">${icon('send')}${page ? 'Gönder' : ''}</button></div>${page ? `<p class="kd-planbar small"><button type="button" class="link small" data-k="plan" aria-pressed="false">${icon('calendar')}<span>Haftalık plan yapıştır</span></button><button type="button" class="link small" data-k="day">${icon('check')}<span>Günü kapat</span></button><span class="muted" data-z="plan-hint" hidden>Gün adını başlık yap, her işi ayrı satıra yaz.</span><span class="spacer"></span><span class="muted">Sen onaylamadan bir şey değişmez. Yapay zekâ kullanmaz.</span></p>` : ''}</form>`;
   const note = `<p class="kd-free xsmall">${icon('lock')}Koordinatör yapay zekâ kullanmaz, token harcamaz.</p>`;
   const taskList = (n, empty) => { const list = s.data.tasks.filter(t => !t.waiting).slice(0, n); return list.length ? `<ol class="kd-list">${list.map(taskRow).join('')}</ol>` : `<p class="small muted">${empty}</p>`; };
 
@@ -133,6 +137,7 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null, onDa
     const input = box.querySelector('textarea');
     const r = await api.coordinatorCommand({ text, brandId: s.brandId, ...extra });
     s.last = text; input.value = ''; input.style.height = ''; setPlan(false);
+    if (r.reply && r.reply.dayClose) { s.reply = null; draw(); return closeDay(); }
     if (r.command) { s.reply = null; put(r.command); } else { s.reply = r.reply; draw(); const p = box.querySelector('.kd-reply'); if (p) p.scrollIntoView({ block: 'nearest' }); }
   }
   // Plan kutusu: çok satırlı alan, Enter yeni satır açar
@@ -180,6 +185,7 @@ export function mountCoordinator(box, { mode, brandId = '', onClose = null, onDa
     if (d.example) { const t = box.querySelector('textarea'); t.value = d.example; return t.focus(); }
     if (d.k === 'reply-off') { s.reply = null; draw(); return box.querySelector('textarea').focus(); }
     if (d.k === 'more') { s.more = !s.more; draw(); return box.querySelector('[data-k="more"]').focus({ preventScroll: true }); }
+    if (d.k === 'day') return run(el, closeDay);
     if (d.k === 'plan') { setPlan(!s.plan); return box.querySelector('textarea').focus(); }
     if (d.k === 'resume') { s.later.clear(); draw(); return focusCard(); }
     if (d.k === 'as-task') return run(el, () => send(s.last, { asTask: true }));

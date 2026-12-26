@@ -142,6 +142,7 @@ test('arayüz: plan yapıştır, bağı düzenle, sırala, bitir; görev pencere
     await work.locator('.kd-edit').nth(1).getByRole('checkbox').check(); await work.getByRole('button', { name: 'Kaydet' }).click();
     assert.deepEqual(await work.locator('.kd-waits').allInnerTexts(), ['1. görevi bekler', '2. görevi bekler']);
     await work.getByRole('button', { name: 'Görevleri ekle' }).click(); await work.locator('.kd-reply.ok').waitFor();
+    await work.locator('.kd-sub').nth(1).waitFor(); // görev listesi onay yazısından biraz sonra gelir
     assert.equal(await work.locator('.kd-sub').count(), 2); assert.equal(await work.locator('.aj-task:not(.done) [data-done]').count(), 1, 'bekleyen görevde Bitti düğmesi yok');
     await work.locator('[data-done]').click(); await page.getByText('Sırası gelen: Sunumu hazırla').waitFor(); await work.locator('.kd-sub').nth(1).waitFor({ state: 'detached' });
 
